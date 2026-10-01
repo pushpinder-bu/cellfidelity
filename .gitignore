@@ -1,0 +1,23 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+.pytest_cache/
+.DS_Store
+
+# Data is never committed. See data/README.md for provenance + download scripts.
+data/**
+!data/README.md
+!data/*.py
+!data/*.sh
+
+# Embeddings are large; they are published to Zenodo, not git.
+embeddings/
+*.npy
+*.h5ad
+*.loom
+
+# SLURM noise
+slurm-*.out
+*.err

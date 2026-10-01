@@ -1,0 +1,171 @@
+"""Study-level nulls: getting the unit of replication right.
+
+Why this module exists
+----------------------
+Scoring thousands of cells from one engineered line gives a very precise
+estimate of a quantity whose uncertainty is not cell-level at all. A single
+differentiation carries a single batch draw, and the cell-level fidelity score
+is largely a readout of where that one draw happened to land. On synthetic data
+with the true gap set to zero, independent lines produced median scores with a
+standard deviation of ~0.3, spanning 0.04 to 0.96, and 20-33% of them would have
+been called a fidelity gap at any sensible cell-level threshold.
+
+More cells do not help. More studies in the reference do not help. The only
+thing that helps is replication at the level that carries the batch draw: the
+independent line, or the independent differentiation.
+
+So the null has to be built at the same level. :func:`study_level_null` scores
+each genuine primary study *as if it were a foreign population* -- held out of
+the reference entirely, exactly like the engineered line -- which yields a
+distribution of study-level scores that engineered lines can be compared
+against on equal terms.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+from scipy import stats
+
+from cellfidelity.metrics import empirical_fidelity, knn_distance
+from cellfidelity.validation import Verdict
+
+__all__ = ["study_level_null", "line_level_test"]
+
+
+def study_level_null(
+    reference_counts_or_X: np.ndarray,
+    reference_study: np.ndarray,
+    *,
+    embedder_factory=None,
+    metric: str = "cosine",
+    n_pairs: int = 30,
+    k: int = 15,
+    n_eval: int = 200,
+    random_state: int = 0,
+) -> np.ndarray:
+    """Median fidelity a real primary study gets when treated as a query.
+
+    For each sampled ordered pair of studies ``(i, j)``, the reference excludes
+    *both*: study ``i`` supplies the null distances and study ``j`` is scored as
+    a foreign population. Excluding both is what makes the comparison fair --
+    leaving ``j`` in the reference would let it be its own nearest neighbour and
+    return a meaninglessly high score.
+
+    Parameters
+    ----------
+    reference_counts_or_X
+        Raw counts if ``embedder_factory`` is given, otherwise precomputed
+        embeddings (the frozen UCE / SCimilarity path).
+    embedder_factory
+        Zero-argument callable returning a fresh embedder, refit per pair. Omit
+        for frozen pretrained embeddings, which need no refitting.
+
+    Returns
+    -------
+    np.ndarray
+        One median fidelity per sampled pair. This is the distribution an
+        engineered line must be compared against.
+    """
+    A = np.asarray(reference_counts_or_X)
+    study = np.asarray(reference_study)
+    rng = np.random.default_rng(random_state)
+    studies = np.unique(study)
+    if len(studies) < 3:
+        raise ValueError(
+            f"need >= 3 studies to build a study-level null, got {len(studies)}"
+        )
+
+    pairs = [(i, j) for i in studies for j in studies if i != j]
+    if len(pairs) > n_pairs:
+        pairs = [pairs[t] for t in rng.choice(len(pairs), size=n_pairs, replace=False)]
+
+    def _sub(M: np.ndarray, n: int) -> np.ndarray:
+        return M if len(M) <= n else M[rng.choice(len(M), size=n, replace=False)]
+
+    scores = []
+    for i, j in pairs:
+        ref_mask = (study != i) & (study != j)
+        if ref_mask.sum() < k:
+            continue
+        if embedder_factory is not None:
+            emb = embedder_factory().fit(A[ref_mask])
+            X_ref = emb.transform(A[ref_mask])
+            X_null = emb.transform(A[study == i])
+            X_qry = emb.transform(A[study == j])
+            m = emb.metric
+        else:
+            X_ref, X_null, X_qry, m = A[ref_mask], A[study == i], A[study == j], metric
+
+        d_null = knn_distance(_sub(X_null, 500), X_ref, k=k, metric=m)
+        d_qry = knn_distance(_sub(X_qry, n_eval), X_ref, k=k, metric=m)
+        scores.append(float(np.median(empirical_fidelity(d_qry, d_null))))
+
+    return np.asarray(scores)
+
+
+def line_level_test(
+    line_scores: np.ndarray,
+    study_null: np.ndarray,
+    *,
+    alpha: float = 0.05,
+) -> Verdict:
+    """Do engineered lines score lower than genuine primary studies do?
+
+    ``line_scores`` must contain one value per *independent line or
+    differentiation*, not per cell. Passing per-cell scores here will produce a
+    confidently tiny p-value that means nothing, because the cells within a line
+    are not independent draws of the thing being tested.
+
+    Uses a one-sided Mann-Whitney U, which needs no distributional assumption
+    and tolerates the small n that this design inevitably has.
+    """
+    line_scores = np.asarray(line_scores, dtype=float).ravel()
+    study_null = np.asarray(study_null, dtype=float).ravel()
+
+    checks: dict[str, tuple[bool, str]] = {}
+    n_lines = len(line_scores)
+
+    enough = n_lines >= 3
+    checks["enough independent lines"] = (
+        enough,
+        f"n={n_lines} (>=3 needed for any power; n=1 is uninterpretable, "
+        "see module docstring)",
+    )
+
+    if n_lines == 0 or len(study_null) == 0:
+        return Verdict(name="line-level fidelity test", passed=False, checks=checks)
+
+    u = stats.mannwhitneyu(line_scores, study_null, alternative="less")
+    significant = bool(u.pvalue < alpha)
+    # Common-language effect size: P(a random line scores below a random study).
+    effect = float(u.statistic / (n_lines * len(study_null)))
+
+    checks["lines score below primary studies"] = (
+        significant,
+        f"median line {np.median(line_scores):.3f} vs median study "
+        f"{np.median(study_null):.3f}; P(line < study) = {1 - effect:.2f}; "
+        f"p = {u.pvalue:.3g}",
+    )
+
+    table = pd.DataFrame(
+        {
+            "quantity": ["line_scores", "study_null"],
+            "n": [n_lines, len(study_null)],
+            "median": [float(np.median(line_scores)), float(np.median(study_null))],
+            "p10": [
+                float(np.percentile(line_scores, 10)),
+                float(np.percentile(study_null, 10)),
+            ],
+            "p90": [
+                float(np.percentile(line_scores, 90)),
+                float(np.percentile(study_null, 90)),
+            ],
+        }
+    )
+    return Verdict(
+        name="line-level fidelity test",
+        passed=enough and significant,
+        checks=checks,
+        table=table,
+    )

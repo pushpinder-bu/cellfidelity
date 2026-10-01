@@ -220,3 +220,56 @@ def test_clean_population_has_few_flagged_cells():
         target_label="AT2", metric=emb.metric,
     )
     assert report.frac_on_target >= 0.90, str(report)
+
+
+# --------------------------------------------------------------------------
+# the headline claim
+# --------------------------------------------------------------------------
+
+def test_naive_cell_level_test_manufactures_significance():
+    """The repository's central claim, as a regression test.
+
+    With no true biological gap, the cell-level test must declare overwhelming
+    significance while the line-level test correctly finds nothing. If this ever
+    stops being true, the README's headline is wrong and needs rewriting.
+    """
+    from cellfidelity.replication import naive_vs_line_level
+
+    panel = simulate_panel(
+        gap_scale=0.0, n_lines=5, n_engineered=5 * 200, random_state=0, **SMALL
+    )
+    prim = panel.source == "primary"
+    rm = prim & (panel.cell_type == "AT2")
+    ref_counts, ref_study = panel.counts[rm], panel.study[rm]
+
+    null = study_level_null(
+        ref_counts, ref_study, embedder_factory=MK, n_pairs=12,
+        n_eval=120, random_state=0,
+    )
+    line_counts = {
+        str(li): panel.counts[(panel.source == "engineered") & (panel.line == li)]
+        for li in np.unique(panel.line[panel.source == "engineered"])
+    }
+    medians = score_lines(
+        ref_counts, ref_study, line_counts, embedder_factory=MK,
+        n_repeats=4, n_eval=120, random_state=0,
+    )
+
+    held = np.unique(ref_study)[0]
+    keep = ref_study != held
+    emb = MK().fit(ref_counts[keep])
+    X_ref = emb.transform(ref_counts[keep])
+    d_null = knn_distance(emb.transform(ref_counts[~keep]), X_ref, metric=emb.metric)
+    per_cell = {
+        name: empirical_fidelity(
+            knn_distance(emb.transform(c), X_ref, metric=emb.metric), d_null
+        )
+        for name, c in line_counts.items()
+    }
+
+    table = naive_vs_line_level(medians, per_cell, null).set_index("test")
+    naive_p = table.loc["naive (cells as replicates)", "p_value"]
+    line_p = table.loc["line-level (lines as replicates)", "p_value"]
+
+    assert naive_p < 1e-20, f"naive test should be wildly significant, got {naive_p:.3g}"
+    assert line_p > 0.05, f"line-level test should find nothing, got {line_p:.3g}"

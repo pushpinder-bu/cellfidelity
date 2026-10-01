@@ -15,7 +15,7 @@ from typing import Protocol, runtime_checkable
 
 import numpy as np
 
-__all__ = ["Embedder", "HVGPCA", "Precomputed"]
+__all__ = ["Embedder", "HVGPCA", "Precomputed", "SCTOPAdapter"]
 
 
 @runtime_checkable
@@ -131,3 +131,47 @@ class Precomputed:
 
     def transform(self, counts: np.ndarray) -> np.ndarray:  # pragma: no cover
         raise NotImplementedError("Precomputed embeddings are fetched with lookup()")
+
+
+class SCTOPAdapter:
+    """Adapter slot for scTOP (Yang & Mehta, Development 2023).
+
+    Not yet implemented. Recorded here because it is a first-class scorer in
+    this repo's design, not an afterthought.
+
+    scTOP projects a cell onto a basis built from reference cell-type pseudobulk
+    profiles and returns a per-type identity score. It is parameter-free, needs
+    no training and no GPU, and Souza & Mehta (arXiv:2602.16696) report it
+    outperforming TranscriptFormer on cross-species and human cell-type
+    annotation at four to six orders of magnitude less inference compute.
+
+    It matters here for three reasons:
+
+    * it is immune to the atlas-leakage risk that affects UCE and SCimilarity,
+      since nothing is pretrained;
+    * it is the closest published thing to what this repo scores, so if the
+      calibrated percentile adds nothing on top of scTOP, that is worth knowing
+      before building further;
+    * it comes from Pankaj Mehta's group at Boston University, which makes it
+      the cheapest expert review available for this project.
+
+    Implementation note: scTOP needs a reference *basis* of cell-type pseudobulk
+    profiles rather than a cell-level reference, so it does not fit the
+    fit/transform shape of :class:`HVGPCA`. Expect to build the basis from the
+    fold's reference studies and project both null and query cells onto it,
+    keeping the same per-fold discipline.
+
+    Reference: https://doi.org/10.1242/dev.201873
+    """
+
+    name = "sctop"
+    metric = "euclidean"
+
+    def fit(self, counts: np.ndarray):  # pragma: no cover
+        raise NotImplementedError(
+            "scTOP adapter not implemented. See the class docstring; the "
+            "reference implementation is at https://doi.org/10.1242/dev.201873"
+        )
+
+    def transform(self, counts: np.ndarray) -> np.ndarray:  # pragma: no cover
+        raise NotImplementedError("scTOP adapter not implemented")

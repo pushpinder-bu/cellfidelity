@@ -30,7 +30,12 @@ from scipy import stats
 from cellfidelity.metrics import empirical_fidelity, knn_distance
 from cellfidelity.validation import Verdict
 
-__all__ = ["study_level_null", "score_lines", "line_level_test"]
+__all__ = [
+    "study_level_null",
+    "score_lines",
+    "line_level_test",
+    "naive_vs_line_level",
+]
 
 
 def study_level_null(
@@ -229,3 +234,74 @@ def score_lines(
             acc[name].append(float(np.median(empirical_fidelity(d_q, d_null))))
 
     return {name: float(np.mean(v)) if v else float("nan") for name, v in acc.items()}
+
+
+def naive_vs_line_level(
+    line_scores: dict,
+    per_cell_scores: dict,
+    study_null: np.ndarray,
+    *,
+    alpha: float = 0.05,
+) -> pd.DataFrame:
+    """Quantify how much significance a cell-level test manufactures.
+
+    This is the headline diagnostic of the repo. The same data is tested twice:
+
+    * **naive** -- every engineered cell pooled and compared against the primary
+      cells, treating cells as independent. n is in the thousands, so the test
+      is enormously powerful and the p-value is usually vanishing.
+    * **line-level** -- one score per independent line, compared against the
+      study-level null. n is the number of lines, usually 3-6.
+
+    The cells within a line share one differentiation, one batch draw and one
+    genetic background. They are not independent replicates of "is this protocol
+    faithful", so the naive p-value is answering a question nobody asked: is
+    *this particular differentiation* different from the reference. It almost
+    always is, whether or not the protocol has a fidelity problem.
+
+    The gap between the two columns is the pseudoreplication. Published
+    organoid and iPSC fidelity comparisons overwhelmingly report the naive one.
+
+    Parameters
+    ----------
+    line_scores
+        Line id -> median fidelity, from :func:`score_lines`.
+    per_cell_scores
+        Line id -> array of per-cell fidelity scores for that line.
+    study_null
+        Study-level null from :func:`study_level_null`.
+
+    Returns
+    -------
+    pd.DataFrame
+        One row per test with n, p-value and verdict.
+    """
+    pooled_cells = np.concatenate([np.asarray(v).ravel() for v in per_cell_scores.values()])
+    lines = np.asarray(list(line_scores.values()), dtype=float)
+    study_null = np.asarray(study_null, dtype=float).ravel()
+
+    # Naive: pretend every cell is an independent draw, compare against the
+    # same reference expectation of 0.5 that a genuine primary cell satisfies.
+    naive = stats.wilcoxon(pooled_cells - 0.5, alternative="less")
+    honest = stats.mannwhitneyu(lines, study_null, alternative="less")
+
+    return pd.DataFrame(
+        [
+            {
+                "test": "naive (cells as replicates)",
+                "n": len(pooled_cells),
+                "statistic": float(naive.statistic),
+                "p_value": float(naive.pvalue),
+                "significant": bool(naive.pvalue < alpha),
+                "answers": "is this differentiation different from the reference",
+            },
+            {
+                "test": "line-level (lines as replicates)",
+                "n": len(lines),
+                "statistic": float(honest.statistic),
+                "p_value": float(honest.pvalue),
+                "significant": bool(honest.pvalue < alpha),
+                "answers": "is this protocol less faithful than primary tissue",
+            },
+        ]
+    )

@@ -70,15 +70,21 @@ pathogenic variants against isogenic controls.
 
 ### Why it is parked
 
-**The field has not shown this works.** Ahlmann-Eltze, Huber & Anders
-(Nat Methods 2025) found deep perturbation-effect predictors do not outperform
-simple linear baselines. Benchmarks of foundation models for post-perturbation
-prediction have reported they do not beat predicting the mean perturbation
-effect. Shipping this as a working feature invites the first competent reader to
+**The field has not shown this works, and this is now confirmed rather than
+remembered.** Ahlmann-Eltze, Huber & Anders, *Nat Methods* 22:1657-1661 (2025),
+benchmarked scGPT, scFoundation, scBERT, Geneformer, **UCE**, GEARS and CPA
+against "no change", additive, mean and linear-regression baselines; the linear
+baselines matched or exceeded every deep model. Csendes et al., *BMC Genomics*
+2025, found scGPT and scFoundation beaten by the mean of training examples. The
+Arc Institute's own Virtual Cell Challenge 2025 wrap-up states that perturbation
+models are "not yet consistently outperforming naive baselines across all
+metrics", with nearly all entries losing to baseline on MAE. Shipping this as a working feature invites the first competent reader to
 check it against a mean-shift baseline and watch it fall over.
 
-**No single model does both jobs.** UCE has no decoder -- it emits an embedding
-and nothing else, so it cannot do in-silico perturbation at all. Geneformer can
+**No single model does both jobs.** UCE (now published in *Nature*, July 2026)
+is encoder-only with no generative decoder. It has a small MLP head used during
+pretraining to predict binary expressed/not-expressed for masked genes, but it
+cannot synthesize expression profiles, so it cannot do in-silico perturbation. Geneformer can
 (delete a gene from the rank-value encoding, measure the embedding shift) but its
 zero-shot embeddings are weaker. The premise "build one model of cell identity,
 then perturb it" assumes an object that does not currently exist. Any honest
@@ -95,10 +101,11 @@ Not a feature. A benchmark:
 4. Report all three on the same axes. If the foundation model loses, that is the
    result and it is publishable.
 
-Arc Institute's STATE and the Virtual Cell Challenge line of work are the
-current generation here, but they are trained on cell-line Perturb-seq and the
-domain jump to "which TF changes lung differentiation trajectory" is large.
-Verify the current state of that literature before starting -- it moves fast.
+STATE is now published (Adduri et al., *Cell* 2026) but it is a
+perturbation-response model, not a fidelity-scoring embedding, and it is trained
+on cell-line Perturb-seq -- the domain jump to "which TF changes lung
+differentiation trajectory" is large. Virtual Cell Challenge 2026 closes
+5 Nov 2026 if you want a current read on the state of the art.
 
 ### The variant-effect test
 
@@ -111,14 +118,16 @@ perturbation model at all.
 
 ---
 
-## Prior art to check before claiming novelty
+## Prior art — checked 1 Oct 2026
 
-- The brain organoid field asked "how faithful is my organoid" years ago with
-  correlation-to-reference methods (Kanton et al. 2019; VoxHunt; the
-  Camp/Treutlein line of work). Benchmark against the simple version.
-- scArches / Azimuth reference mapping is the incumbent approach. The crisp,
-  publishable framing of this whole project is: *does a foundation-model
-  embedding beat reference mapping at measuring engineered-cell fidelity?*
-  That question has a real answer either way.
-- scIB metrics (Luecken et al. 2022) already formalise batch/bio separation.
-  Cite, and say what is different here.
+No longer "to check". See `REFERENCES.md` for the full list and
+`README.md` for how this repo positions against it. Summary: foundation-model
+fidelity scoring of in vitro cultures is published (PNAS 2026), organoid-to-atlas
+mapping with on/off-target fractions is published including iPSC lung
+(HOCA/HLOCA, Nat Genet 2025), cross-study fidelity scoring for cell engineering
+is published (PACNet 2023), null-based "exceeds batch variation" is published
+(kBET), and calibrated per-cell p-values with abstention are published
+(conformal annotation, Bioinformatics 2025).
+
+What remains unoccupied is the line-level pseudoreplication argument, which is
+now this repository's headline.

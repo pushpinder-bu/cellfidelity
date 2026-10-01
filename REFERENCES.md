@@ -1,0 +1,124 @@
+# References
+
+Verified against primary sources on 1 October 2026. Where a claim in the code or
+docs rests on one of these, it is cited by name.
+
+## The pseudoreplication argument
+
+- Dann E, et al. "Precise identification of cell states altered in disease using
+  healthy single-cell references." *Nat Genet* 2023.
+  [10.1038/s41588-023-01523-7](https://doi.org/10.1038/s41588-023-01523-7) —
+  control-reference design is what makes deviation interpretable.
+- Büttner M, et al. kBET, in Luecken MD, et al. "Benchmarking atlas-level data
+  integration in single-cell genomics." *Nat Methods* 2022.
+  [10.1038/s41592-021-01336-8](https://doi.org/10.1038/s41592-021-01336-8) —
+  prior art for null-based "exceeds batch variation" testing.
+- "Conformal inference for reliable single-cell RNA-seq annotation."
+  *Bioinformatics* 41(10):btaf521, 2025.
+  [10.1093/bioinformatics/btaf521](https://doi.org/10.1093/bioinformatics/btaf521)
+  — calibrated per-cell p-values with abstention.
+
+## Existing engineered-cell fidelity methods
+
+- Fujii, Espenschied, Anand, et al. "Quantifying the fidelity of in vitro human
+  cell culture systems using a biomedical foundation model." *PNAS* 2026.
+  [10.1073/pnas.2520482123](https://doi.org/10.1073/pnas.2520482123)
+- Xu, Halle, Hediyeh-zadeh, et al. HOCA / HLOCA endoderm organoid atlas.
+  *Nat Genet* 2025.
+  [10.1038/s41588-025-02182-6](https://doi.org/10.1038/s41588-025-02182-6)
+- He Z, et al. HNOCA human neural organoid cell atlas. *Nature* 2024.
+  [10.1038/s41586-024-08172-8](https://doi.org/10.1038/s41586-024-08172-8)
+- Peng / Cahan. PACNet. *Stem Cell Reports* 2023.
+  [10.1016/j.stemcr.2023.06.008](https://doi.org/10.1016/j.stemcr.2023.06.008)
+- Kannan S, et al. Transcriptomic entropy as a batch-robust maturation score.
+  *PLoS Comput Biol* 2021.
+  [10.1371/journal.pcbi.1009305](https://doi.org/10.1371/journal.pcbi.1009305)
+- Kanton S, et al. *Nature* 2019.
+  [10.1038/s41586-019-1654-9](https://doi.org/10.1038/s41586-019-1654-9)
+- Fleck JS, et al. VoxHunt. *Cell Stem Cell* 2021.
+  [10.1016/j.stem.2021.02.015](https://doi.org/10.1016/j.stem.2021.02.015)
+
+## Reference mapping incumbents
+
+- Lotfollahi M, et al. scArches. *Nat Biotechnol* 2022.
+  [10.1038/s41587-021-01001-7](https://doi.org/10.1038/s41587-021-01001-7)
+- Kang JB, et al. Symphony. *Nat Commun* 2021.
+  [10.1038/s41467-021-25957-x](https://doi.org/10.1038/s41467-021-25957-x)
+- Ergen C, et al. popV. *Nat Genet* 2024.
+  [10.1038/s41588-024-01993-3](https://doi.org/10.1038/s41588-024-01993-3)
+- Engelmann, et al. "Estimating uncertainty in reference-based cell type
+  annotation." *Nat Genet* 2024.
+  [10.1038/s41588-024-01995-1](https://doi.org/10.1038/s41588-024-01995-1)
+
+Azimuth/Seurat `mapping.score` and Symphony confidence are explicitly relative,
+not calibrated, with no recommended universal threshold.
+
+## Embedding models
+
+- Rosen Y, Roohani Y, Agrawal A, et al. "Universal cell embedding provides a
+  foundation model for cell biology." *Nature* 656(8126):183-191, 8 July 2026.
+  [10.1038/s41586-026-10689-z](https://doi.org/10.1038/s41586-026-10689-z) —
+  ESM2-15B gene tokens, 1,280-d cell embedding, zero-shot, cross-species.
+  Encoder-only with **no generative decoder**: it has a small MLP head used in
+  pretraining to predict binary expressed/not-expressed for masked genes, but it
+  cannot synthesize expression profiles, so it cannot do in-silico perturbation.
+- Heimberg G, Kuo T, DePianto DJ, et al. SCimilarity. *Nature* 638:1085-1094,
+  2025. [10.1038/s41586-024-08411-y](https://doi.org/10.1038/s41586-024-08411-y)
+  — triplet + reconstruction loss, 128-d unit-normalised hypersphere, which is
+  what makes its distances comparable across runs.
+- Theodoris CV, et al. Geneformer. *Nature* 618:616-624, 2023.
+  [10.1038/s41586-023-06139-9](https://doi.org/10.1038/s41586-023-06139-9) —
+  rank-value encoding; in-silico deletion removes a gene from the rank encoding
+  and measures cosine shift in the cell embedding.
+- Yang M, Mehta P. scTOP. *Development* 2023.
+  [10.1242/dev.201873](https://doi.org/10.1242/dev.201873) — parameter-free
+  projection onto a reference basis. Souza & Mehta (Boston University),
+  [arXiv:2602.16696](https://arxiv.org/abs/2602.16696), report it outperforming
+  TranscriptFormer at ~10^4-10^6x less inference compute.
+
+## Why foundation models are comparators here, not headline scorers
+
+- Gaballa Y, Ahmed S, Abdelaal T. "Benchmarking single-cell foundation models in
+  a zero-shot setting." bioRxiv, 3 Aug 2026.
+  [10.64898/2026.08.03.739553](https://doi.org/10.64898/2026.08.03.739553) —
+  scGPT, SCimilarity, UCE, TranscriptFormer: no FM systematically beat the HVG
+  baseline on cell-type annotation; scVI best for human integration; UCE
+  moderate and inconsistent.
+- Weidener, et al. VCBench. bioRxiv, 18 June 2026.
+  [10.64898/2026.06.18.733146](https://doi.org/10.64898/2026.06.18.733146) —
+  **PCA+kNN exceeded every foundation model on lung, heart, kidney and brain**.
+  Also flags that no FM publishes a cell-level training manifest, so atlas
+  contamination is undetectable.
+- Kedzierska KZ, Crawford L, Amini AP, Lu AX. "Zero-shot evaluation reveals
+  limitations of single-cell foundation models." *Genome Biology* 2025.
+  [10.1186/s13059-025-03574-x](https://doi.org/10.1186/s13059-025-03574-x) —
+  Geneformer and scGPT zero-shot embeddings frequently worse than scVI and than
+  HVG/PCA.
+- DenAdel A, et al. "Evaluating the role of pre-training dataset size and
+  diversity on single-cell foundation model performance." *Nat Methods*
+  23(7):1447-1457, 2026.
+  [10.1038/s41592-026-03120-y](https://doi.org/10.1038/s41592-026-03120-y) —
+  no data scaling laws; a bigger model will not fix this.
+- Xu, et al. CellBench-LS. bioRxiv, 1 Apr 2026.
+  [10.64898/2026.04.01.714123](https://doi.org/10.64898/2026.04.01.714123) —
+  the counterweight: FMs beat PCA/scVI on low-supervision clustering, with
+  CellPLM and Nicheformer strongest. Does not include UCE or SCimilarity.
+
+## Why perturbation prediction is out of scope
+
+- Ahlmann-Eltze C, Huber W, Anders S. "Deep-learning-based gene perturbation
+  effect prediction does not yet outperform simple linear baselines."
+  *Nat Methods* 22:1657-1661, 2025.
+  [10.1038/s41592-025-02772-6](https://doi.org/10.1038/s41592-025-02772-6) —
+  benchmarked scGPT, scFoundation, scBERT, Geneformer, **UCE**, GEARS, CPA;
+  linear baselines matched or exceeded all of them.
+- Csendes G, et al. "Benchmarking foundation cell models for post-perturbation
+  RNA-seq prediction." *BMC Genomics* 26, 2025.
+  [10.1186/s12864-025-11600-2](https://doi.org/10.1186/s12864-025-11600-2) —
+  beaten by the mean of training examples.
+- Adduri A, et al. STATE. *Cell* 2026.
+  [S0092-8674(26)00921-9](https://www.cell.com/cell/fulltext/S0092-8674(26)00921-9)
+  — a perturbation-response model, not a fidelity-scoring embedding.
+- Arc Institute Virtual Cell Challenge 2025 wrap-up: organisers report
+  perturbation models "not yet consistently outperforming naive baselines";
+  nearly all entries lost to baseline on MAE. VCC 2026 closes 5 Nov 2026.

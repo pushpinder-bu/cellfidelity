@@ -1,87 +1,122 @@
 # cellfidelity
 
-**Does an engineered cell actually resemble its primary counterpart, or does it
-just differ from the reference the way any two labs differ from each other?**
+**Fidelity scores for engineered cells are pseudoreplicated.**
 
-A fidelity score computed as "distance from iPSC-derived cell to primary cell in
-some embedding" is mostly a readout of protocol: dissociation, chemistry,
-sequencing depth, donor, fresh vs frozen, the year the data was generated. This
-repository does not try to remove that confound. It normalises against it.
+Comparing iPSC-derived cells to primary tissue in a single-cell embedding is now
+routine, and the comparison is almost always made at the level of the cell. But
+the cells within one differentiation share a genetic background, a batch draw
+and a protocol run. They are not independent replicates of the question being
+asked, which is about the *protocol*, not about one dish.
 
-> A query cell is scored by where it falls in the distribution of distances
-> achieved by **genuine primary cells of the same type, from a study held out of
-> the reference**. A perfectly faithful population scores Uniform(0, 1).
-> Departure from uniformity is the fidelity gap, already in batch-calibrated
-> units.
+On simulated data where the engineered lines have **no biological gap at all** --
+they differ from primary cells only by a batch draw, exactly as a real
+differentiation does -- the two analyses disagree completely:
 
-Three numbers are reported, never one:
+| test | n | p-value | verdict |
+|---|---|---|---|
+| naive, cells as replicates | 2,000 cells | **3.7 × 10⁻²⁶³** | "highly significant fidelity gap" |
+| line-level, lines as replicates | 5 lines | 0.60 | nothing here |
 
-| readout | question | robustness to batch |
+The naive test is not wrong about its own question. Pooled engineered cells
+genuinely do differ from the reference — every differentiation does. It is
+answering *"is this dish different from primary tissue"* and reporting the
+answer as if it were *"is this protocol less faithful than primary tissue"*.
+
+Reproduce it: `python analysis/01_pseudoreplication.py`
+
+## What this repository provides
+
+1. **A line-level test** that treats the independent line or differentiation as
+   the replication unit, with a null built at the same level, and that refuses
+   to return a verdict below three lines.
+2. **A held-out-study null**, so a perfect score means "indistinguishable from a
+   genuine primary cell observed in a study the reference has never seen"
+   rather than an arbitrary distance threshold.
+3. **An off-target / out-of-distribution fraction**, the most batch-robust of
+   the readouts.
+4. **A harness that runs all of the above under five representations**, because
+   which embedding you choose changes the answer (see below).
+
+## Where this sits relative to published work
+
+This is not the first attempt to score engineered-cell fidelity, and the
+batch-confound framing is the field's working consensus, not a new insight.
+
+| work | what it already does |
+|---|---|
+| [Fujii et al., PNAS 2026](https://doi.org/10.1073/pnas.2520482123) | foundation-model fidelity scoring of in vitro cultures vs biopsies |
+| [HOCA / HLOCA, Xu et al., Nat Genet 2025](https://doi.org/10.1038/s41588-025-02182-6) | endoderm organoid atlas incl. iPSC lung, on/off-target % and distance-to-atlas |
+| [HNOCA, He et al., Nature 2024](https://doi.org/10.1038/s41586-024-08172-8) | organoid-to-primary mapping with per-cell-type presence scores |
+| [PACNet, Stem Cell Reports 2023](https://doi.org/10.1016/j.stemcr.2023.06.008) | cross-study-comparable fidelity scoring for cell engineering |
+| [kBET / scIB, Nat Methods 2022](https://doi.org/10.1038/s41592-021-01336-8) | null-based test for whether a difference exceeds batch variation |
+| [Conformal scRNA-seq annotation, Bioinformatics 2025](https://doi.org/10.1093/bioinformatics/btaf521) | calibrated per-cell p-values with abstention on unseen types |
+
+**The specific claim here is narrower and, as far as we can tell, unoccupied:**
+that scores of this kind are routinely computed with the cell as the unit of
+inference, that this inflates significance by hundreds of orders of magnitude,
+and that the line-level alternative is both necessary and usually underpowered
+with the data people actually have.
+
+## Representations: the choice changes the answer
+
+Three 2026 benchmarks found single-cell foundation models no better than, and
+often worse than, HVG+PCA or scVI at assigning cells to reference types.
+[VCBench](https://doi.org/10.64898/2026.06.18.733146) found **PCA+kNN beat every
+foundation model on lung** — the tissue this repo targets. So the baselines are
+first-class scorers here, not an appendix.
+
+| representation | fit to data? | role |
 |---|---|---|
-| calibrated proximity | how far short does it fall? | moderate -- needs the null |
-| maturation-axis position | in what direction? | moderate (see ROADMAP) |
-| off-target / OOD fraction | is there anything here that isn't lung at all? | high |
+| HVG + PCA | yes, refit per fold | headline scorer |
+| scVI | yes, refit per fold | headline scorer |
+| [scTOP](https://doi.org/10.1242/dev.201873) | no (projection onto reference basis) | headline scorer |
+| UCE | no (frozen) | comparator |
+| SCimilarity | no (frozen) | comparator |
+
+Disagreement between them is a reportable result, not a problem to tune away.
+
+**Atlas leakage is a live risk for the frozen models.** No foundation model
+publishes a cell-level training manifest, and HLCA is in CELLxGENE, so UCE and
+SCimilarity may have been trained on the very reference used to score against.
+The PCA and scVI paths are immune to this, which is a further reason they lead.
 
 ## Status
 
 **v0, synthetic data only.** The method is implemented and validated against
-simulations with a known ground truth. It has not yet been run on real data.
-The intended first application is iPSC-derived AT2 (iAT2) against primary AT2
-from the Human Lung Cell Atlas; see `data/README.md`.
+simulations with known ground truth. It has not been run on real data. Target
+first application is iAT2 vs primary AT2; see `data/README.md`.
 
-## What the simulations already showed
+## A second finding worth knowing
 
-Two findings came out of validation before any real data was touched, and both
-change how this kind of analysis has to be done.
-
-**1. The unit of replication is the line, not the cell.**
-A single differentiation carries a single batch draw, and the cell-level
-fidelity score largely reports where that one draw happened to land. With the
-true gap set to zero, independent simulated lines produced median scores with
-a standard deviation of ~0.3, spanning 0.04 to 0.96, and 20-33% of them would
-have been called a fidelity gap at any sensible cell-level threshold. Adding
-cells does not help. Adding reference studies does not help. Only independent
-lines or differentiations help. `cellfidelity.replication` implements the
-line-level test; it refuses to return a verdict for n = 1.
-
-**2. Fitting the representation on the reference inflates fidelity.**
-With HVG+PCA fit once on the full reference, the held-out study contributes to
-the basis while the query does not, so the query gets partially projected onto
-the reference manifold and looks closer than it is -- 0.74 instead of 0.50 when
-the true gap was zero. Refitting inside each fold fixes it
-(`leave_one_study_out_fitted`). Frozen pretrained embeddings (UCE, SCimilarity)
-never have this problem, since nothing is fit to either set. That is an
-underrated argument for zero-shot models in this particular task.
+Fitting a learned representation once on the full reference inflates query
+fidelity: the held-out study shapes the basis while the query does not, so the
+query is partially projected onto the reference manifold and scores 0.74 against
+a true gap of 0.50. Refit per fold (`leave_one_study_out_fitted`). Frozen
+pretrained embeddings are immune — the one clear advantage they have here.
 
 ## Install and run
 
 ```bash
 uv venv .venv && uv pip install --python .venv/bin/python -e ".[dev]"
-make test          # full suite on synthetic data, CPU, ~30s
-make sim           # end-to-end demo with a known answer
+make test                                  # synthetic-data suite, CPU, ~30s
+python analysis/01_pseudoreplication.py    # the headline result
+make sim                                   # end-to-end demo
 ```
 
-Core dependencies are numpy / scipy / scikit-learn / pandas only, so the test
-suite runs anywhere. `anndata` and `scanpy` are optional extras used only at the
-I/O edges. UCE and SCimilarity embeddings are generated on a cluster and loaded
-via `embeddings.Precomputed`; nothing in this package needs a GPU.
+Core dependencies are numpy / scipy / scikit-learn / pandas only. Nothing needs
+a GPU; UCE and SCimilarity embeddings are generated on a cluster and loaded via
+`embeddings.Precomputed`.
 
 ## Honest limitations
 
-- Everything below is demonstrated on simulations, not real tissue.
-- The study-level null is bimodal when the reference has few studies, which
-  limits power. Many reference studies are not optional.
-- False-positive rate at the line level is estimated from a handful of
-  replicate experiments and needs characterising properly.
-- The maturation axis is specified but not implemented (see `ROADMAP.md`).
-- No perturbation prediction, by deliberate choice (see `ROADMAP.md`).
-
-## Scope
-
-In scope for v0: iAT2 vs primary AT2, four representations, the three readouts,
-pre-registered validation. Explicitly out of scope: perturbation prediction,
-variant effect prediction, other lineages, cross-species. `ROADMAP.md` records
-why, and what it would take.
+- Everything is demonstrated on simulations, not real tissue.
+- The line-level false-positive rate is estimated from a handful of replicate
+  experiments and needs characterising properly.
+- Power is poor at realistic effect sizes: a gap exactly as large as a typical
+  between-study batch effect is detected in roughly half of 5-line experiments.
+- The study-level null is bimodal when the reference has few studies.
+- scVI and scTOP adapters are specified but not yet implemented.
+- No perturbation prediction, by deliberate choice — see `ROADMAP.md`.
 
 ## License
 

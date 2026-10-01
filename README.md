@@ -1,16 +1,23 @@
 # cellfidelity
 
-**Fidelity scores for engineered cells are pseudoreplicated.**
+Calibration, replication structure and study design for engineered-cell
+fidelity scores.
 
-Comparing iPSC-derived cells to primary tissue in a single-cell embedding is now
-routine, and the comparison is almost always made at the level of the cell. But
-the cells within one differentiation share a genetic background, a batch draw
+Comparing iPSC-derived cells to primary tissue in a single-cell embedding is
+routine. Deciding whether the difference you measure is real is not. This
+repository is about the second problem.
+
+---
+
+## 1. The problem: fidelity scores are pseudoreplicated
+
+The cells within one differentiation share a genetic background, a batch draw
 and a protocol run. They are not independent replicates of the question being
 asked, which is about the *protocol*, not about one dish.
 
-On simulated data where the engineered lines have **no biological gap at all** --
-they differ from primary cells only by a batch draw, exactly as a real
-differentiation does -- the two analyses disagree completely:
+On simulated data where the engineered lines have **no biological gap at all** —
+they differ from primary cells only by a batch draw, as every real
+differentiation does — the two analyses disagree completely:
 
 | test | n | p-value | verdict |
 |---|---|---|---|
@@ -22,85 +29,140 @@ genuinely do differ from the reference — every differentiation does. It is
 answering *"is this dish different from primary tissue"* and reporting the
 answer as if it were *"is this protocol less faithful than primary tissue"*.
 
-Reproduce it: `python analysis/01_pseudoreplication.py`
+`python analysis/01_pseudoreplication.py`
 
-## What this repository provides
+## 2. The fix: crossed line × cell-type designs
 
-1. **A line-level test** that treats the independent line or differentiation as
-   the replication unit, with a null built at the same level, and that refuses
-   to return a verdict below three lines.
-2. **A held-out-study null**, so a perfect score means "indistinguishable from a
-   genuine primary cell observed in a study the reference has never seen"
-   rather than an arbitrary distance threshold.
-3. **An off-target / out-of-distribution fraction**, the most batch-robust of
-   the readouts.
-4. **A harness that runs all of the above under five representations**, because
-   which embedding you choose changes the answer (see below).
+Every line carries one batch draw, and that draw is confounded with the
+biological question. But when the **same line is differentiated to several
+target cell types**, the draw is shared across all of them, so it can be
+estimated and subtracted:
+
+```
+fidelity(line i, type j) = 0.5 + line_i + type_j + residual
+```
+
+A line whose iAT2 *and* iBasal *and* iEndo all score low ran a technically
+different differentiation — that lands in `line_i` and says nothing about any
+protocol. A line whose iAT2 alone scores low has a genuine, lineage-specific
+fidelity gap — that lands in `type_j`. The other lineages from the same line are
+an internal control for the batch draw, so you stop having to assume the
+cross-study null covers the directions a new protocol moves in.
+
+This only works because the scores are percentile-calibrated per cell type
+first. Raw projection scores against different references are not on a common
+scale and must not go into this model — the calibration is what makes the
+crossed design legal.
+
+`python analysis/02_crossed_design.py` — recovers a 2.0×-batch gap in one
+lineage with no false positives among three gap-free lineages, at 5 lines × 5
+types. A 1.5×-batch gap is **not** detected at that size.
+
+## 3. The calibration: a null for the axis
+
+Scores are reported as a percentile against a null built from genuine primary
+cells of the same type, from a study held out of the reference. A perfect score
+means "indistinguishable from a real primary cell observed in a study the
+reference has never seen" rather than an arbitrary distance threshold.
+
+Also reported: an **off-target / out-of-distribution fraction**, the most
+batch-robust of the readouts.
+
+### Relation to scTOP
+
+[scTOP](https://doi.org/10.1242/dev.201873) (Yampolskaya, Herriges, Ikonomou,
+Kotton & Mehta, *Development* 2023) supplies an intuitive, reproducible identity
+axis with no fitting and no hyperparameters. This repository is intended as a
+**calibration layer on top of it, not a replacement**: scTOP gives the
+coordinate, this gives the null, the uncertainty and the replication unit.
+
+The two limitations it motivates are the ones the scTOP authors state
+themselves — that scores "exhibit extreme sensitivity to small changes in the
+choice of reference basis" when cell types are not sufficiently different, and
+that a reference basis of labelled types must be known in advance. A
+null-calibrated percentile is **one-class**: it asks only whether a cell falls
+inside the cross-study distribution of genuine primary AT2, and never has to
+discriminate AT2 from AT1. That is a direct answer to the stated limitation
+rather than a workaround, and it is the main methodological claim here.
 
 ## Where this sits relative to published work
 
-This is not the first attempt to score engineered-cell fidelity, and the
-batch-confound framing is the field's working consensus, not a new insight.
+Fidelity scoring of engineered cells is not new, and the batch-confound framing
+is the field's working consensus rather than an insight of ours.
 
 | work | what it already does |
 |---|---|
 | [Fujii et al., PNAS 2026](https://doi.org/10.1073/pnas.2520482123) | foundation-model fidelity scoring of in vitro cultures vs biopsies |
-| [HOCA / HLOCA, Xu et al., Nat Genet 2025](https://doi.org/10.1038/s41588-025-02182-6) | endoderm organoid atlas incl. iPSC lung, on/off-target % and distance-to-atlas |
-| [HNOCA, He et al., Nature 2024](https://doi.org/10.1038/s41586-024-08172-8) | organoid-to-primary mapping with per-cell-type presence scores |
+| [HOCA / HLOCA, Nat Genet 2025](https://doi.org/10.1038/s41588-025-02182-6) | endoderm organoid atlas incl. iPSC lung, on/off-target % and distance-to-atlas |
+| [HNOCA, Nature 2024](https://doi.org/10.1038/s41586-024-08172-8) | organoid-to-primary mapping with per-cell-type presence scores |
+| [scTOP, Development 2023](https://doi.org/10.1242/dev.201873) | parameter-free identity axis; explicitly used to assess engineered-cell fidelity |
 | [PACNet, Stem Cell Reports 2023](https://doi.org/10.1016/j.stemcr.2023.06.008) | cross-study-comparable fidelity scoring for cell engineering |
 | [kBET / scIB, Nat Methods 2022](https://doi.org/10.1038/s41592-021-01336-8) | null-based test for whether a difference exceeds batch variation |
 | [Conformal scRNA-seq annotation, Bioinformatics 2025](https://doi.org/10.1093/bioinformatics/btaf521) | calibrated per-cell p-values with abstention on unseen types |
 
-**The specific claim here is narrower and, as far as we can tell, unoccupied:**
-that scores of this kind are routinely computed with the cell as the unit of
-inference, that this inflates significance by hundreds of orders of magnitude,
-and that the line-level alternative is both necessary and usually underpowered
-with the data people actually have.
+**The claims here are narrower:** that scores of this kind are routinely computed
+with the cell as the unit of inference and that this inflates significance by
+hundreds of orders of magnitude; that a crossed line × lineage design can
+separate batch from biology without trusting a null; and that the honest
+analysis is usually underpowered with the data people actually have. Full
+citations in `REFERENCES.md`.
 
-## Representations: the choice changes the answer
+## Representations
 
-Three 2026 benchmarks found single-cell foundation models no better than, and
-often worse than, HVG+PCA or scVI at assigning cells to reference types.
-[VCBench](https://doi.org/10.64898/2026.06.18.733146) found **PCA+kNN beat every
-foundation model on lung** — the tissue this repo targets. So the baselines are
-first-class scorers here, not an appendix.
+Baselines lead. Three 2026 benchmarks found single-cell foundation models no
+better than, and often worse than, HVG+PCA or scVI at assigning cells to
+reference types, and [VCBench](https://doi.org/10.64898/2026.06.18.733146) found
+PCA+kNN beat every foundation model **on lung** specifically.
 
 | representation | fit to data? | role |
 |---|---|---|
-| HVG + PCA | yes, refit per fold | headline scorer |
-| scVI | yes, refit per fold | headline scorer |
-| [scTOP](https://doi.org/10.1242/dev.201873) | no (projection onto reference basis) | headline scorer |
+| HVG + PCA | yes, refit per fold | headline |
+| scVI | yes, refit per fold | headline |
+| scTOP | no (projection onto reference basis) | headline |
 | UCE | no (frozen) | comparator |
 | SCimilarity | no (frozen) | comparator |
 
 Disagreement between them is a reportable result, not a problem to tune away.
 
-**Atlas leakage is a live risk for the frozen models.** No foundation model
-publishes a cell-level training manifest, and HLCA is in CELLxGENE, so UCE and
-SCimilarity may have been trained on the very reference used to score against.
-The PCA and scVI paths are immune to this, which is a further reason they lead.
+**Atlas leakage** is a live risk for the frozen models: none publishes a
+cell-level training manifest, and HLCA is in CELLxGENE, so UCE and SCimilarity
+may have been trained on the reference they are being scored against. The PCA,
+scVI and scTOP paths are immune.
+
+## Four traps found by simulation
+
+Each of these was found before touching real data, which is the argument for
+having a simulator with a known answer.
+
+1. **Pseudoreplication** — the cell-level test manufactures significance (above).
+2. **Embedding-fit asymmetry** — fitting a learned representation once on the
+   full reference lets the held-out study shape the basis while the query does
+   not, inflating query fidelity from a true 0.50 to 0.74. Refit per fold.
+   Frozen embeddings are immune.
+3. **Scale mismatch** — a gap specified without reference to the batch scale is
+   invisible. In real terms: a maturation deficit is rarely large relative to
+   protocol differences.
+4. **Reference density flips the sign** — the calibrated percentile is not
+   scale-free in how many reference cells each study contributes for the target
+   type. Scoring gap-free lines against the study-level null gives **+0.51** at
+   30 cells per study per cell type, +0.39 at 100, and **−0.17** at 200. Large
+   enough to invent or erase a gap, and invisible from within a single analysis.
+   Characterise the density curve per target lineage before interpreting a score.
 
 ## Status
 
-**v0, synthetic data only.** The method is implemented and validated against
-simulations with known ground truth. It has not been run on real data. Target
-first application is iAT2 vs primary AT2; see `data/README.md`.
-
-## A second finding worth knowing
-
-Fitting a learned representation once on the full reference inflates query
-fidelity: the held-out study shapes the basis while the query does not, so the
-query is partially projected onto the reference manifold and scores 0.74 against
-a true gap of 0.50. Refit per fold (`leave_one_study_out_fitted`). Frozen
-pretrained embeddings are immune — the one clear advantage they have here.
+**v0, synthetic data only.** Implemented and validated against simulations with
+known ground truth; not yet run on real data. Target first application is iAT2
+vs primary AT2, extending to a crossed design across lineages; see
+`data/README.md` for accessions.
 
 ## Install and run
 
 ```bash
 uv venv .venv && uv pip install --python .venv/bin/python -e ".[dev]"
 make test                                  # synthetic-data suite, CPU, ~30s
-python analysis/01_pseudoreplication.py    # the headline result
-make sim                                   # end-to-end demo
+python analysis/01_pseudoreplication.py    # the problem
+python analysis/02_crossed_design.py       # the fix
 ```
 
 Core dependencies are numpy / scipy / scikit-learn / pandas only. Nothing needs
@@ -110,10 +172,12 @@ a GPU; UCE and SCimilarity embeddings are generated on a cluster and loaded via
 ## Honest limitations
 
 - Everything is demonstrated on simulations, not real tissue.
+- **Power is the binding constraint.** A gap as large as a typical between-study
+  batch effect is detected in roughly half of 5-line experiments, and a
+  1.5×-batch lineage gap was missed entirely in the 5×5 crossed design.
+- The reference-density bias (trap 4) is characterised but not yet corrected.
 - The line-level false-positive rate is estimated from a handful of replicate
-  experiments and needs characterising properly.
-- Power is poor at realistic effect sizes: a gap exactly as large as a typical
-  between-study batch effect is detected in roughly half of 5-line experiments.
+  experiments and needs proper characterisation.
 - The study-level null is bimodal when the reference has few studies.
 - scVI and scTOP adapters are specified but not yet implemented.
 - No perturbation prediction, by deliberate choice — see `ROADMAP.md`.

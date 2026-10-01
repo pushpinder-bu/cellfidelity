@@ -108,7 +108,7 @@ and often sequencing run, so the batch confound is removed by construction and
 any score difference is biology. It is also the one place where n = 1 line is
 defensible, because the comparison is within-line.
 
-## Three traps found during validation
+## Four traps found during validation
 
 **Embedding-fit asymmetry.** Fitting a learned representation once on the full
 reference lets the held-out study shape the basis while the query does not. The
@@ -127,3 +127,43 @@ statement.
 because it asks which of two single batch draws landed further from the
 reference. With few reference studies the null is coarse and power is poor. Many
 studies are not optional.
+
+**Reference density changes the answer, and flips its sign.** The calibrated
+percentile is not scale-free with respect to how many reference cells each study
+contributes for the target cell type. Scoring gap-free engineered lines against
+a study-level null:
+
+| cells per study per cell type | line score minus study null |
+|---|---|
+| 30 | **+0.51** |
+| 100 | +0.39 |
+| 200 | **-0.17** |
+
+With a sparse reference the learned basis is fit on too few cells, distances
+become noisy, and the median over a 150-cell query behaves differently from the
+median over a 30-cell null. The bias is large enough to invent or erase a
+fidelity gap on its own, and it is not detectable from within a single analysis.
+
+Practical requirement: **the reference needs many studies *and* adequate cells
+per study for the specific target cell type.** AT2 in HLCA is comfortable. Rarer
+targets, transitional states, and anything where the reference annotation is
+thin are exactly where this will silently mislead. Characterise the density
+curve for each target type before interpreting its score. Frozen pretrained
+embeddings should be less exposed, since no basis is fit -- that is a testable
+prediction and worth running as its own experiment.
+
+## Crossed line x cell-type designs
+
+When the same line is differentiated to several target types, the line carries
+one shared batch draw across all of them, so it can be estimated and subtracted:
+`fidelity(line i, type j) = 0.5 + line_i + type_j + residual`. See
+`cellfidelity.design`. The model is anchored at 0.5 rather than the grand mean,
+because the scores are already percentile-calibrated and a panel of mostly-poor
+cell types would otherwise make a poor type look average.
+
+Status on synthetic data (`analysis/02_crossed_design.py`, 5 lines x 5 types):
+a large gap (2.0x batch) is recovered with no false positives among three
+gap-free types; a moderate gap (1.5x batch) is **not** detected -- the effect is
+in the right direction but the interval includes zero. Expect to need more lines
+than feels necessary, and measure ICC_line on real data before designing
+anything around it.

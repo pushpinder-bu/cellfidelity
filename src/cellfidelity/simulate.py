@@ -15,7 +15,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-__all__ = ["SyntheticPanel", "simulate_panel"]
+__all__ = ["SyntheticPanel", "simulate_panel", "simulate_crossed_panel"]
 
 
 @dataclass
@@ -187,4 +187,95 @@ def simulate_panel(
             "n_studies": n_studies,
             "n_lines": n_lines,
         },
+    )
+
+
+def simulate_crossed_panel(
+    *,
+    type_gaps: dict,
+    n_lines: int = 5,
+    n_genes: int = 400,
+    n_programs: int = 12,
+    n_studies: int = 8,
+    n_cells_per_study: int = 150,
+    n_cells_per_line_type: int = 150,
+    batch_scale: float = 1.0,
+    depth: int = 4000,
+    cell_noise: float = 0.35,
+    type_separation: float = 2.0,
+    program_strength: float = 0.6,
+    random_state: int = 0,
+) -> SyntheticPanel:
+    """Crossed design: several lines, each differentiated to several cell types.
+
+    The critical structure is that **each line draws one batch shift and uses it
+    for every target cell type**, exactly as a real differentiation batch does.
+    Each target type then has its own true fidelity gap, given by ``type_gaps``.
+
+    A correct analysis recovers ``type_gaps`` while absorbing the per-line shift
+    into a line effect. An analysis that ignores line structure cannot, because
+    the line shift and the type gap are indistinguishable from a single
+    line-type combination.
+
+    Parameters
+    ----------
+    type_gaps
+        Target cell type -> true gap in units of ``batch_scale``. Types with a
+        gap of 0.0 are faithfully made and must come back with no detected gap.
+    """
+    rng = np.random.default_rng(random_state)
+    cell_types = tuple(type_gaps)
+
+    W = rng.normal(0.0, 1.0, size=(n_programs, n_genes))
+    W *= rng.random((n_programs, n_genes)) < 0.35
+    norms = np.linalg.norm(W, axis=0, keepdims=True)
+    norms[norms == 0] = 1.0
+    W = W / norms
+    gene_base = rng.normal(0.0, 1.0, size=n_genes)
+
+    type_means = {t: rng.normal(0.0, type_separation, size=n_programs) for t in cell_types}
+    gap_dirs = {}
+    for t in cell_types:
+        d = rng.normal(0.0, 1.0, size=n_programs)
+        gap_dirs[t] = d * np.sqrt(n_programs) / np.linalg.norm(d)
+
+    def _counts(Z: np.ndarray) -> np.ndarray:
+        log_rate = gene_base + program_strength * (Z @ W)
+        rate = np.exp(log_rate - log_rate.max(axis=1, keepdims=True))
+        rate /= rate.sum(axis=1, keepdims=True)
+        return rng.poisson(rate * depth)
+
+    cb, sb, tb, ob, lb = [], [], [], [], []
+
+    per_type = max(1, n_cells_per_study // len(cell_types))
+    for s in range(n_studies):
+        batch = rng.normal(0.0, batch_scale, size=n_programs)
+        for t in cell_types:
+            Z = type_means[t] + batch + rng.normal(0.0, cell_noise, size=(per_type, n_programs))
+            cb.append(_counts(Z)); sb.append(np.full(per_type, f"study_{s}"))
+            tb.append(np.full(per_type, t)); ob.append(np.full(per_type, "primary"))
+            lb.append(np.full(per_type, ""))
+
+    for li in range(n_lines):
+        line_id = f"line_{li}"
+        # One batch draw per line, shared across every target cell type.
+        line_batch = rng.normal(0.0, batch_scale, size=n_programs)
+        for t in cell_types:
+            Z = (
+                type_means[t]
+                + line_batch
+                + type_gaps[t] * gap_dirs[t]
+                + rng.normal(0.0, cell_noise, size=(n_cells_per_line_type, n_programs))
+            )
+            cb.append(_counts(Z))
+            sb.append(np.full(n_cells_per_line_type, "engineered"))
+            tb.append(np.full(n_cells_per_line_type, t))
+            ob.append(np.full(n_cells_per_line_type, "engineered"))
+            lb.append(np.full(n_cells_per_line_type, line_id))
+
+    return SyntheticPanel(
+        counts=np.vstack(cb), study=np.concatenate(sb), cell_type=np.concatenate(tb),
+        source=np.concatenate(ob), line=np.concatenate(lb),
+        truth={"type_gaps": dict(type_gaps), "n_lines": n_lines,
+               "batch_scale": batch_scale, "n_studies": n_studies},
     )

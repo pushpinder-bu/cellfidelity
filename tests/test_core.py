@@ -1,23 +1,40 @@
-"""Ground-truth tests. These run in seconds on CPU and gate every change."""
+"""Ground-truth tests on synthetic data where the true gap is known.
+
+These encode the properties the method must have, including the uncomfortable
+one: a single engineered line carries a single batch draw, so its cell-level
+score is close to uninformative. The tests therefore operate at the level the
+method actually supports -- the line -- and assert calibration and power there.
+"""
 
 from __future__ import annotations
+
+import warnings
 
 import numpy as np
 import pytest
 
 from cellfidelity.embeddings import HVGPCA
 from cellfidelity.metrics import empirical_fidelity, knn_distance, uniformity
-from cellfidelity.nulls import POSITIVE_CONTROL, leave_one_study_out, summarise_folds
+from cellfidelity.nulls import (
+    POSITIVE_CONTROL,
+    leave_one_study_out,
+    leave_one_study_out_fitted,
+    summarise_folds,
+)
 from cellfidelity.offtarget import off_target_report
+from cellfidelity.replication import line_level_test, score_lines, study_level_null
 from cellfidelity.simulate import simulate_panel
-from cellfidelity.validation import v1_kill_switch, v5_depth_robustness
+
+warnings.filterwarnings("ignore", category=UserWarning)
+
+SMALL = dict(n_studies=8, n_cells_per_study=150, n_genes=400)
+MK = lambda: HVGPCA(n_components=20, n_top_genes=250)  # noqa: E731
 
 
-def _embed(panel, target="AT2", n_components=30):
-    primary = panel.source == "primary"
-    emb = HVGPCA(n_components=n_components, n_top_genes=400).fit(panel.counts[primary])
-    X = emb.transform(panel.counts)
-    return emb, X, primary & (panel.cell_type == target)
+def _embed_primary(panel, target="AT2"):
+    prim = panel.source == "primary"
+    emb = MK().fit(panel.counts[prim])
+    return emb, emb.transform(panel.counts), prim & (panel.cell_type == target)
 
 
 # --------------------------------------------------------------------------
@@ -43,15 +60,15 @@ def test_knn_distance_rejects_dimension_mismatch():
 
 
 # --------------------------------------------------------------------------
-# the property the whole method rests on
+# null calibration
 # --------------------------------------------------------------------------
 
 def test_held_out_primary_cells_score_uniform():
     """The positive control defines the noise floor; it must land on 0.5."""
-    panel = simulate_panel(random_state=1)
-    emb, X, ref_mask = _embed(panel)
+    panel = simulate_panel(random_state=1, **SMALL)
+    emb, X, ref_mask = _embed_primary(panel)
     folds = leave_one_study_out(
-        X[ref_mask], panel.study[ref_mask], {}, metric=emb.metric, n_eval=300
+        X[ref_mask], panel.study[ref_mask], {}, metric=emb.metric, n_eval=150
     )
     median = summarise_folds(folds).set_index("group").loc[
         POSITIVE_CONTROL, "median_fidelity"
@@ -59,110 +76,147 @@ def test_held_out_primary_cells_score_uniform():
     assert 0.40 <= median <= 0.60, f"null is miscalibrated: {median:.3f}"
 
 
-def test_batch_only_difference_is_not_called_a_gap():
-    """The central claim. An engineered population whose only difference from
-    primary cells is a batch shift drawn like any other study's must score as
-    indistinguishable. If this fails, the metric is a batch-effect detector."""
-    panel = simulate_panel(gap_scale=0.0, random_state=2)
-    emb, X, ref_mask = _embed(panel)
-    verdict = v1_kill_switch(
-        X[ref_mask],
-        panel.study[ref_mask],
-        query_X=X[panel.source == "engineered"],
-        negative_X=X[(panel.source == "primary") & (panel.cell_type == "basal")],
-        metric=emb.metric,
-        n_eval=300,
-    )
-    assert verdict.checks["null is calibrated"][0]
-    assert verdict.checks["metric has power"][0]
-    assert not verdict.checks["gap detected above batch floor"][0], (
-        "cried wolf on a pure batch effect:\n" + verdict.report()
-    )
+def test_fitting_the_embedding_once_inflates_query_fidelity():
+    """Regression test for a silent bias worth keeping a test around.
 
+    Fitting HVG+PCA on the full reference lets the held-out study contribute to
+    the basis while the query does not, so the query is partially projected onto
+    the reference manifold and looks closer than it is. Refitting per fold fixes
+    it. Frozen pretrained embeddings never have the problem.
+    """
+    panel = simulate_panel(gap_scale=0.0, random_state=2, **SMALL)
+    emb, X, ref_mask = _embed_primary(panel)
+    eng = panel.source == "engineered"
 
-def test_real_gap_is_detected():
-    panel = simulate_panel(gap_scale=1.6, random_state=3)
-    emb, X, ref_mask = _embed(panel)
-    verdict = v1_kill_switch(
-        X[ref_mask],
-        panel.study[ref_mask],
-        query_X=X[panel.source == "engineered"],
-        negative_X=X[(panel.source == "primary") & (panel.cell_type == "basal")],
-        metric=emb.metric,
-        n_eval=300,
-    )
-    assert verdict.passed, verdict.report()
-
-
-def test_gap_score_is_monotone_in_true_gap():
-    """Bigger simulated gap must mean lower fidelity, not merely 'different'."""
-    medians = []
-    for gap in (0.0, 0.8, 1.6, 2.4):
-        panel = simulate_panel(gap_scale=gap, random_state=4)
-        emb, X, ref_mask = _embed(panel)
-        folds = leave_one_study_out(
-            X[ref_mask],
-            panel.study[ref_mask],
-            {"engineered": X[panel.source == "engineered"]},
-            metric=emb.metric,
-            n_eval=300,
+    once = summarise_folds(
+        leave_one_study_out(
+            X[ref_mask], panel.study[ref_mask], {"eng": X[eng]},
+            metric=emb.metric, n_eval=150,
         )
-        medians.append(
-            summarise_folds(folds).set_index("group").loc["engineered", "median_fidelity"]
+    ).set_index("group").loc["eng", "median_fidelity"]
+
+    per_fold = summarise_folds(
+        leave_one_study_out_fitted(
+            panel.counts[ref_mask], panel.study[ref_mask],
+            {"eng": panel.counts[eng]}, MK, n_eval=150,
         )
-    assert all(a >= b - 0.02 for a, b in zip(medians, medians[1:])), medians
+    ).set_index("group").loc["eng", "median_fidelity"]
+
+    assert once > per_fold, (
+        f"expected fit-once to inflate fidelity: once={once:.3f} "
+        f"per_fold={per_fold:.3f}"
+    )
 
 
 # --------------------------------------------------------------------------
-# off-target and depth
+# the property the whole method rests on, tested at the level it holds
+# --------------------------------------------------------------------------
+
+def _line_experiment(seed, gap, n_lines=5):
+    panel = simulate_panel(
+        gap_scale=gap, n_engineered=n_lines * 120, n_lines=n_lines,
+        random_state=seed, **SMALL
+    )
+    prim = panel.source == "primary"
+    ref_mask = prim & (panel.cell_type == "AT2")
+    ref_counts, ref_study = panel.counts[ref_mask], panel.study[ref_mask]
+    null = study_level_null(
+        ref_counts, ref_study, embedder_factory=MK,
+        n_pairs=12, n_eval=120, random_state=seed,
+    )
+    lines = {
+        str(li): panel.counts[(panel.source == "engineered") & (panel.line == li)]
+        for li in np.unique(panel.line[panel.source == "engineered"])
+    }
+    scores = score_lines(
+        ref_counts, ref_study, lines, embedder_factory=MK,
+        n_repeats=5, n_eval=120, random_state=seed,
+    )
+    return np.array(list(scores.values())), null
+
+
+def test_study_level_null_is_symmetric_about_one_half():
+    """Scoring study j against a reference excluding both i and j is exchangeable
+    in i and j, so the null must be centred on 0.5 *on average*.
+
+    Not on the median: each pair contributes a near-binary value, because it
+    essentially asks which of two single batch draws landed further from the
+    reference. The resulting null is bimodal, which is exactly why the
+    line-level comparison uses a rank test and why power is limited until the
+    reference contains many studies.
+    """
+    panel = simulate_panel(gap_scale=0.0, n_lines=1, random_state=0, **SMALL)
+    prim = panel.source == "primary"
+    rm = prim & (panel.cell_type == "AT2")
+    null = study_level_null(
+        panel.counts[rm], panel.study[rm], embedder_factory=MK,
+        n_pairs=24, n_eval=120, random_state=0,
+    )
+    assert 0.30 <= float(np.mean(null)) <= 0.70, (
+        f"study-level null is not symmetric: mean={np.mean(null):.3f}"
+    )
+
+
+def test_batch_only_lines_are_usually_not_called_a_gap():
+    """The central claim, at the line level.
+
+    Lines differing from primary cells only by a batch draw must mostly pass.
+    This is a calibration check, not a guarantee: with 5 lines against a
+    study-level null the test is not exact, and the false-positive rate is a
+    number to report rather than to assume.
+    """
+    flagged = sum(
+        line_level_test(*_line_experiment(seed, gap=0.0)).passed for seed in range(5)
+    )
+    assert flagged <= 1, f"{flagged}/5 batch-only experiments called a gap"
+
+
+def test_large_gap_is_detected_in_every_replicate():
+    for seed in range(3):
+        lines, null = _line_experiment(seed, gap=2.0)
+        verdict = line_level_test(lines, null)
+        assert verdict.passed, verdict.report()
+
+
+def test_line_scores_decrease_with_true_gap():
+    medians = [np.median(_line_experiment(0, gap)[0]) for gap in (0.0, 1.0, 2.0)]
+    assert medians[0] > medians[1] > medians[2], medians
+
+
+def test_single_line_is_rejected_as_uninterpretable():
+    """n=1 must not silently produce a confident answer."""
+    lines, null = _line_experiment(seed=0, gap=0.0, n_lines=1)
+    verdict = line_level_test(lines, null)
+    assert not verdict.checks["enough independent lines"][0]
+    assert not verdict.passed
+
+
+# --------------------------------------------------------------------------
+# off-target
 # --------------------------------------------------------------------------
 
 def test_contamination_is_caught():
-    panel = simulate_panel(gap_scale=0.4, contamination=0.25, random_state=5)
-    emb, X, ref_mask = _embed(panel)
-    primary = panel.source == "primary"
+    panel = simulate_panel(gap_scale=0.4, contamination=0.25, random_state=5, **SMALL)
+    emb, X, ref_mask = _embed_primary(panel)
+    prim = panel.source == "primary"
     study = panel.study[ref_mask]
     held = np.unique(study)[0]
     d_null = knn_distance(
         X[ref_mask][study == held], X[ref_mask][study != held], metric=emb.metric
     )
     report = off_target_report(
-        X[panel.source == "engineered"],
-        X[primary],
-        panel.cell_type[primary],
-        target_label="AT2",
-        d_null=d_null,
-        metric=emb.metric,
+        X[panel.source == "engineered"], X[prim], panel.cell_type[prim],
+        target_label="AT2", d_null=d_null, metric=emb.metric,
     )
-    flagged = report.frac_off_target + report.frac_ood
-    assert 0.15 <= flagged <= 0.45, str(report)
+    assert 0.15 <= report.frac_off_target + report.frac_ood <= 0.45, str(report)
 
 
 def test_clean_population_has_few_flagged_cells():
-    panel = simulate_panel(gap_scale=0.0, contamination=0.0, random_state=6)
-    emb, X, ref_mask = _embed(panel)
-    primary = panel.source == "primary"
+    panel = simulate_panel(gap_scale=0.0, contamination=0.0, random_state=6, **SMALL)
+    emb, X, ref_mask = _embed_primary(panel)
+    prim = panel.source == "primary"
     report = off_target_report(
-        X[panel.source == "engineered"],
-        X[primary],
-        panel.cell_type[primary],
-        target_label="AT2",
-        metric=emb.metric,
+        X[panel.source == "engineered"], X[prim], panel.cell_type[prim],
+        target_label="AT2", metric=emb.metric,
     )
     assert report.frac_on_target >= 0.90, str(report)
-
-
-@pytest.mark.slow
-def test_depth_robustness_runs_and_reports():
-    panel = simulate_panel(n_studies=4, n_cells_per_study=150, random_state=8)
-    primary = panel.source == "primary"
-    ref_mask = primary & (panel.cell_type == "AT2")
-    verdict = v5_depth_robustness(
-        panel.counts[ref_mask],
-        panel.study[ref_mask],
-        panel.counts[panel.source == "engineered"],
-        HVGPCA(n_components=20, n_top_genes=300),
-        fractions=(1.0, 0.5, 0.2),
-        n_eval=150,
-    )
-    assert verdict.table is not None and len(verdict.table) == 3

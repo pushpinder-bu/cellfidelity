@@ -30,7 +30,7 @@ from scipy import stats
 from cellfidelity.metrics import empirical_fidelity, knn_distance
 from cellfidelity.validation import Verdict
 
-__all__ = ["study_level_null", "line_level_test"]
+__all__ = ["study_level_null", "score_lines", "line_level_test"]
 
 
 def study_level_null(
@@ -169,3 +169,63 @@ def line_level_test(
         checks=checks,
         table=table,
     )
+
+
+def score_lines(
+    reference_counts_or_X: np.ndarray,
+    reference_study: np.ndarray,
+    line_data: dict,
+    *,
+    embedder_factory=None,
+    metric: str = "cosine",
+    n_repeats: int = 8,
+    k: int = 15,
+    n_eval: int = 200,
+    random_state: int = 0,
+) -> dict:
+    """Score engineered lines under *exactly* the protocol used for the null.
+
+    :func:`study_level_null` excludes two studies from the reference (one to
+    supply null distances, one being scored). A line must therefore also be
+    scored against a reference of that same size, or it is compared against a
+    denser manifold than the null was and the score is biased -- small, but in
+    the direction that matters, and entirely avoidable.
+
+    Returns
+    -------
+    dict
+        Line id -> median fidelity, averaged over ``n_repeats`` random choices
+        of which studies to drop.
+    """
+    A = np.asarray(reference_counts_or_X)
+    study = np.asarray(reference_study)
+    rng = np.random.default_rng(random_state)
+    studies = np.unique(study)
+    if len(studies) < 3:
+        raise ValueError("need >= 3 reference studies")
+
+    def _sub(M: np.ndarray, n: int) -> np.ndarray:
+        return M if len(M) <= n else M[rng.choice(len(M), size=n, replace=False)]
+
+    acc: dict[str, list[float]] = {name: [] for name in line_data}
+    for _ in range(n_repeats):
+        i, j = rng.choice(studies, size=2, replace=False)
+        ref_mask = (study != i) & (study != j)
+        if ref_mask.sum() < k:
+            continue
+        if embedder_factory is not None:
+            emb = embedder_factory().fit(A[ref_mask])
+            X_ref = emb.transform(A[ref_mask])
+            X_null = emb.transform(A[study == i])
+            m = emb.metric
+            tf = emb.transform
+        else:
+            X_ref, X_null, m = A[ref_mask], A[study == i], metric
+            tf = np.asarray
+
+        d_null = knn_distance(_sub(X_null, 500), X_ref, k=k, metric=m)
+        for name, Q in line_data.items():
+            d_q = knn_distance(_sub(tf(np.asarray(Q)), n_eval), X_ref, k=k, metric=m)
+            acc[name].append(float(np.median(empirical_fidelity(d_q, d_null))))
+
+    return {name: float(np.mean(v)) if v else float("nan") for name, v in acc.items()}

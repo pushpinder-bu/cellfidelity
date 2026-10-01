@@ -21,3 +21,8 @@ embeddings/
 # SLURM noise
 slurm-*.out
 *.err
+
+# packaging artefacts
+*.egg-info/
+build/
+dist/

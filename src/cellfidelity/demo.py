@@ -2,96 +2,82 @@
 
     python -m cellfidelity.demo
 
-Runs three scenarios through the full pipeline. The first is the one that
-matters: an engineered population that differs from primary cells only by a
-batch effect must *not* be flagged as having a fidelity gap.
+Three scenarios. The first is the one that matters: engineered lines differing
+from primary cells only by a batch effect must NOT be called a fidelity gap.
 """
 
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 
 from cellfidelity.embeddings import HVGPCA
-from cellfidelity.nulls import leave_one_study_out, summarise_folds
+from cellfidelity.metrics import empirical_fidelity, knn_distance
 from cellfidelity.offtarget import off_target_report
+from cellfidelity.replication import line_level_test, score_lines, study_level_null
 from cellfidelity.simulate import simulate_panel
-from cellfidelity.validation import v1_kill_switch
+
+warnings.filterwarnings("ignore", category=UserWarning)
+
+PANEL = dict(n_studies=8, n_cells_per_study=150, n_genes=400)
+MK = lambda: HVGPCA(n_components=20, n_top_genes=250)  # noqa: E731
 
 
-def _prepare(panel, target="AT2"):
-    """Fit the embedder on primary cells only, then project everything."""
-    primary = panel.source == "primary"
-    embedder = HVGPCA(n_components=30, n_top_genes=400).fit(panel.counts[primary])
-    X = embedder.transform(panel.counts)
-    ref_mask = primary & (panel.cell_type == target)
-    return embedder, X, ref_mask
-
-
-def scenario(title: str, *, gap_scale: float, contamination: float = 0.0) -> None:
-    print("=" * 72)
-    print(f"{title}   (true gap_scale={gap_scale}, contamination={contamination:.0%})")
-    print("=" * 72)
+def scenario(title: str, *, gap_scale: float, contamination: float = 0.0, n_lines: int = 5):
+    print("=" * 74)
+    print(f"{title}")
+    print(f"  true gap = {gap_scale} x batch effect, contamination = {contamination:.0%}, "
+          f"{n_lines} independent lines")
+    print("=" * 74)
 
     panel = simulate_panel(
-        gap_scale=gap_scale, contamination=contamination, random_state=7
+        gap_scale=gap_scale, contamination=contamination,
+        n_lines=n_lines, n_engineered=n_lines * 120, random_state=7, **PANEL
     )
-    embedder, X, ref_mask = _prepare(panel)
+    prim = panel.source == "primary"
+    ref_mask = prim & (panel.cell_type == "AT2")
+    ref_counts, ref_study = panel.counts[ref_mask], panel.study[ref_mask]
 
-    verdict = v1_kill_switch(
-        reference_X=X[ref_mask],
-        reference_study=panel.study[ref_mask],
-        query_X=X[panel.source == "engineered"],
-        negative_X=X[(panel.source == "primary") & (panel.cell_type == "basal")],
-        query_name="engineered_AT2",
-        negative_name="primary_basal",
-        metric=embedder.metric,
-        n_eval=300,
+    null = study_level_null(
+        ref_counts, ref_study, embedder_factory=MK, n_pairs=16, n_eval=120
     )
-    print(verdict.report())
+    lines = {
+        str(li): panel.counts[(panel.source == "engineered") & (panel.line == li)]
+        for li in np.unique(panel.line[panel.source == "engineered"])
+    }
+    scores = score_lines(
+        ref_counts, ref_study, lines, embedder_factory=MK, n_repeats=5, n_eval=120
+    )
+
+    print("  per-line fidelity: " + ", ".join(f"{k}={v:.3f}" for k, v in scores.items()))
+    print(f"  primary study-level null: mean {np.mean(null):.3f}, "
+          f"n={len(null)} study pairs")
     print()
-    print(verdict.table.to_string(index=False, float_format=lambda v: f"{v:.3f}"))
+    print(line_level_test(np.array(list(scores.values())), null).report())
 
     if contamination > 0:
-        primary = panel.source == "primary"
-        folds = leave_one_study_out(
-            X[ref_mask], panel.study[ref_mask], {}, metric=embedder.metric
+        emb = MK().fit(ref_counts)
+        X_ref_all = emb.transform(panel.counts[prim])
+        held = np.unique(ref_study)[0]
+        d_null = knn_distance(
+            emb.transform(ref_counts[ref_study == held]),
+            emb.transform(ref_counts[ref_study != held]),
+            metric=emb.metric,
         )
-        # Reuse one fold's null distances as the OOD threshold source.
-        from cellfidelity.metrics import knn_distance
-
-        held = folds[0].held_out_study
-        ref_sub = X[ref_mask][panel.study[ref_mask] != held]
-        null_cells = X[ref_mask][panel.study[ref_mask] == held]
-        d_null = knn_distance(null_cells, ref_sub, metric=embedder.metric)
-
         report = off_target_report(
-            X_query=X[panel.source == "engineered"],
-            X_reference=X[primary],
-            reference_labels=panel.cell_type[primary],
-            target_label="AT2",
-            d_null=d_null,
-            metric=embedder.metric,
+            emb.transform(panel.counts[panel.source == "engineered"]),
+            X_ref_all, panel.cell_type[prim], target_label="AT2",
+            d_null=d_null, metric=emb.metric,
         )
-        print()
-        print("off-target report:", report)
+        print(f"\n  off-target: {report}")
     print()
 
 
 def main() -> None:
-    np.set_printoptions(precision=3, suppress=True)
-    scenario(
-        "1. Batch difference only - the metric must NOT cry wolf",
-        gap_scale=0.0,
-    )
-    scenario(
-        "2. Real fidelity gap on top of batch - must be detected",
-        gap_scale=1.6,
-    )
-    scenario(
-        "3. Off-target contamination - must be caught as OOD",
-        gap_scale=0.4,
-        contamination=0.2,
-    )
+    scenario("1. Batch difference only -- the metric must NOT cry wolf", gap_scale=0.0)
+    scenario("2. Gap as large as a typical batch effect -- the hard case", gap_scale=1.0)
+    scenario("3. Large gap plus off-target contamination", gap_scale=2.0, contamination=0.2)
 
 
 if __name__ == "__main__":

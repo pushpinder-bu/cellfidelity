@@ -54,15 +54,20 @@ import pandas as pd
 # configuration
 # --------------------------------------------------------------------------
 
-# HLCA uses CL ontology labels, and granularity differs between the core and
-# full objects and between HLCA versions. Match loosely, then PRINT the matches
-# so they can be checked before anything downstream is believed.
+# Two different vocabularies are in play and the patterns must cover both:
+#   * CELLxGENE CL ontology  -- "type II pneumocyte", "respiratory basal cell"
+#   * HLCA ann_level_1..5    -- "AT2", "Basal resting", "EC capillary",
+#                               "Multiciliated lineage"
+# Patterns are matched as lowercase substrings, deliberately loose, because a
+# missed lineage is worse than an over-broad one: the match is PRINTED and
+# written into the report, so over-matching is visible and correctable while a
+# silent NO MATCH would quietly drop a lineage from the analysis.
 TARGET_LINEAGES = {
     "AT2": ["type ii pneumocyte", "alveolar type 2", "at2", "pulmonary alveolar type 2"],
     "AT1": ["type i pneumocyte", "alveolar type 1", "at1", "pulmonary alveolar type 1"],
-    "basal": ["basal cell", "respiratory basal", "basal resting", "suprabasal"],
-    "endothelial": ["endothelial"],
-    "ciliated": ["ciliated"],
+    "basal": ["basal"],          # covers 'basal cell', 'Basal resting', 'Suprabasal'
+    "endothelial": ["endothelial", "ec ", "ec_"],   # 'EC capillary', 'EC venous', ...
+    "ciliated": ["ciliated"],    # covers 'Multiciliated lineage'
 }
 
 DENSITY_LADDER = (25, 50, 100, 200, 400)

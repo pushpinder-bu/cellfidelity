@@ -310,6 +310,8 @@ def write_report(outdir, cov, counts, mapping, meta, figures_made):
     A(f"_{meta['n_cells']:,} cells, {meta['n_studies']} studies "
       f"(`{meta['study_col']}`), {meta['n_types']} annotated cell types "
       f"(`{meta['cell_type_col']}`)_\n")
+    if meta.get("filters"):
+        A(f"_Filters applied: {', '.join('`' + f + '`' for f in meta['filters'])}_\n")
 
     A("## The one-paragraph version\n")
     A("A fidelity score says how far an engineered cell sits from its primary")
@@ -394,6 +396,42 @@ def write_report(outdir, cov, counts, mapping, meta, figures_made):
 
 # --------------------------------------------------------------------------
 
+def inspect_obs(obs) -> None:
+    """Print obs columns so the right ones can be chosen without guesswork.
+
+    HLCA objects carry both the CELLxGENE-standardised columns (`cell_type` as a
+    CL ontology label, `disease`, `donor_id`, `assay`) and the HLCA authors' own
+    curated hierarchy (`ann_level_1` ... `ann_level_5`, `ann_finest_level`).
+    They are not interchangeable: the CL labels are coarser and were mapped,
+    while the ann_level_* hierarchy is what the HLCA team actually curated.
+    """
+    print(f"{len(obs):,} cells, {len(obs.columns)} obs columns\n")
+    print(f"{'column':<34} {'n_unique':>9}  example values")
+    print("-" * 100)
+    for c in obs.columns:
+        try:
+            nun = obs[c].nunique()
+        except TypeError:
+            continue
+        if nun > 200:
+            ex = "(high cardinality)"
+        else:
+            vals = [str(v) for v in obs[c].value_counts().head(3).index]
+            ex = ", ".join(vals)
+        print(f"{c:<34} {nun:>9}  {ex[:58]}")
+
+    print("\nLikely CELL TYPE columns:")
+    for c in obs.columns:
+        if any(k in c.lower() for k in ("cell_type", "celltype", "ann_", "annotation")):
+            print(f"  --cell-type-col {c}    ({obs[c].nunique()} values)")
+    print("\nLikely STUDY / BATCH columns:")
+    for c in obs.columns:
+        if any(k in c.lower() for k in ("dataset", "study", "batch", "sample", "donor")):
+            print(f"  --study-col {c}    ({obs[c].nunique()} values)")
+    print("\nIf a `disease` column is present, consider "
+          "--filter disease=normal to keep the reference healthy-only.")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Reference density QC")
     ap.add_argument("--h5ad", required=True)
@@ -401,6 +439,10 @@ def main() -> int:
     ap.add_argument("--study-col", default="dataset",
                     help="HLCA documents `dataset` as the batch/integration key")
     ap.add_argument("--outdir", default="results/reference_density")
+    ap.add_argument("--inspect", action="store_true",
+                    help="print obs columns and exit, to pick the right ones")
+    ap.add_argument("--filter", action="append", default=[], metavar="COL=VALUE",
+                    help="subset obs before counting, e.g. --filter disease=normal. Repeatable.")
     args = ap.parse_args()
 
     try:
@@ -414,6 +456,27 @@ def main() -> int:
 
     adata = ad.read_h5ad(args.h5ad, backed="r")
     obs = adata.obs
+
+    if args.inspect:
+        inspect_obs(obs)
+        return 0
+
+    for spec in args.filter:
+        if "=" not in spec:
+            print(f"--filter needs COL=VALUE, got {spec!r}", file=sys.stderr)
+            return 1
+        col, val = spec.split("=", 1)
+        if col not in obs.columns:
+            print(f"--filter column {col!r} not in obs", file=sys.stderr)
+            return 1
+        before = len(obs)
+        obs = obs[obs[col].astype(str) == val]
+        print(f"filter {col}={val}: {before:,} -> {len(obs):,} cells")
+        if obs.empty:
+            print(f"  no cells left. Values present: "
+                  f"{sorted(set(adata.obs[col].astype(str)))[:10]}", file=sys.stderr)
+            return 1
+
     for col in (args.cell_type_col, args.study_col):
         if col not in obs.columns:
             print(f"column {col!r} not in obs.\nAvailable: {list(obs.columns)}",
@@ -454,7 +517,8 @@ def main() -> int:
         {"h5ad": args.h5ad, "n_cells": len(obs),
          "n_studies": obs[args.study_col].nunique(),
          "n_types": obs[args.cell_type_col].nunique(),
-         "study_col": args.study_col, "cell_type_col": args.cell_type_col},
+         "study_col": args.study_col, "cell_type_col": args.cell_type_col,
+         "filters": args.filter},
         figures_made,
     )
     print(f"\nwrote {outdir}/reference_density_report.md"

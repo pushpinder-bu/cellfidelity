@@ -159,15 +159,43 @@ vs primary AT2, extending to a crossed design across lineages; see
 ## Install and run
 
 ```bash
-uv venv .venv && uv pip install --python .venv/bin/python -e ".[dev]"
-make test                                  # synthetic-data suite, CPU, ~30s
+conda env create -f env/environment.yml
+conda activate cellfidelity
+pip install -e .
+
+make test                                  # 13 tests, CPU, ~30s
 python analysis/01_pseudoreplication.py    # the problem
 python analysis/02_crossed_design.py       # the fix
 ```
 
-Core dependencies are numpy / scipy / scikit-learn / pandas only. Nothing needs
-a GPU; UCE and SCimilarity embeddings are generated on a cluster and loaded via
-`embeddings.Precomputed`.
+On the BU SCC, create the environment under `/projectnb` rather than `$HOME` —
+`env/README.md` has the specifics, plus an SGE submission script in
+`scripts/run_density_qc.qsub`.
+
+Core dependencies are numpy / scipy / scikit-learn / pandas only; `anndata` and
+`matplotlib` are needed for the density QC. **Nothing in this package imports
+torch.** UCE and SCimilarity embeddings are generated separately on a GPU node
+and loaded as `.npy` through `embeddings.Precomputed`, which keeps a broken
+foundation-model install from taking down the analysis.
+
+### Reference density QC — run this first
+
+```bash
+python analysis/00_reference_density.py --h5ad hlca_core.h5ad --inspect
+python analysis/00_reference_density.py --h5ad hlca_core.h5ad \
+    --cell-type-col ann_level_3 --study-col dataset --outdir results/density_core
+```
+
+Use the **HLCA core** (584,900 cells, 14 datasets, healthy only), not the full
+atlas. The extension was mapped onto the core with scArches, which removes
+cross-study batch variation by construction — and cross-study batch variation is
+exactly what the null is made of, so a null built from projected cells is
+artificially narrow and biases toward finding gaps everywhere. The full atlas
+also mixes IPF, COVID and CF tissue into the definition of "a genuine primary
+cell"; if you use it, pass `--filter disease=normal`.
+
+Always `--inspect` first. HLCA carries both the CELLxGENE CL `cell_type` and the
+authors' curated `ann_level_1..5` hierarchy, and they are not interchangeable.
 
 ## Honest limitations
 

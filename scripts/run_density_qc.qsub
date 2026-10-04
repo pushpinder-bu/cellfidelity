@@ -1,0 +1,41 @@
+#!/bin/bash -l
+# Reference density QC on the BU SCC (SGE scheduler).
+#
+#   qsub scripts/run_density_qc.qsub
+#
+# Only needed for the full HLCA atlas. The healthy core runs on a login node.
+
+#$ -P <your_project>              # <-- set this
+#$ -N density_qc
+#$ -l h_rt=01:00:00
+#$ -l mem_per_core=8G
+#$ -pe omp 4
+#$ -j y
+#$ -o logs/density_qc_$JOB_ID.log
+
+set -euo pipefail
+
+module load miniconda
+conda activate /projectnb/<your_project>/envs/cellfidelity   # <-- set this
+
+H5AD=${H5AD:?set H5AD to the HLCA .h5ad path}
+OUTDIR=${OUTDIR:-results/density_$(date +%Y%m%d)}
+
+echo "host      : $(hostname)"
+echo "h5ad      : $H5AD"
+echo "outdir    : $OUTDIR"
+echo
+
+# Always inspect first: HLCA carries both the CELLxGENE CL `cell_type` and the
+# authors' curated ann_level_1..5 hierarchy, and they are not interchangeable.
+python analysis/00_reference_density.py --h5ad "$H5AD" --inspect
+
+python analysis/00_reference_density.py \
+  --h5ad "$H5AD" \
+  --cell-type-col "${CELL_TYPE_COL:-ann_level_3}" \
+  --study-col "${STUDY_COL:-dataset}" \
+  --outdir "$OUTDIR" \
+  ${FILTER:+--filter "$FILTER"}
+
+echo
+echo "report: $OUTDIR/reference_density_report.md"

@@ -242,9 +242,10 @@ def run_ladder(counts, study, k_values, n_reps, pair_cap, n_eval,
                 c, s, embedder_factory=mk, n_pairs=n_pairs, n_eval=n_eval,
                 random_state=int(rng.integers(1e6)),
             )
+            grid = tuple(sorted(set(LINE_GRID) | {n_lines}))
             shifts = {m: min_detectable_shift(null, n_lines=m, rng=rng)
-                      for m in LINE_GRID}
-            mds = min_detectable_shift(null, n_lines=n_lines, rng=rng)
+                      for m in grid}
+            mds = shifts[n_lines]   # same computation, not a second draw
 
             rows.append({
                 "n_studies": k, "rep": rep,

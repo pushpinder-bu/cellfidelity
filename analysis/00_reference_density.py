@@ -316,7 +316,7 @@ def write_report(outdir, cov, counts, mapping, meta, figures_made):
       f"(`{meta['study_col']}`), {meta['n_types']} annotated cell types "
       f"(`{meta['cell_type_col']}`)_\n")
     if meta.get("filters"):
-        A(f"_Filters applied: {', '.join('`' + f + '`' for f in meta['filters'])}_\n")
+        A(f"_Subsetting applied: {', '.join('`' + f + '`' for f in meta['filters'])}_\n")
 
     A("## The one-paragraph version\n")
     A("A fidelity score says how far an engineered cell sits from its primary")
@@ -447,7 +447,9 @@ def main() -> int:
     ap.add_argument("--inspect", action="store_true",
                     help="print obs columns and exit, to pick the right ones")
     ap.add_argument("--filter", action="append", default=[], metavar="COL=VALUE",
-                    help="subset obs before counting, e.g. --filter disease=normal. Repeatable.")
+                    help="keep only rows where COL == VALUE, e.g. --filter disease=normal. Repeatable.")
+    ap.add_argument("--exclude", action="append", default=[], metavar="COL=VALUE",
+                    help="drop rows where COL == VALUE, e.g. --exclude tissue=nose. Repeatable.")
     args = ap.parse_args()
 
     try:
@@ -466,20 +468,26 @@ def main() -> int:
         inspect_obs(obs)
         return 0
 
-    for spec in args.filter:
+    for spec, keep in [(x, True) for x in args.filter] + [(x, False) for x in args.exclude]:
+        flag = "--filter" if keep else "--exclude"
         if "=" not in spec:
-            print(f"--filter needs COL=VALUE, got {spec!r}", file=sys.stderr)
+            print(f"{flag} needs COL=VALUE, got {spec!r}", file=sys.stderr)
             return 1
         col, val = spec.split("=", 1)
         if col not in obs.columns:
-            print(f"--filter column {col!r} not in obs", file=sys.stderr)
+            print(f"{flag} column {col!r} not in obs", file=sys.stderr)
+            return 1
+        present = sorted(set(adata.obs[col].astype(str)))
+        if val not in present:
+            print(f"{flag} value {val!r} not found in {col!r}. Values present: "
+                  f"{present[:12]}", file=sys.stderr)
             return 1
         before = len(obs)
-        obs = obs[obs[col].astype(str) == val]
-        print(f"filter {col}={val}: {before:,} -> {len(obs):,} cells")
+        match = obs[col].astype(str) == val
+        obs = obs[match] if keep else obs[~match]
+        print(f"{flag} {col}={val}: {before:,} -> {len(obs):,} cells")
         if obs.empty:
-            print(f"  no cells left. Values present: "
-                  f"{sorted(set(adata.obs[col].astype(str)))[:10]}", file=sys.stderr)
+            print("  no cells left.", file=sys.stderr)
             return 1
 
     for col in (args.cell_type_col, args.study_col):
@@ -523,7 +531,8 @@ def main() -> int:
          "n_studies": obs[args.study_col].nunique(),
          "n_types": obs[args.cell_type_col].nunique(),
          "study_col": args.study_col, "cell_type_col": args.cell_type_col,
-         "filters": args.filter},
+         "filters": [f"--filter {x}" for x in args.filter]
+                    + [f"--exclude {x}" for x in args.exclude]},
         figures_made,
     )
     print(f"\nwrote {outdir}/reference_density_report.md"

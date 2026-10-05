@@ -77,7 +77,7 @@ GRID, BASELINE, SURFACE, BLUE = "#e1e0d9", "#c3c2b7", "#fcfcfb", "#2a78d6"
 # --------------------------------------------------------------------------
 
 def load_lineage(h5ad, lineage, cell_type_col, study_col, excludes,
-                 max_cells_per_study, random_state=0):
+                 max_cells_per_study, min_cells_per_gene=10, random_state=0):
     """Load raw counts for one lineage, capped per study.
 
     Capping matters. HLCA studies contribute between ~25 and ~30,000 cells of a
@@ -118,22 +118,31 @@ def load_lineage(h5ad, lineage, cell_type_col, study_col, excludes,
     keep = np.sort(np.concatenate(keep))
 
     sub = adata[keep].to_memory()
-    counts, source = _raw_counts(sub)
+    counts, source, n_kept, n_total = _raw_counts(sub, min_cells_per_gene)
     study = sub.obs[study_col].astype(str).values
 
     n_per = pd.Series(study).value_counts().sort_index()
     print(f"loaded {counts.shape[0]:,} cells x {counts.shape[1]:,} genes "
-          f"from {len(n_per)} studies (matrix: {source})")
+          f"from {len(n_per)} studies (matrix: {source}; "
+          f"{n_kept:,}/{n_total:,} genes kept, dense size "
+          f"{counts.nbytes / 1e9:.1f} GB)")
     print("  cells per study:", dict(n_per))
     return counts, study
 
 
-def _raw_counts(adata):
+def _raw_counts(adata, min_cells_per_gene=10):
     """Return a dense raw-count matrix, refusing to proceed on transformed data.
 
     CELLxGENE objects carry normalised values in `X` and the counts in `raw`.
     Feeding log-normalised values into HVGPCA -- which does its own CP10K and
     log1p -- would silently double-transform and quietly change every result.
+
+    Genes are filtered on the sparse matrix *before* densifying. HLCA carries
+    ~56k genes, and 15,000 cells x 56k genes in float64 is 6.7 GB of mostly
+    zeros; dropping genes detected in fewer than `min_cells_per_gene` cells
+    typically cuts that several-fold. It cannot change the HVG selection
+    meaningfully, since a gene detected in under ten cells is never among the
+    top 2,000 by variance.
     """
     import scipy.sparse as sp
 
@@ -141,13 +150,29 @@ def _raw_counts(adata):
     if adata.raw is not None:
         candidates.append(("raw.X", adata.raw.X))
     candidates.append(("X", adata.X))
+
     for name, M in candidates:
-        A = np.asarray(M.todense()) if sp.issparse(M) else np.asarray(M)
-        A = A.astype(np.float64)
-        finite = A[np.isfinite(A)]
-        looks_integer = np.allclose(finite, np.round(finite))
-        if looks_integer and finite.max() > 50:
-            return A, name
+        # Integer check on the stored values only -- cheap and exact for sparse,
+        # and it never densifies a matrix we are about to reject.
+        vals = M.data if sp.issparse(M) else np.asarray(M).ravel()
+        vals = vals[np.isfinite(vals)]
+        if vals.size == 0:
+            continue
+        if not (np.allclose(vals, np.round(vals)) and vals.max() > 50):
+            continue
+
+        detected = (np.asarray((M > 0).sum(axis=0)).ravel() if sp.issparse(M)
+                    else (np.asarray(M) > 0).sum(axis=0))
+        keep = detected >= min_cells_per_gene
+        if keep.sum() < 500:
+            raise SystemExit(
+                f"only {int(keep.sum())} genes detected in >= {min_cells_per_gene} "
+                "cells; lower --min-cells-per-gene or check the matrix"
+            )
+        Msub = M[:, keep]
+        A = np.asarray(Msub.todense()) if sp.issparse(Msub) else np.asarray(Msub)
+        return A.astype(np.float64), name, int(keep.sum()), int(len(keep))
+
     raise SystemExit(
         "could not find a raw-count matrix in `raw.X` or `X` -- both look "
         "transformed (non-integer, or max <= 50). HVGPCA applies CP10K + log1p "
@@ -378,6 +403,8 @@ def main() -> int:
     ap.add_argument("--exclude", action="append", default=[], metavar="COL=VALUE")
     ap.add_argument("--outdir", default=None)
     ap.add_argument("--max-cells-per-study", type=int, default=1500)
+    ap.add_argument("--min-cells-per-gene", type=int, default=10,
+                    help="drop genes below this before densifying; saves memory")
     ap.add_argument("--n-reps", type=int, default=3)
     ap.add_argument("--pair-cap", type=int, default=40,
                     help="max study pairs per fit; k(k-1) is used when smaller")
@@ -397,7 +424,7 @@ def main() -> int:
 
     counts, study = load_lineage(
         args.h5ad, args.lineage, args.cell_type_col, args.study_col,
-        args.exclude, args.max_cells_per_study,
+        args.exclude, args.max_cells_per_study, args.min_cells_per_gene,
     )
     available = len(np.unique(study))
     if available < 4:

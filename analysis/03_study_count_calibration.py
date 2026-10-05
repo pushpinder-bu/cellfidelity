@@ -164,11 +164,15 @@ def _raw_counts(adata, min_cells_per_gene=10):
         detected = (np.asarray((M > 0).sum(axis=0)).ravel() if sp.issparse(M)
                     else (np.asarray(M) > 0).sum(axis=0))
         keep = detected >= min_cells_per_gene
-        if keep.sum() < 500:
+        if keep.sum() == 0:
             raise SystemExit(
-                f"only {int(keep.sum())} genes detected in >= {min_cells_per_gene} "
-                "cells; lower --min-cells-per-gene or check the matrix"
+                f"no genes detected in >= {min_cells_per_gene} cells; lower "
+                "--min-cells-per-gene or check the matrix"
             )
+        if keep.sum() < 500:
+            print(f"  WARNING: only {int(keep.sum())} genes pass the detection "
+                  f"filter. Fine for a test object, suspicious for real data.",
+                  file=sys.stderr)
         Msub = M[:, keep]
         A = np.asarray(Msub.todense()) if sp.issparse(Msub) else np.asarray(Msub)
         return A.astype(np.float64), name, int(keep.sum()), int(len(keep))

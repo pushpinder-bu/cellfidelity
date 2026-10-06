@@ -77,7 +77,8 @@ GRID, BASELINE, SURFACE, BLUE = "#e1e0d9", "#c3c2b7", "#fcfcfb", "#2a78d6"
 # --------------------------------------------------------------------------
 
 def load_lineage(h5ad, lineage, cell_type_col, study_col, excludes,
-                 max_cells_per_study, min_cells_per_gene=10, random_state=0):
+                 max_cells_per_study, min_cells_per_gene=10,
+                 min_cells_per_study=100, random_state=0):
     """Load raw counts for one lineage, capped per study.
 
     Capping matters. HLCA studies contribute between ~25 and ~30,000 cells of a
@@ -107,9 +108,30 @@ def load_lineage(h5ad, lineage, cell_type_col, study_col, excludes,
         print(f"  --exclude {col}={val}")
 
     idx = np.flatnonzero(mask)
-    # Cap per study before materialising, so we never load more than we use.
     rng = np.random.default_rng(random_state)
     studies = obs[study_col].values[idx]
+
+    # Drop studies too thin to supply a null. A study contributing 12 cells is
+    # still a study by the `unique()` count, and study_level_null will happily
+    # pick it as the source of null distances -- producing percentiles against
+    # a six-point null that look like numbers and are not. The density QC
+    # already reports how many studies clear each threshold; this makes the
+    # ladder use that same honest count.
+    counts_per = pd.Series(studies).value_counts()
+    thin = sorted(counts_per[counts_per < min_cells_per_study].index)
+    if thin:
+        print(f"  dropping {len(thin)} study(ies) below {min_cells_per_study} "
+              f"cells: {', '.join(f'{t} ({counts_per[t]})' for t in thin)}")
+        mask_thin = np.isin(studies, thin)
+        idx, studies = idx[~mask_thin], studies[~mask_thin]
+    if len(np.unique(studies)) < 3:
+        raise SystemExit(
+            f"only {len(np.unique(studies))} studies clear "
+            f"{min_cells_per_study} cells; nothing to subsample. Lower "
+            "--min-cells-per-study if you accept a coarser null."
+        )
+
+    # Cap per study before materialising, so we never load more than we use.
     keep = []
     for s in pd.unique(studies):
         rows = idx[studies == s]
@@ -356,7 +378,8 @@ def write_report(df, lineage, available, outdir, meta):
     L = [f"# Study-count calibration — {lineage}\n",
          f"_Generated {_dt.date.today().isoformat()} from `{meta['h5ad']}`_\n",
          f"_{meta['n_cells']:,} cells, {available} studies, "
-         f"capped at {meta['cap']:,} cells per study_\n"]
+         f"capped at {meta['cap']:,} cells per study, "
+         f"studies below {meta['min_cells_per_study']} cells dropped_\n"]
     if meta["excludes"]:
         L.append(f"_Excluded: {', '.join(meta['excludes'])}_\n")
 
@@ -410,6 +433,8 @@ def main() -> int:
     ap.add_argument("--max-cells-per-study", type=int, default=1500)
     ap.add_argument("--min-cells-per-gene", type=int, default=10,
                     help="drop genes below this before densifying; saves memory")
+    ap.add_argument("--min-cells-per-study", type=int, default=100,
+                    help="drop studies below this; they cannot supply a null")
     ap.add_argument("--n-reps", type=int, default=3)
     ap.add_argument("--pair-cap", type=int, default=40,
                     help="max study pairs per fit; k(k-1) is used when smaller")
@@ -430,6 +455,7 @@ def main() -> int:
     counts, study = load_lineage(
         args.h5ad, args.lineage, args.cell_type_col, args.study_col,
         args.exclude, args.max_cells_per_study, args.min_cells_per_gene,
+        args.min_cells_per_study,
     )
     available = len(np.unique(study))
     if available < 4:
@@ -450,7 +476,8 @@ def main() -> int:
         print("matplotlib unavailable; table written without figure", file=sys.stderr)
     write_report(df, args.lineage, available, outdir,
                  {"h5ad": args.h5ad, "n_cells": len(study), "cap": args.max_cells_per_study,
-                  "excludes": args.exclude, "n_lines": args.n_lines})
+                  "excludes": args.exclude, "n_lines": args.n_lines,
+                  "min_cells_per_study": args.min_cells_per_study})
     print(f"\nwrote {outdir}/study_count_calibration_{args.lineage}.md")
     return 0
 

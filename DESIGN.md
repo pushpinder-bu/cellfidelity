@@ -167,3 +167,50 @@ gap-free types; a moderate gap (1.5x batch) is **not** detected -- the effect is
 in the right direction but the interval includes zero. Expect to need more lines
 than feels necessary, and measure ICC_line on real data before designing
 anything around it.
+
+## Measured on real data: study count vs power
+
+First real-data result, 6 Oct 2026. HLCA core, ciliated lineage
+(`ann_level_3`, nasal excluded), 10,317 cells across 10 studies capped at 1,500
+each, HVG+PCA, 5 reps per rung.
+
+**Calibration holds everywhere.** The cell-level positive control ran 0.487 to
+0.509 and the study-level null mean 0.489 to 0.503 across the whole ladder,
+including at three studies. Neither readout drifts. Whatever else limits this
+method, miscalibration of the null is not it.
+
+**Bimodality falls with study count** — 0.60 at k=3, 0.40 at k=5, 0.21 at k=7,
+0.20 at k=10 — as predicted, and it is what drives the power curve.
+
+**Smallest detectable shift, in score units** (lower is better; a faithful
+population scores 0.5):
+
+| reference studies | 3 lines | 5 lines | 10 lines | 20 lines |
+|---|---|---|---|---|
+| 3 | — | — | — | — |
+| 5 | 0.520 | 0.420 | 0.285 | 0.205 |
+| 7 | 0.395 | 0.315 | 0.220 | 0.165 |
+| 9 | 0.420 | 0.320 | 0.240 | 0.175 |
+| 10 | 0.400 | 0.315 | 0.220 | 0.165 |
+
+Two conclusions, both of which change the project's design guidance:
+
+**Seven reference studies is enough.** The curve is flat from k=7 onward — going
+to 9 or 10 buys nothing measurable. This matters because AT2 has exactly 7
+studies at >=100 cells, which the density QC flagged as "marginal". It is not
+marginal; it sits at the plateau.
+
+**Lines are the binding constraint, not studies.** At k=10, going from 5 to 10
+lines improves the detectable shift from 0.315 to 0.220, while going from 7 to
+10 studies improves it by nothing. Spend effort on independent differentiations,
+not on finding more reference atlases.
+
+### The assumption this rests on
+
+The power calculation draws simulated lines *from the study-level null itself*
+and shifts them down. That assumes line-to-line variance equals study-to-study
+variance. If independent iPSC lines are more variable than independent primary
+studies -- which is plausible, given clone-to-clone variation on top of
+differentiation batch -- the real power is worse than this table says. The
+numbers are therefore an optimistic bound until line-level variance is measured
+directly from the engineered data, which is what the crossed design does.

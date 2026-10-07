@@ -26,3 +26,6 @@ slurm-*.out
 *.egg-info/
 build/
 dist/
+
+# scratch preview copies
+.qc_preview/

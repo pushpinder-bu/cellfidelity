@@ -92,6 +92,7 @@ is the field's working consensus rather than an insight of ours.
 
 | work | what it already does |
 |---|---|
+| [Werner & Gillis, PLoS Biol 2024](https://doi.org/10.1371/journal.pbio.3002912) | **per-cell-type percentile against a leave-one-study-out primary distribution** — the calibration here is not new |
 | [Fujii et al., PNAS 2026](https://doi.org/10.1073/pnas.2520482123) | foundation-model fidelity scoring of in vitro cultures vs biopsies |
 | [HOCA / HLOCA, Nat Genet 2025](https://doi.org/10.1038/s41588-025-02182-6) | endoderm organoid atlas incl. iPSC lung, on/off-target % and distance-to-atlas |
 | [HNOCA, Nature 2024](https://doi.org/10.1038/s41586-024-08172-8) | organoid-to-primary mapping with per-cell-type presence scores |
@@ -100,12 +101,18 @@ is the field's working consensus rather than an insight of ours.
 | [kBET / scIB, Nat Methods 2022](https://doi.org/10.1038/s41592-021-01336-8) | null-based test for whether a difference exceeds batch variation |
 | [Conformal scRNA-seq annotation, Bioinformatics 2025](https://doi.org/10.1093/bioinformatics/btaf521) | calibrated per-cell p-values with abstention on unseen types |
 
-**The claims here are narrower:** that scores of this kind are routinely computed
-with the cell as the unit of inference and that this inflates significance by
-hundreds of orders of magnitude; that a crossed line × lineage design can
-separate batch from biology without trusting a null; and that the honest
-analysis is usually underpowered with the data people actually have. Full
-citations in `REFERENCES.md`.
+**The claim here is narrow, and narrower than it was.** The percentile
+calibration is *not* novel — Werner & Gillis published the same construction
+(per-cell-type percentile against a leave-one-study-out primary distribution)
+for neural organoids in 2024. Calibrated per-cell scores also exist in better
+founded form as conformal prediction (Bioinformatics 2025).
+
+What appears to be unoccupied is the **inferential design**: treating the
+calibrated per-population fidelity score as the *response variable* in a crossed
+line × lineage model that separates differentiation batch from lineage-specific
+gaps, and the attendant argument that scores in this literature are
+pseudoreplicated at the cell level. The calibration is the enabling measurement,
+not the contribution. Full citations in `REFERENCES.md`.
 
 ## Representations
 

@@ -20,6 +20,20 @@ docs rests on one of these, it is cited by name.
 
 ## Existing engineered-cell fidelity methods
 
+- **Werner S & Gillis J. "Meta-analysis of single-cell RNA sequencing co-expression
+  in human neural organoids reveals their high variability in recapitulating
+  primary tissue." *PLoS Biology* 22(12):e3002912, 2024.**
+  [10.1371/journal.pbio.3002912](https://doi.org/10.1371/journal.pbio.3002912)
+  (preprint bioRxiv 2023.03.31.535112) — **the closest prior art to this
+  repository's calibration.** Per-cell-type preserved-co-expression AUROC against
+  a primary reference, with the reference distribution built
+  leave-one-dataset-out across 36 primary datasets, and organoid scores reported
+  as *the percentile within the primary tissue distribution*. That is the
+  held-out-study null and the per-cell-type percentile, in print, for neural
+  organoids. They do not formalise it — no named null, no Methods treatment of
+  the percentile, no stated interpretation of 0.5 — but the measurement is
+  theirs. Cite it as the precedent; do not claim the calibration as novel.
+
 - Fujii, Espenschied, Anand, et al. "Quantifying the fidelity of in vitro human
   cell culture systems using a biomedical foundation model." *PNAS* 2026.
   [10.1073/pnas.2520482123](https://doi.org/10.1073/pnas.2520482123)

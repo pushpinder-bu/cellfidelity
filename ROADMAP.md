@@ -205,30 +205,83 @@ algorithm, so this is a preprocessing switch rather than new method work.
 Either outcome is a result, the prediction is pre-registered, and it runs on
 existing public data.
 
-### The dataset is better than expected: Ma 2023
+### The dataset: GSE211997, read properly
 
-Ma et al., *Cell Stem Cell* 2023 (GSE211998 / GSE211997) carries a human arm
-alongside the mouse work: **human primary and human iPSC-derived basal cells
-transplanted into NSG mice**. That gives a 2x2:
+Ma et al., *Cell Stem Cell* 2023 (GSE211998 / GSE211997). The structure recorded
+here earlier was wrong — it came from a secondary summary, and the paper itself
+says something different. There is **no 2x2**.
 
-| | in vitro | post-transplant |
-|---|---|---|
-| **human primary BC** | control arm | control arm |
-| **human iPSC-derived BC** | test arm | test arm |
+What GSE211997 actually contains: **six tracheas, all post-transplant**, analysed
+six weeks after transplantation into human donor cell recipients —
 
-The primary arm is the control that separates "in vivo is better for any
-cultured cell" from "in vivo rescues iPSC-derived cells specifically" -- which is
-Bhaduri's transplantation claim, testable in a second organ. Crossed with
-stress-removal, this is a complete design.
+- two primary BC recipients
+- two KOLF2 iBC recipients
+- two BU3-NGPT iBC recipients
+
+No in-vitro arm in this accession. So Bhaduri's transplantation claim — that the
+in-vivo environment rescues iPSC-derived cells specifically — **cannot be tested
+from this dataset**, because there is nothing to compare the transplanted cells
+against within it.
+
+### Why it is still the right dataset
+
+Both arms were cultured, transplanted into mouse trachea, harvested at six weeks
+and dissociated together. **The protocol confound between engineered and primary
+is matched by design.** That is rare, and it is the central problem this whole
+repository exists to handle. Almost every other engineered-vs-primary comparison
+available confounds cell origin with handling: the primary cells came out of a
+person and went into a tube, the engineered cells spent months in culture. Here
+they did not.
+
+Three valid uses follow.
+
+**1. A real-data positive control.** Transplanted primary BC should score near
+the null — they are genuine primary basal cells. If they do not, the scorer is
+not reading "engineered"; it is reading "cultured and put in a mouse". Every
+validation in `DESIGN.md` to date is synthetic or leave-one-study-out within
+HLCA. This is the first test of the scorer against real cells that *should* pass
+and have been through the same hands as the cells that might not.
+
+**2. The stress test with handling matched.** Both arms were dissociated
+identically, so any difference in the stress program is intrinsic to the cells
+rather than a difference in how they were treated at harvest. That is exactly the
+condition the Gruffi/Bhaduri question needs and almost never gets: elsewhere, the
+engineered arm is both engineered and more roughly handled, and the two cannot be
+told apart. Score each arm before and after Gruffi removal.
+
+**3. A real-data illustration of the pseudoreplication argument.** KOLF2 and
+BU3-NGPT are two independent lines. If they disagree with each other by more than
+the primary arm disagrees internally, that is line-level variance demonstrated on
+actual engineered cells rather than on the simulator — the headline claim of this
+repository, shown rather than argued.
+
+### What it cannot do
+
+**Two lines.** This repository's own stated minimum is three and its
+recommendation is ten (`analysis/03_study_count_calibration.py`, and the refusal
+in `replication.line_level_test`). **Line-level inference is off the table for
+this dataset.** Use it to illustrate the variance, not to test a hypothesis
+about it. Anything presented from GSE211997 is demonstration and validation, not the
+inferential result.
+
+Two recipients per arm also means the donor-mouse effect is not separable from
+the line effect. And the xenograft caveat stands: human cells in a mouse airway,
+scored against a human lung reference.
+
+### Open item: GSE211996
+
+Worth checking whether GSE211996 carries a human **in-vitro** arm. If it does, an
+in-vitro vs post-transplant contrast becomes assemblable and Bhaduri's claim
+becomes testable after all.
+
+The trade-off is explicit. Combining accessions means the in-vitro and
+post-transplant cells were not processed together, which **would trade the
+design's best feature — matched handling — for the comparison you wanted.** If
+that route is taken, report it as two separate analyses with the confound named,
+not as one 2x2.
 
 Basal is already validated here: 10 studies in HLCA, usable, and the nasal
 exclusion is handled.
-
-**Caveats to settle first.** Human cells in a *mouse* airway scored against a
-human lung reference -- the xenograft environment is not human lung. Six weeks
-post-transplant, not two years as in the murine arm. And the GEO sample
-structure has not been read directly; GSE211997's contents come from a secondary
-summary.
 
 ---
 

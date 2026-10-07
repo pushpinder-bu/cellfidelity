@@ -60,7 +60,7 @@ than the full distance.
 
 ---
 
-## Project 3 -- perturbation and variant effects  (parked, with prejudice)
+## Project 3 -- perturbation and variant effects  (data-driven approach parked; mechanistic approach unattempted)
 
 ### The original framing
 
@@ -89,6 +89,42 @@ cannot synthesize expression profiles, so it cannot do in-silico perturbation. G
 zero-shot embeddings are weaker. The premise "build one model of cell identity,
 then perturb it" assumes an object that does not currently exist. Any honest
 version runs two models and says so.
+
+### What is parked is one school, not the question
+
+Everything above is about **data-driven** perturbation prediction: learn a
+post-perturbation expression profile from Perturb-seq, apply it to a new
+context. That is what loses to linear baselines, and that is what is parked.
+
+**Mechanistic logic-model control is a separate school and the critique above
+does not reach it.** Brahmana et al., *PNAS* 2026 (NUDGE, see `REFERENCES.md`)
+take a hand-curated Boolean GRN and return the minimal set of nodes whose state
+must be flipped for a *single time step* so the network's own update rules carry
+it to the target attractor. The output is a discrete intervention set, not a
+transcriptome, so it is not measurable on the benchmarks that sank the deep
+models — and equally, it does not answer what those benchmarks ask. Its own
+weaknesses are different ones: it needs a curated GRN of a quality that does not
+exist for human iPSC→AT2, it assumes synchronous update and discrete state, and
+every validation in the paper is post-hoc recapitulation of known biology.
+
+So the state of play is: data-driven perturbation prediction is parked on
+evidence; mechanistic control is **unattempted for want of a lung GRN**, which is
+its own multi-month project and not a v0 item. Do not read this section as "the
+perturbation question is closed".
+
+One framing from that work is worth keeping even if the method is never run.
+**Temporary vs permanent intervention**: an in-silico knockout — Geneformer
+rank-deletion included — is a permanent clamp, whereas directed differentiation
+is a sequence of transient cues (CHIR pulses, dox-inducible TFs, timed
+Wnt/BMP/FGF windows). The operator does not match the biology. NUDGE reports
+that across 63 literature networks where permanent single-node control reached
+the target, only 8 did so without destroying functional phenotypes or creating
+**de novo attractors** — states with no counterpart in the natural dynamics.
+That is a named mechanistic candidate for a specific kind of off-target
+identity, and it is testable against the v0 fidelity score on constitutive-TF
+overexpression lines. Reuse this framing if the variant-effect work ever moves
+from diagnosis (does the score rank disease lines correctly?) to engineering
+(which nodes, for which window, with the protocol doing the rest?).
 
 ### What a defensible version would look like
 

@@ -1,6 +1,6 @@
 # References
 
-Verified against primary sources on 1 October 2026. Where a claim in the code or
+Verified against primary sources on 1 October 2026; NUDGE added 7 October 2026. Where a claim in the code or
 docs rests on one of these, it is cited by name.
 
 ## The pseudoreplication argument
@@ -122,3 +122,39 @@ not calibrated, with no recommended universal threshold.
 - Arc Institute Virtual Cell Challenge 2025 wrap-up: organisers report
   perturbation models "not yet consistently outperforming naive baselines";
   nearly all entries lost to baseline on MAE. VCC 2026 closes 5 Nov 2026.
+
+## Mechanistic control as a separate school
+
+The section above is about *data-driven* perturbation prediction — models that
+learn a post-perturbation expression profile from Perturb-seq. Logic-model
+control is a different school with different inputs, different outputs and
+different failure modes, and the "deep models lose to linear baselines" critique
+does not apply to it. It is cited here so the distinction is not lost.
+
+- Brahmana F, Hopper C, Lee W, Cho K-H. "Uncovering minimal control of cell fate
+  by natural dynamics." *PNAS* 123(38):e2604777123, 14 Sep 2026.
+  [10.1073/pnas.2604777123](https://doi.org/10.1073/pnas.2604777123). Code:
+  [github.com/chopper6/NUDGE](https://github.com/chopper6/NUDGE) (MIT) —
+  **NUDGE**. Takes a hand-curated Boolean GRN and returns the minimal set of
+  nodes whose state must be flipped for a *single time step* so the network's own
+  update rules carry it to the target attractor. Outputs a discrete intervention
+  set, not a transcriptome, so it is not measurable on the benchmarks that sank
+  the deep models — and equally does not solve what those benchmarks measure.
+  Key results: across 63 literature networks where single-node *permanent*
+  control sufficed, only 8 produced neither deleterious effects nor de novo
+  attractors; recovers 83% of minimal interventions vs IBMFA 59% and LDOI 53%
+  across 552 control problems on 69 networks. Case studies recapitulate MESP1 in
+  iPSC→cardiomyocyte, resolve the GATA1/GATA2 mast cell controversy as a timing
+  and persistence effect, and recover M2a/b/c macrophage subtypes as
+  self-reinforced motifs. Limits: requires the desired attractor to already exist
+  in the uncontrolled dynamics; synchronous update only; all validation is
+  post-hoc recapitulation.
+
+Three terms from it are worth reusing regardless of whether we ever run the
+method. **Temporary vs permanent intervention** — an in-silico knockout is a
+permanent clamp, whereas directed differentiation is a sequence of transient
+cues, so the operator and the biology do not match. **De novo attractor** — a
+state produced by sustained forcing with no counterpart in the natural dynamics,
+which is a named mechanistic candidate for a specific kind of off-target
+identity. **Relative distance** — the minimum number of state flips needed to
+leave the target basin, i.e. a robustness prior over candidate interventions.

@@ -167,3 +167,79 @@ is published (PACNet 2023), null-based "exceeds batch variation" is published
 
 What remains unoccupied is the line-level pseudoreplication argument, which is
 now this repository's headline.
+
+---
+
+## Project 4 — stress as a mediator, not a confounder (proposed, not built)
+
+### How this replaced a worse idea
+
+The plan in early October was to treat dissociation stress as a negative control
+outcome and adjust fidelity scores for a per-sample protocol dose. A prior-art
+search falsified it: Gruffi found the stress signature in every organoid sample
+and no fetal sample (both dissociated), and Bhaduri showed organoid stress
+*impairs* cell-type specification. Stress is affected by the exposure and sits
+causally upstream of the identity readout, so adjusting for it would subtract
+the fidelity deficit. See `REFERENCES.md`.
+
+Read together, those two papers say something more useful than "do not adjust":
+**stress is a candidate mechanism of the fidelity gap, not a nuisance.** Bhaduri's
+transplantation result — stress relieved, specification improved — is a mediation
+claim, and it is testable with the apparatus already built.
+
+### The hypothesis
+
+The fidelity gap in engineered cells is mediated, at least partly, by an
+in-vitro stress program that in-vivo engraftment relieves.
+
+### A ladder of tests, weakest first
+
+**Tier 1 — association, runs on any engineered dataset.** Score each engineered
+sample for (a) calibrated fidelity against its primary reference and (b) the
+published organoid-stress signatures (Gruffi, Bhaduri, and the O'Flanagan core
+dissociation set as a contrast). Does stress predict fidelity across samples,
+lines and timepoints? Correlational, cheap, and it either motivates the rest or
+closes it.
+
+**Tier 2 — the engraftment contrast.** Paired in-vitro and post-transplant
+samples of the same donor cells. Does engraftment lower stress **and** raise
+fidelity, together? This is the direct analogue of Bhaduri's experiment in a
+different organ, and it is the test worth doing.
+
+**Tier 3 — formal mediation.** Does the change in stress account for the change
+in fidelity? Needs enough paired samples to estimate an indirect effect, which
+the available data probably cannot support. State it as the target and report
+Tier 2 honestly rather than overreaching.
+
+### The obstacle to solve first: species
+
+The obvious engraftment dataset, Herriges 2023 (GSE200886), is **mouse** — mouse
+recipients and mouse ESC-derived donor cells. Our entire calibration rests on
+HLCA, a human reference with 11 studies, and the study-count work showed ~7
+studies are needed. A mouse lung reference of comparable study depth may not
+exist: Tabula Muris and the Mouse Cell Atlas are each a single study, so the
+cross-study null cannot be built the same way. scTOP used Mouse Cell Atlas as a
+basis, but scTOP needs no cross-study null.
+
+Before committing to Tier 2, establish which of these is true:
+
+1. A human engraftment dataset exists in the CReM depositions — Ma 2023
+   (GSE211997) is described as human primary or iPSC-derived basal cells in mouse
+   recipients, which would be human donor cells scoreable against HLCA basal, a
+   lineage already validated here. **Verify this against the actual GEO records**;
+   the description came from a secondary summary, not a data availability
+   statement.
+2. A mouse lung reference with enough independent studies exists to support the
+   null. If not, Tier 2 in mouse needs a different calibration and the
+   study-count QC would have to be repeated there.
+
+If neither holds, Tier 1 on human in-vitro data is still worth doing and still
+answers whether the association exists.
+
+### What would make this a real result
+
+Tier 1 alone is a correlation and the field has enough of those. The result worth
+having is Tier 2 in human cells: that engraftment moves stress and fidelity
+together would extend a brain-organoid mechanism to lung, on public data, with a
+calibrated fidelity measure rather than a qualitative one. The apparatus built in
+September and October is what makes the fidelity half measurable.

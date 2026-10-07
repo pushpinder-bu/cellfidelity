@@ -172,3 +172,55 @@ state produced by sustained forcing with no counterpart in the natural dynamics,
 which is a named mechanistic candidate for a specific kind of off-target
 identity. **Relative distance** — the minimum number of state flips needed to
 leave the target basin, i.e. a robustness prior over candidate interventions.
+
+## Why protocol-dose adjustment was abandoned (Oct 2026)
+
+The proposal was to use dissociation-stress, ambient-RNA, cell-cycle and
+mitochondrial programs as *negative control outcomes* (Lipsitch; proximal causal
+inference) to estimate a per-sample protocol dose and adjust the fidelity
+comparison for it. A prior-art search killed it on three counts.
+
+**The control is falsified for engineered cells.** A negative control outcome
+must be affected by the confounder and *not* by the exposure. Stress fails both
+halves:
+
+- Vértesy Á, et al. "Gruffi: an algorithm for computational removal of stressed
+  cells from brain organoid transcriptomic datasets." *EMBO J* 41:e111118, 2022.
+  [10.15252/embj.2022111118](https://doi.org/10.15252/embj.2022111118) — a
+  stress signature present in **every** organoid sample and **no** fetal sample,
+  across ~190,000 cells. The fetal tissue was dissociated too, so the program is
+  a function of being an organoid, not of handling.
+- Bhaduri A, et al. "Cell stress in cortical organoids impairs molecular subtype
+  specification." *Nature* 578:142-148, 2020.
+  [10.1038/s41586-020-1962-0](https://doi.org/10.1038/s41586-020-1962-0) —
+  organoid stress **impairs cell-type specification**, and transplantation
+  relieves both. Stress is causally upstream of the identity readout, so
+  adjusting for it subtracts the fidelity deficit itself.
+
+**The inference framework is not ours.**
+
+- Du J-H, Roeder K, Wasserman L. "Assumption-Lean Post-Integrated Inference with
+  Surrogate Control Outcomes." arXiv:2410.04996, 2024 — identification of direct
+  effects from negative control outcomes in exactly the post-integration
+  single-cell setting.
+- Du J-H, et al. "Uncovering causal relationships in single-cell omic studies
+  with causarray." *Brief Bioinform* 27:bbag175, 2026.
+  [10.1093/bib/bbag175](https://doi.org/10.1093/bib/bbag175)
+
+**The per-sample technical-dose design is published, in bulk.**
+
+- Jaffe AE, et al. "qSVA framework for RNA quality correction in differential
+  expression analysis." *PNAS* 114:7130-7135, 2017.
+  [10.1073/pnas.1617384114](https://doi.org/10.1073/pnas.1617384114) — quality
+  surrogate variables from degradation-susceptible genes, used as a per-sample
+  dose. Structurally the same design with RNA degradation in place of protocol.
+
+The negative-control-gene lineage it descends from: Gagnon-Bartsch & Speed
+(*Biostatistics* 2012), RUVSeq (Risso, *Nat Biotechnol* 2014), SVA (Leek &
+Storey), with single-cell descendants scone (Cole, *Cell Syst* 2019), scMerge
+(Lin, *PNAS* 2019) and RUV-III-NB (Salim, *NAR* 2022). None has been applied to
+engineered-vs-primary fidelity, but the machinery is mature and not novel.
+
+Dissociation-artifact characterisation, for the stress signature itself:
+van den Brink (*Nat Methods* 2017), O'Flanagan (*Genome Biol* 2019, the core
+512-gene set), Marsh (*Nat Neurosci* 2022), Denisenko (*Genome Biol* 2020).

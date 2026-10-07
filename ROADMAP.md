@@ -170,76 +170,99 @@ now this repository's headline.
 
 ---
 
-## Project 4 — stress as a mediator, not a confounder (proposed, not built)
+## Project 4 — adjudicate the stress controversy in lung (proposed, not built)
 
-### How this replaced a worse idea
+### What this replaced, twice
 
-The plan in early October was to treat dissociation stress as a negative control
-outcome and adjust fidelity scores for a per-sample protocol dose. A prior-art
-search falsified it: Gruffi found the stress signature in every organoid sample
-and no fetal sample (both dissociated), and Bhaduri showed organoid stress
-*impairs* cell-type specification. Stress is affected by the exposure and sits
-causally upstream of the identity readout, so adjusting for it would subtract
-the fidelity deficit. See `REFERENCES.md`.
+First the plan was to adjust fidelity scores for a protocol dose estimated from
+dissociation stress as a negative control outcome. That was falsified: the stress
+program is present in engineered cells and absent in primary tissue, so it is
+affected by the exposure and fails the negative-control requirement.
 
-Read together, those two papers say something more useful than "do not adjust":
-**stress is a candidate mechanism of the fidelity gap, not a nuisance.** Bhaduri's
-transplantation result — stress relieved, specification improved — is a mediation
-claim, and it is testable with the apparatus already built.
+Then the plan was to treat stress as a *mediator* of the fidelity gap, on the
+strength of Bhaduri's transplantation result. Reading the papers themselves
+showed that **Gruffi and Bhaduri directly contradict each other** on exactly this
+point -- Gruffi finds stress confined to a subpopulation and explicitly *not*
+affecting specification; Bhaduri finds it pervasive and impairing specification.
+A mediation framing silently picks a side. See `REFERENCES.md`.
 
-### The hypothesis
+### The actual opportunity
 
-The fidelity gap in engineered cells is mediated, at least partly, by an
-in-vitro stress program that in-vivo engraftment relieves.
+The disagreement is unresolved in brain and untested in lung, and a calibrated
+fidelity score is the instrument for settling it.
 
-### A ladder of tests, weakest first
+**The experiment.** Score engineered-cell fidelity twice: once on all cells, and
+once after Gruffi-style removal of the stressed subpopulation. Gruffi ships the
+algorithm, so this is a preprocessing switch rather than new method work.
 
-**Tier 1 — association, runs on any engineered dataset.** Score each engineered
-sample for (a) calibrated fidelity against its primary reference and (b) the
-published organoid-stress signatures (Gruffi, Bhaduri, and the O'Flanagan core
-dissociation set as a contrast). Does stress predict fidelity across samples,
-lines and timepoints? Correlational, cheap, and it either motivates the rest or
-closes it.
+- If removal **largely closes the gap**: stress is a confined, removable artifact
+  in lung, Gruffi's view holds, and a meaningful share of published iPSC
+  "immaturity" is a subpopulation that should have been filtered.
+- If removal **barely moves the gap**: the deficit lives in the unstressed cells,
+  which is either Bhaduri's pervasive-stress view or genuine immaturity, and the
+  two can be separated by whether the residual gap tracks the stress score.
 
-**Tier 2 — the engraftment contrast.** Paired in-vitro and post-transplant
-samples of the same donor cells. Does engraftment lower stress **and** raise
-fidelity, together? This is the direct analogue of Bhaduri's experiment in a
-different organ, and it is the test worth doing.
+Either outcome is a result, the prediction is pre-registered, and it runs on
+existing public data.
 
-**Tier 3 — formal mediation.** Does the change in stress account for the change
-in fidelity? Needs enough paired samples to estimate an indirect effect, which
-the available data probably cannot support. State it as the target and report
-Tier 2 honestly rather than overreaching.
+### The dataset is better than expected: Ma 2023
 
-### The obstacle to solve first: species
+Ma et al., *Cell Stem Cell* 2023 (GSE211998 / GSE211997) carries a human arm
+alongside the mouse work: **human primary and human iPSC-derived basal cells
+transplanted into NSG mice**. That gives a 2x2:
 
-The obvious engraftment dataset, Herriges 2023 (GSE200886), is **mouse** — mouse
-recipients and mouse ESC-derived donor cells. Our entire calibration rests on
-HLCA, a human reference with 11 studies, and the study-count work showed ~7
-studies are needed. A mouse lung reference of comparable study depth may not
-exist: Tabula Muris and the Mouse Cell Atlas are each a single study, so the
-cross-study null cannot be built the same way. scTOP used Mouse Cell Atlas as a
-basis, but scTOP needs no cross-study null.
+| | in vitro | post-transplant |
+|---|---|---|
+| **human primary BC** | control arm | control arm |
+| **human iPSC-derived BC** | test arm | test arm |
 
-Before committing to Tier 2, establish which of these is true:
+The primary arm is the control that separates "in vivo is better for any
+cultured cell" from "in vivo rescues iPSC-derived cells specifically" -- which is
+Bhaduri's transplantation claim, testable in a second organ. Crossed with
+stress-removal, this is a complete design.
 
-1. A human engraftment dataset exists in the CReM depositions — Ma 2023
-   (GSE211997) is described as human primary or iPSC-derived basal cells in mouse
-   recipients, which would be human donor cells scoreable against HLCA basal, a
-   lineage already validated here. **Verify this against the actual GEO records**;
-   the description came from a secondary summary, not a data availability
-   statement.
-2. A mouse lung reference with enough independent studies exists to support the
-   null. If not, Tier 2 in mouse needs a different calibration and the
-   study-count QC would have to be repeated there.
+Basal is already validated here: 10 studies in HLCA, usable, and the nasal
+exclusion is handled.
 
-If neither holds, Tier 1 on human in-vitro data is still worth doing and still
-answers whether the association exists.
+**Caveats to settle first.** Human cells in a *mouse* airway scored against a
+human lung reference -- the xenograft environment is not human lung. Six weeks
+post-transplant, not two years as in the murine arm. And the GEO sample
+structure has not been read directly; GSE211997's contents come from a secondary
+summary.
 
-### What would make this a real result
+---
 
-Tier 1 alone is a correlation and the field has enough of those. The result worth
-having is Tier 2 in human cells: that engraftment moves stress and fidelity
-together would extend a brain-organoid mechanism to lung, on public data, with a
-calibrated fidelity measure rather than a qualitative one. The apparatus built in
-September and October is what makes the fidelity half measurable.
+## Project 5 — calibration for stability, if the field goes dynamical (speculative)
+
+scTOP is physics-inspired (order parameters, attractor networks), and its authors
+are reportedly moving toward dynamical-systems treatments of cell identity. That
+direction asks a question this repository structurally cannot: not *where* a cell
+sits, but whether it sits there **stably**. A cell at the correct coordinate in a
+shallow basin is one that drifts -- and for a cell therapy, remaining the right
+cell type for years is the point.
+
+Useful fact: **the relevant statistics are computable from a snapshot.**
+Critical-transition theory predicts that a system near a bifurcation shows rising
+variance, rising within-module correlation, and a gene module that decouples from
+the rest (the dynamical-network-biomarker criterion). These are properties of a
+*population*, not of trajectories. Mojtahedi et al. (*PLoS Biol* 2016) showed
+cell-fate decisions carry these signatures.
+
+It also offers a second route into the stress controversy: pervasive landscape
+flattening (Bhaduri) predicts elevated variance across the whole population,
+whereas a separate stressed attractor (Gruffi) predicts bimodality with normal
+within-mode variance.
+
+**Two cautions.** Landscape inference from snapshots is badly underdetermined and
+RNA velocity's problems are well documented -- do not build on it. And
+variance-based indicators inherit this project's central confound: a sample with
+more ambient RNA has higher variance.
+
+**The strategic position, which is the same one this repository has held
+throughout.** Do not build a landscape inference method in competition with the
+group that invented the framework and employs the physicists. Build the thing
+they will need and will not build: the **held-out-study null applied to a
+stability statistic** rather than a position statistic. How much does
+within-population variance differ between two genuine primary studies? Without
+that number, any reported stability difference has no error bar. Supply the
+inference, not the metric -- as with scTOP.

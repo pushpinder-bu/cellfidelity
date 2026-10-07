@@ -201,9 +201,9 @@ authors' curated `ann_level_1..5` hierarchy, and they are not interchangeable.
 
 - Everything is demonstrated on simulations, not real tissue.
 - **Power is the binding constraint, and lines matter more than studies.**
-  Measured on HLCA ciliated: the smallest detectable shift is 0.315 score units
-  with 5 lines and 0.220 with 10, while increasing the reference from 7 to 10
-  studies buys nothing. See the measured table in `DESIGN.md`. The power model
+  Measured on HLCA across ciliated, AT2 and AT1: the smallest detectable shift
+  is 0.26-0.32 score units with 5 lines and 0.20-0.23 with 10, while increasing
+  the reference beyond 7 studies buys nothing. See the measured table in `DESIGN.md`. The power model
   assumes line-to-line variance equals study-to-study variance, so treat those
   numbers as an optimistic bound.
 - The reference-density bias (trap 4) is characterised but not yet corrected.

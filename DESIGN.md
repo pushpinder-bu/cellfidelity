@@ -205,6 +205,46 @@ lines improves the detectable shift from 0.315 to 0.220, while going from 7 to
 10 studies improves it by nothing. Spend effort on independent differentiations,
 not on finding more reference atlases.
 
+### All three lineages, measured
+
+AT2 and AT1 run 6-7 Oct 2026, same settings. Study counts match the density QC
+exactly: AT2 keeps 7 studies, AT1 keeps 5, after dropping those below 100 cells.
+
+| lineage | studies | bimodality | 3 lines | 5 lines | 10 lines | 20 lines |
+|---|---|---|---|---|---|---|
+| ciliated | 10 | 0.20 | 0.400 | 0.315 | 0.220 | 0.165 |
+| AT2 | 7 | 0.20 | 0.405 | 0.315 | 0.230 | 0.165 |
+| AT1 | 5 | 0.11 | 0.325 | 0.260 | 0.200 | 0.155 |
+
+Calibration holds in all three: positive control 0.488-0.515, study-level null
+mean 0.486-0.509, no drift anywhere on any ladder.
+
+**The plateau replicates.** AT2 at its 7 studies lands on 0.315 / 0.230, within
+a grid step of ciliated at 7 *and* at 10. Two independent lineages agreeing that
+k=7 is sufficient is much stronger evidence than the single ciliated curve.
+
+**AT1 is the best-powered lineage, not the worst.** This inverts the prediction.
+AT1 was flagged as the thin one -- 7,937 cells, 5 studies -- and it returns the
+smallest detectable shift of the three. The reason is visible in the null:
+AT1's study-level null has bimodality 0.11 and sd 0.186, against 0.20/0.234 for
+ciliated. AT1 cells from different studies simply look more alike than ciliated
+cells do, and a tighter null needs a smaller shift to clear it. Study count was
+never the binding constraint; cross-study biological consistency is.
+
+A caveat that cuts the other way: AT1's null may be tight *because* AT1 are
+chronically under-captured. If only the most robust AT1 survive dissociation,
+the reference describes "AT1 that survive dissociation" rather than AT1, and it
+is homogeneous for a technical reason. That would give real power against the
+wrong target. Worth checking whether AT1 per-study capture rate correlates with
+dissociation protocol before leaning on this lineage.
+
+### Design specification
+
+Across all three lineages at their available study counts, **10 independent
+lines detect a shift of 0.20-0.23 score units**; 5 lines detect 0.26-0.32. Ten
+lines is the number to design around. More reference studies are not worth
+chasing.
+
 ### The assumption this rests on
 
 The power calculation draws simulated lines *from the study-level null itself*

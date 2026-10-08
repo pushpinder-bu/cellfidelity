@@ -35,6 +35,11 @@ class OffTargetResult:
     label_counts: pd.Series
     #: Per-cell detail, for plotting and for chasing specific populations.
     per_cell: pd.DataFrame
+    #: Mean per-cell fraction of neighbours labelled with the target type.
+    #: Continuous, so it survives where an on/off call saturates: it keeps the
+    #: difference between a population at 0.47 and one at 0.02, which a strict
+    #: rule collapses to "both off-target".
+    mean_target_vote: float
 
     def __str__(self) -> str:  # pragma: no cover - cosmetic
         return (
@@ -55,6 +60,7 @@ def off_target_report(
     k: int = 15,
     metric: str = "cosine",
     vote_threshold: float = 0.5,
+    vote_rule: str = "plurality",
 ) -> OffTargetResult:
     """Classify each query cell against a multi-cell-type primary reference.
 
@@ -69,8 +75,23 @@ def off_target_report(
         OOD threshold is the ``ood_quantile`` of these, so "no good match" means
         "further from the reference than essentially any genuine primary cell".
         Without it, no OOD call is made and ``frac_ood`` is 0.
+    vote_rule
+        ``"plurality"`` (default) calls a cell on-target when the target type is
+        *the most common* label among its k neighbours. ``"majority"`` requires
+        ``vote_threshold`` of them.
+
+        Plurality is the right rule once the reference carries more than a
+        handful of types. With 24 types and the target holding a few per cent of
+        the reference, a majority rule asks for 8 of 15 neighbours to be the
+        target -- so a cell whose single most common neighbour label is the
+        target still fails, and on-target fractions collapse to a few per cent
+        for reasons that are about the reference's class count rather than about
+        the cells. Measured on the SFTPC pair with 24 HLCA types: majority gave
+        4.6-22.4% on-target for populations a plurality rule reads very
+        differently. Use ``"majority"`` only with a two- or three-class
+        reference, or when a deliberately strict call is wanted.
     vote_threshold
-        Fraction of the k neighbours that must agree for an on-target call.
+        Fraction of the k neighbours that must agree, under ``"majority"`` only.
 
     Returns
     -------
@@ -92,15 +113,28 @@ def off_target_report(
     distances, indices = nn.kneighbors(X_query)
     neighbour_labels = reference_labels[indices]
 
+    if vote_rule not in {"plurality", "majority"}:
+        raise ValueError(f"vote_rule must be 'plurality' or 'majority', got {vote_rule!r}")
+
     target_votes = (neighbour_labels == target_label).mean(axis=1)
-    on_target = target_votes >= vote_threshold
 
-    # Majority non-target label, for the cells that failed the vote.
-    def _majority(row: np.ndarray) -> str:
+    # Most common neighbour label, and its count, per query cell.
+    def _top(row: np.ndarray) -> tuple[str, int]:
         vals, cnts = np.unique(row, return_counts=True)
-        return str(vals[np.argmax(cnts)])
+        i = int(np.argmax(cnts))
+        return str(vals[i]), int(cnts[i])
 
-    majority = np.array([_majority(r) for r in neighbour_labels])
+    top = [_top(r) for r in neighbour_labels]
+    majority = np.array([t[0] for t in top])
+    top_count = np.array([t[1] for t in top])
+
+    if vote_rule == "majority":
+        on_target = target_votes >= vote_threshold
+    else:
+        # Strict plurality: the target must beat every other label outright.
+        # Ties go against the target, so the call stays conservative.
+        target_count = (neighbour_labels == target_label).sum(axis=1)
+        on_target = (majority == target_label) & (target_count == top_count)
 
     mean_d = distances.mean(axis=1)
     if d_null is not None and len(d_null) > 0:
@@ -134,6 +168,7 @@ def off_target_report(
         n_cells=len(X_query),
         target_label=target_label,
         frac_on_target=float(on_target.mean()),
+        mean_target_vote=float(target_votes.mean()),
         frac_off_target=float(off_target.mean()),
         frac_ood=float(ood.mean()),
         label_counts=label_counts,

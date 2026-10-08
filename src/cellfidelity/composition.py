@@ -80,10 +80,12 @@ def composition_diagnostics(
     metric: str = "cosine",
     n_repeats: int = 8,
     k: int = 15,
-    n_eval: int = 300,
+    n_eval: int = 800,
     n_null: int = 500,
     ood_quantile: float = 0.99,
     vote_threshold: float = 0.5,
+    vote_rule: str = "plurality",
+    min_on_target: int = 20,
     random_state: int = 0,
     return_folds: bool = False,
 ):
@@ -128,14 +130,21 @@ def composition_diagnostics(
         return M if len(M) <= n else M[rng.choice(len(M), size=n, replace=False)]
 
     rows: list[dict] = []
+    skipped: dict[str, int] = {}
+
+    def _skip(reason: str) -> None:
+        skipped[reason] = skipped.get(reason, 0) + 1
+
     for fold in range(n_repeats):
         i, j = rng.choice(studies, size=2, replace=False)
         ref_mask = (study != i) & (study != j)
         if ref_mask.sum() < k:
+            _skip("reference too small")
             continue
         null_mask = (study == i) & (label == target_label)
         held_mask = (study == j) & (label == target_label)
         if null_mask.sum() < k or held_mask.sum() < k:
+            _skip("null or held-out study too thin")
             continue
 
         if embedder_factory is not None:
@@ -149,6 +158,7 @@ def composition_diagnostics(
             m, tf = metric, np.asarray
         lab_ref = label[ref_mask]
         if target_label not in set(lab_ref):
+            _skip("target absent from fold reference")
             continue
 
         # TWO references, because the two readouts ask different questions.
@@ -165,6 +175,7 @@ def composition_diagnostics(
         # keeps the two scripts on one scale.
         X_ref_t = X_ref[lab_ref == target_label]
         if len(X_ref_t) < k:
+            _skip("target reference below k")
             continue
 
         d_null_multi = knn_distance(_sub(X_null, n_null), X_ref, k=k, metric=m)
@@ -172,6 +183,7 @@ def composition_diagnostics(
         d_null_t = knn_distance(null_t, X_ref_t, k=k, metric=m)
         spread = float(np.percentile(d_null_t, 90) - np.percentile(d_null_t, 10))
         if spread <= 0:
+            _skip("degenerate null spread")
             continue
         null_med = float(np.median(d_null_t))
 
@@ -183,7 +195,7 @@ def composition_diagnostics(
             r = off_target_report(
                 Xq, X_ref, lab_ref, target_label, d_null=d_null_multi,
                 ood_quantile=ood_quantile, k=k, metric=m,
-                vote_threshold=vote_threshold,
+                vote_threshold=vote_threshold, vote_rule=vote_rule,
             )
             on = (r.per_cell["call"] == "on_target").to_numpy()
             top_off = (str(r.label_counts.index[0]) if len(r.label_counts) else "")
@@ -196,6 +208,7 @@ def composition_diagnostics(
                 "frac_on_target": r.frac_on_target,
                 "frac_off_target": r.frac_off_target,
                 "frac_ood": r.frac_ood,
+                "mean_target_vote": r.mean_target_vote,
                 "top_off_target_label": top_off,
                 "fidelity_all": float(np.median(empirical_fidelity(d_all, d_null_t))),
                 "n_spreads_all": (float(np.median(d_all)) - null_med) / spread,
@@ -203,7 +216,7 @@ def composition_diagnostics(
             # On-target-only readout. Left as NaN rather than 0 when the subset
             # is too small to have a stable median -- a population with four
             # on-target cells has no on-target fidelity worth reporting.
-            if on.sum() >= 20:
+            if on.sum() >= min_on_target:
                 d_on = d_all[on]
                 row["fidelity_on_target"] = float(
                     np.median(empirical_fidelity(d_on, d_null_t)))
@@ -214,8 +227,13 @@ def composition_diagnostics(
                 row["n_spreads_on_target"] = float("nan")
             rows.append(row)
 
+    if skipped:
+        # Silently losing folds hides a shrinking n behind a stable-looking
+        # mean, so say which guard fired and how often.
+        print("  folds skipped: " + ", ".join(
+            f"{v}x {kk}" for kk, v in sorted(skipped.items())))
     if not rows:
-        raise RuntimeError("no usable folds")
+        raise RuntimeError(f"no usable folds; skipped: {skipped}")
 
     folds = pd.DataFrame(rows)
     num = folds.drop(columns=["fold", "top_off_target_label"])
@@ -224,6 +242,12 @@ def composition_diagnostics(
                .std(ddof=1)
                .rename(columns=lambda c: c + "_sd").reset_index())
     out = out.merge(sd, on="population")
+    # How many folds actually produced an on-target number. Without this a
+    # mean over three folds is indistinguishable from a mean over eight.
+    n_on = (folds.groupby("population")["n_spreads_on_target"]
+                 .apply(lambda v: int(v.notna().sum()))
+                 .rename("n_folds_on_target").reset_index())
+    out = out.merge(n_on, on="population")
     # Modal off-target destination across folds, for the report's prose.
     mode = (folds[folds["top_off_target_label"] != ""]
             .groupby("population")["top_off_target_label"]

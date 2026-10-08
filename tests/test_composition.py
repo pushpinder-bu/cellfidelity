@@ -129,3 +129,44 @@ def test_target_label_must_exist():
         assert "absent" in str(e)
     else:
         raise AssertionError("a missing target label must raise")
+
+
+def test_plurality_recovers_what_a_majority_vote_misses():
+    """With many reference types, a majority rule under-calls on-target.
+
+    Twelve types, so the target holds about a twelfth of the reference. Genuine
+    target cells still have the target as their most common neighbour label,
+    but often not as 8 of 15 -- so a majority rule reports them off-target for
+    a reason that is about the reference's class count, not about the cells.
+    The plurality rule must recover them, and must not start calling a
+    genuinely different population on-target.
+    """
+    import numpy as np
+
+    from cellfidelity.offtarget import off_target_report
+
+    rng = np.random.default_rng(7)
+    dim, n_per = 6, 150
+    centres = {f"t{i}": rng.normal(scale=6.0, size=dim) for i in range(12)}
+    centres["AT2"] = np.zeros(dim)
+    X = np.vstack([rng.normal(scale=1.6, size=(n_per, dim)) + c
+                   for c in centres.values()])
+    labels = np.repeat(list(centres), n_per)
+
+    genuine = rng.normal(scale=1.6, size=(200, dim))          #真 AT2
+    elsewhere = rng.normal(scale=1.6, size=(200, dim)) + centres["t3"]
+
+    maj = off_target_report(genuine, X, labels, "AT2", metric="euclidean",
+                            vote_rule="majority", vote_threshold=0.5)
+    plu = off_target_report(genuine, X, labels, "AT2", metric="euclidean",
+                            vote_rule="plurality")
+    assert plu.frac_on_target > maj.frac_on_target
+    assert plu.frac_on_target > 0.85, plu.frac_on_target
+
+    # ...and plurality must stay specific.
+    other = off_target_report(elsewhere, X, labels, "AT2", metric="euclidean",
+                              vote_rule="plurality")
+    assert other.frac_on_target < 0.05, other.frac_on_target
+
+    # The continuous vote is reported either way, and separates them.
+    assert plu.mean_target_vote > 5 * max(other.mean_target_vote, 1e-6)

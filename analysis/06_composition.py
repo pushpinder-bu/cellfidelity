@@ -198,6 +198,17 @@ def write_report(outdir, tag, df, paired, meta):
               paired["on"].to_markdown(index=False, floatfmt=".3f"), "\n",
               "No p-value, for the reason given in the dynamic-range report:",
               "folds are re-draws of one dataset, not independent replicates.\n"]
+        thin = df[(df["population"] != ANCHOR) & (df["n_folds_on_target"] < 4)]
+        if len(thin):
+            L += ["> **The on-target comparison is underpowered here.** "
+                  + ", ".join(f"`{r.population}` produced an on-target number in "
+                              f"{int(r.n_folds_on_target)} fold(s)"
+                              for r in thin.itertuples())
+                  + ". A population whose on-target subset falls below "
+                  "`--min-on-target` yields NaN for that fold, so the mean "
+                  "above is taken over fewer folds than the header suggests. "
+                  "Raise `--n-eval`, or read the composition columns and leave "
+                  "the restriction alone.\n"]
 
     L += ["## What this cannot do\n",
           "The on-target subset is selected for being close to the target type",
@@ -222,15 +233,36 @@ def main() -> int:
     ap.add_argument("--cell-type-col", default="ann_level_3")
     ap.add_argument("--study-col", default="study")
     ap.add_argument("--ref-gene-col", default=None)
-    ap.add_argument("--max-per-study-per-type", type=int, default=150)
+    ap.add_argument("--max-per-study-target", type=int, default=800,
+                    help="cells per study for the TARGET type. Drives the "
+                         "distance reference density -- match it to what "
+                         "analysis/04 and 05 used, or n_spreads is not "
+                         "comparable (DESIGN.md trap 4).")
+    ap.add_argument("--max-per-study-other", type=int, default=100,
+                    help="cells per study for every other type. Equal across "
+                         "them, so the off-target vote is unbiased.")
+    ap.add_argument("--exclude-types", nargs="*", default=["Rare"],
+                    help="labels to drop outright. Defaults to HLCA's 'Rare', "
+                         "a grab-bag of ionocyte/tuft/neuroendocrine that acts "
+                         "as an attractor for anything unusual.")
     ap.add_argument("--min-cells-per-type", type=int, default=300)
     ap.add_argument("--min-studies-per-type", type=int, default=3)
     ap.add_argument("--min-overlap", type=int, default=5000)
     ap.add_argument("--n-repeats", type=int, default=8)
-    ap.add_argument("--n-eval", type=int, default=300)
+    ap.add_argument("--n-eval", type=int, default=800,
+                    help="query cells scored per population. Must be large "
+                         "enough that the on-target subset clears "
+                         "--min-on-target even at a low on-target fraction.")
+    ap.add_argument("--min-on-target", type=int, default=20)
     ap.add_argument("--pca-components", type=int, default=30)
     ap.add_argument("--n-top-genes", type=int, default=2000)
-    ap.add_argument("--vote-threshold", type=float, default=0.5)
+    ap.add_argument("--vote-threshold", type=float, default=0.5,
+                    help="majority rule only")
+    ap.add_argument("--vote-rule", default="plurality",
+                    choices=["plurality", "majority"],
+                    help="plurality: target is the most common neighbour label. "
+                         "majority needs --vote-threshold of k neighbours, which "
+                         "is far too strict with 20+ reference types.")
     ap.add_argument("--tag", default="composition")
     ap.add_argument("--outdir", default=None)
     ap.add_argument("--check-only", action="store_true",
@@ -243,8 +275,9 @@ def main() -> int:
     ref_M, ref_var, ref_study, ref_label, target_label = load_multitype_reference(
         args.h5ad, args.cell_type_col, args.study_col,
         LINEAGE_PATTERNS[args.lineage],
-        args.max_per_study_per_type, args.min_cells_per_type,
-        args.min_studies_per_type)
+        args.max_per_study_target, args.max_per_study_other,
+        args.min_cells_per_type, args.min_studies_per_type,
+        args.exclude_types)
     print(f"reference: {ref_M.shape[0]:,} cells x {ref_M.shape[1]:,} genes, "
           f"{len(np.unique(ref_study))} studies, "
           f"{len(np.unique(ref_label))} types")
@@ -284,7 +317,8 @@ def main() -> int:
     df, folds = composition_diagnostics(
         ref_dense, ref_study, ref_label, target_label, line_data,
         embedder_factory=mk, n_repeats=args.n_repeats, n_eval=args.n_eval,
-        vote_threshold=args.vote_threshold, return_folds=True)
+        vote_threshold=args.vote_threshold, vote_rule=args.vote_rule,
+        min_on_target=args.min_on_target, return_folds=True)
     print("\n" + df.to_string(index=False))
 
     paired = None

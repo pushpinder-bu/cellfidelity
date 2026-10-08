@@ -98,20 +98,33 @@ def load_reference(h5ad, cell_type_col, study_col, max_per_study, min_per_study,
 
 
 def load_multitype_reference(h5ad, cell_type_col, study_col, target_patterns,
-                             max_per_study_per_type=150, min_cells_per_type=300,
-                             min_studies_per_type=3):
+                             max_per_study_target=800, max_per_study_other=100,
+                             min_cells_per_type=300, min_studies_per_type=3,
+                             exclude_types=()):
     """A reference spanning every annotated primary cell type, for off-target calls.
 
-    Deliberately **equal caps across types**. The off-target call is a vote
-    among k nearest primary neighbours, so a type with ten times the cells wins
-    votes it has not earned -- an over-represented target type would make
-    everything look on-target and an under-represented one would hide genuine
-    matches. Equal caps cost some resolution on common types and buy an
-    unbiased vote, which is the whole point of the readout.
+    **Two caps, because two readouts use this reference.**
+
+    The off-target *vote* is a count among k nearest primary neighbours, so a
+    type with ten times the cells wins votes it has not earned. The non-target
+    types therefore get an equal, modest cap.
+
+    The *distance*, however, is measured against the target-type cells only, and
+    `DESIGN.md` trap 4 records that reference density changes the score and
+    flips its sign (+0.51 at 30 cells/study/type, -0.17 at 200). A first version
+    of this loader used one equal cap of 150 for everything, which starved the
+    target reference about sixfold relative to `analysis/04` and `05` and moved
+    `n_spreads` accordingly. So the target type gets its own, much larger cap,
+    set to match whatever those scripts used. Equal caps traded a vote bias for
+    a density bias; two caps avoid both.
 
     Types that are thin overall, or present in too few studies to survive the
     leave-two-studies-out folds, are dropped rather than left to produce
-    unstable labels.
+    unstable labels. ``exclude_types`` drops named labels outright -- use it for
+    heterogeneous grab-bag categories (HLCA ``ann_level_3`` has ``Rare``, which
+    pools ionocyte, tuft and neuroendocrine). A grab-bag spread widely through
+    expression space acts as an attractor for anything unusual, and with an
+    equal cap it is as large as a real type while being far less coherent.
 
     Returns
     -------
@@ -144,6 +157,12 @@ def load_multitype_reference(h5ad, cell_type_col, study_col, target_patterns,
     n_studies = (counts > 0).sum(axis=1)
     keep_types = sorted(n_cells[(n_cells >= min_cells_per_type)
                                 & (n_studies >= min_studies_per_type)].index)
+    excl = {str(t) for t in exclude_types}
+    if excl & set(keep_types):
+        if target_label in excl:
+            raise SystemExit(f"--exclude-types removes the target {target_label!r}")
+        print(f"  excluding by request: {sorted(excl & set(keep_types))}")
+        keep_types = [t for t in keep_types if t not in excl]
     if target_label not in keep_types:
         raise SystemExit(
             f"target {target_label!r} has {int(n_cells.get(target_label, 0))} cells "
@@ -159,12 +178,16 @@ def load_multitype_reference(h5ad, cell_type_col, study_col, target_patterns,
     rng = np.random.default_rng(0)
     keep = []
     for t in keep_types:
+        cap = max_per_study_target if t == target_label else max_per_study_other
         for sname in sorted(counts.columns[counts.loc[t] > 0]):
             rows = np.flatnonzero((types == t).values & (studies_all == sname).values)
-            keep.append(rows if len(rows) <= max_per_study_per_type
-                        else rng.choice(rows, max_per_study_per_type, replace=False))
+            keep.append(rows if len(rows) <= cap
+                        else rng.choice(rows, cap, replace=False))
     keep = np.sort(np.concatenate(keep))
-    print(f"  reference cells: {len(keep):,}")
+    n_target = int(((types.values[keep] == target_label)).sum())
+    print(f"  reference cells: {len(keep):,} "
+          f"({n_target:,} {target_label}, cap {max_per_study_target}/study; "
+          f"others cap {max_per_study_other}/study)")
 
     sub = adata[keep].to_memory()
     M = sub.raw.X if sub.raw is not None else sub.X

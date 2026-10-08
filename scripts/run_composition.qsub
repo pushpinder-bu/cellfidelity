@@ -14,7 +14,7 @@
 #$ -cwd
 #$ -V
 #$ -l h_rt=06:00:00
-#$ -l mem_per_core=12G
+#$ -l mem_per_core=16G
 #$ -pe omp 4
 #$ -j y
 #$ -o logs/v3_composition_$JOB_ID.log
@@ -47,6 +47,9 @@ python analysis/06_composition.py \
   --genotype-col  "${GENOTYPE_COL:-genotype}" \
   --timepoint-col "${TIMEPOINT_COL:-timepoint}" \
   --corrected-label "${CORRECTED_LABEL:-corrected}" \
+  --max-per-study-target "${MAX_TARGET:-800}" \
+  --max-per-study-other  "${MAX_OTHER:-100}" \
+  --n-eval "${N_EVAL:-800}" \
   --tag "$TAG" \
   --outdir "$OUTDIR"
 

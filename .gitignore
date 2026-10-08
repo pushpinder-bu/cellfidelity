@@ -40,5 +40,8 @@ scimilarity/
 model_files/
 protein_embeddings/
 
-# Scheduler logs
-logs/
+# Scheduler logs, but KEEP the directory. SGE opens the -o path before the job
+# script runs, so a fresh clone without logs/ dies in Eqw before `mkdir -p logs`
+# ever executes. Ignoring the directory itself reintroduces that bug.
+logs/*
+!logs/.gitkeep

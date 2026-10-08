@@ -1,0 +1,53 @@
+#!/bin/bash -l
+# Dynamic-range diagnostic on the BU SCC (SGE scheduler).
+#
+#   mkdir -p logs
+#   H5AD=/restricted/projectnb/crem-bioinfo/reference_data/HLCA/hlca_core_healthy_584944.h5ad \
+#   ENG=data/sftpc_export \
+#   qsub scripts/run_dynamic_range.qsub
+#
+# Submit from the repo root, with no conda env active (-V copies the current
+# environment, and an already-activated env shadows the activate below).
+
+#$ -P crem-bioinfo
+#$ -N v3_dynrange
+#$ -cwd
+#$ -V
+#$ -l h_rt=04:00:00
+#$ -l mem_per_core=8G
+#$ -pe omp 4
+#$ -j y
+#$ -o logs/v3_dynrange_$JOB_ID.log
+
+set -euo pipefail
+
+module load miniconda
+conda activate /restricted/projectnb/crem-bioinfo/tools/condaenv/envs/cellfidelity
+
+H5AD=${H5AD:?set H5AD to the HLCA .h5ad path}
+ENG=${ENG:?set ENG to the directory written by scripts/seurat_export.R}
+TAG=${TAG:-sftpc_i73t}
+OUTDIR=${OUTDIR:-results/v3_$TAG}
+
+export OMP_NUM_THREADS=${NSLOTS:-4}
+export OPENBLAS_NUM_THREADS=$OMP_NUM_THREADS
+export MKL_NUM_THREADS=$OMP_NUM_THREADS
+
+mkdir -p logs "$OUTDIR"
+
+echo "host    : $(hostname)"
+echo "slots   : ${NSLOTS:-?}"
+echo "commit  : $(git rev-parse --short HEAD 2>/dev/null || echo 'not a git checkout')"
+echo
+
+python analysis/05_dynamic_range.py \
+  --h5ad "$H5AD" \
+  --engineered "$ENG" \
+  --lineage "${LINEAGE:-AT2}" \
+  --genotype-col  "${GENOTYPE_COL:-genotype}" \
+  --timepoint-col "${TIMEPOINT_COL:-timepoint}" \
+  --tag "$TAG" \
+  --outdir "$OUTDIR"
+
+echo
+echo "report: $OUTDIR/dynamic_range_$TAG.md"

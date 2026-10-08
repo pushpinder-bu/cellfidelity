@@ -46,147 +46,16 @@ import pandas as pd
 from scipy import stats
 
 from cellfidelity.embeddings import HVGPCA
+from cellfidelity.io import LINEAGE_PATTERNS, harmonise, load_engineered, load_reference
 from cellfidelity.metrics import empirical_fidelity, knn_distance
 from cellfidelity.offtarget import off_target_report
 from cellfidelity.replication import score_lines, study_level_null
 
-AT2_PATTERNS = ["type ii pneumocyte", "alveolar type 2", "at2", "pulmonary alveolar type 2"]
+AT2_PATTERNS = LINEAGE_PATTERNS["AT2"]
 
 INK, INK_2, MUTED = "#0b0b0b", "#52514e", "#898781"
 GRID, BASELINE, SURFACE = "#e1e0d9", "#c3c2b7", "#fcfcfb"
 MUT, COR = "#eb6834", "#2a78d6"     # categorical slots 2 and 1
-
-
-# --------------------------------------------------------------------------
-# loading
-# --------------------------------------------------------------------------
-
-def load_engineered(path: Path):
-    """Read a directory written by scripts/seurat_export.R."""
-    import scipy.io as sio
-    import scipy.sparse as sp
-
-    need = ["counts.mtx", "barcodes.tsv", "features.tsv", "metadata.csv"]
-    missing = [f for f in need if not (path / f).exists()]
-    if missing:
-        raise SystemExit(f"{path} is missing {missing}. Run scripts/seurat_export.R first.")
-
-    M = sio.mmread(path / "counts.mtx")          # genes x cells, as Seurat stores it
-    M = sp.csr_matrix(M).T.tocsr()               # -> cells x genes
-    genes = [l.strip() for l in (path / "features.tsv").read_text().splitlines() if l.strip()]
-    cells = [l.strip() for l in (path / "barcodes.tsv").read_text().splitlines() if l.strip()]
-    meta = pd.read_csv(path / "metadata.csv")
-
-    if M.shape != (len(cells), len(genes)):
-        raise SystemExit(
-            f"shape mismatch: counts is {M.shape} but there are {len(cells)} "
-            f"barcodes and {len(genes)} features"
-        )
-    if len(meta) != len(cells):
-        raise SystemExit(f"metadata has {len(meta)} rows for {len(cells)} cells")
-    meta.index = cells
-    return M, np.array(genes), meta
-
-
-def load_reference(h5ad, cell_type_col, study_col, max_per_study, min_per_study):
-    """Primary AT2 from HLCA, capped per study, thin studies dropped."""
-    import anndata as ad
-
-    adata = ad.read_h5ad(h5ad, backed="r")
-    obs = adata.obs
-    labels = [c for c in obs[cell_type_col].unique()
-              if any(p in str(c).lower() for p in AT2_PATTERNS)]
-    if not labels:
-        raise SystemExit(f"no AT2 labels matched in {cell_type_col!r}")
-    print(f"reference AT2 labels: {labels}")
-
-    idx = np.flatnonzero(obs[cell_type_col].isin(labels).values)
-    studies = obs[study_col].values[idx]
-    per = pd.Series(studies).value_counts()
-    thin = sorted(per[per < min_per_study].index)
-    if thin:
-        print(f"  dropping {len(thin)} thin study(ies): "
-              f"{', '.join(f'{t} ({per[t]})' for t in thin)}")
-        m = ~np.isin(studies, thin)
-        idx, studies = idx[m], studies[m]
-
-    rng = np.random.default_rng(0)
-    keep = []
-    for s in pd.unique(studies):
-        rows = idx[studies == s]
-        keep.append(rows if len(rows) <= max_per_study
-                    else rng.choice(rows, max_per_study, replace=False))
-    keep = np.sort(np.concatenate(keep))
-
-    sub = adata[keep].to_memory()
-    import scipy.sparse as sp
-    M = sub.raw.X if sub.raw is not None else sub.X
-    vals = M.data if sp.issparse(M) else np.asarray(M).ravel()
-    if not (np.allclose(vals, np.round(vals)) and vals.max() > 50):
-        raise SystemExit("reference matrix does not look like raw counts")
-
-    var = sub.raw.var if sub.raw is not None else sub.var
-    return sp.csr_matrix(M), var, sub.obs[study_col].astype(str).values
-
-
-def harmonise(ref_M, ref_var, eng_M, eng_genes, ref_gene_col, min_overlap):
-    """Put both matrices on a shared gene space, keyed on symbols.
-
-    This is the step that silently ruins cross-source comparisons. HLCA from
-    CELLxGENE is indexed by Ensembl ID with symbols in a `var` column; a Seurat
-    object from a CellRanger pipeline carries symbols as rownames. Mapping on
-    the wrong key, or quietly dropping half the library, produces a fidelity
-    gap that is an annotation artefact.
-    """
-    cols = list(ref_var.columns)
-    if ref_gene_col and ref_gene_col in cols:
-        ref_syms = ref_var[ref_gene_col].astype(str).values
-        key = ref_gene_col
-    elif "feature_name" in cols:
-        ref_syms = ref_var["feature_name"].astype(str).values
-        key = "feature_name"
-    else:
-        ref_syms = ref_var.index.astype(str).values
-        key = "var index"
-    print(f"reference gene key: {key}  (var columns: {cols})")
-
-    # Ambiguous symbols are dropped rather than arbitrarily resolved.
-    ref_s = pd.Series(np.arange(len(ref_syms)), index=ref_syms)
-    dupes = ref_s.index.duplicated(keep=False)
-    if dupes.any():
-        print(f"  dropping {int(dupes.sum())} reference genes with duplicate symbols")
-        ref_s = ref_s[~dupes]
-
-    eng_s = pd.Series(np.arange(len(eng_genes)), index=eng_genes.astype(str))
-    edup = eng_s.index.duplicated(keep=False)
-    if edup.any():
-        print(f"  dropping {int(edup.sum())} engineered genes with duplicate symbols")
-        eng_s = eng_s[~edup]
-
-    shared = ref_s.index.intersection(eng_s.index)
-    ref_i, eng_i = ref_s[shared].values, eng_s[shared].values
-
-    eng_total = eng_M.sum()
-    captured = eng_M[:, eng_i].sum() / eng_total if eng_total else 0.0
-    print(f"\ngene harmonisation")
-    print(f"  reference genes : {ref_M.shape[1]:,}")
-    print(f"  engineered genes: {eng_M.shape[1]:,}")
-    print(f"  shared          : {len(shared):,}")
-    print(f"  fraction of engineered counts retained: {captured:.3f}")
-
-    if len(shared) < min_overlap:
-        raise SystemExit(
-            f"only {len(shared):,} shared genes (need >= {min_overlap:,}). The "
-            "two sources are probably keyed differently -- check --ref-gene-col "
-            "against the var columns printed above."
-        )
-    if captured < 0.70:
-        raise SystemExit(
-            f"shared genes capture only {captured:.1%} of the engineered library. "
-            "Scoring on this gene space would measure the annotation mismatch, "
-            "not the cells."
-        )
-    return ref_M[:, ref_i], eng_M[:, eng_i], np.asarray(shared)
 
 
 # --------------------------------------------------------------------------
@@ -343,7 +212,7 @@ def main() -> int:
 
     ref_M, ref_var, ref_study = load_reference(
         args.h5ad, args.cell_type_col, args.study_col,
-        args.max_cells_per_study, args.min_cells_per_study)
+        args.max_cells_per_study, args.min_cells_per_study, AT2_PATTERNS)
     print(f"reference: {ref_M.shape[0]:,} cells x {ref_M.shape[1]:,} genes, "
           f"{len(np.unique(ref_study))} studies")
 

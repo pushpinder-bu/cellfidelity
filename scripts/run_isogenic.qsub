@@ -9,8 +9,10 @@
 # study pair -- the refit is the point, see nulls.leave_one_study_out_fitted --
 # so this is ~70 PCA fits, not one.
 
-#$ -P <your_project>              # <-- set this
+#$ -P crem-bioinfo
 #$ -N v3_isogenic
+#$ -cwd
+#$ -V
 #$ -l h_rt=04:00:00
 #$ -l mem_per_core=8G
 #$ -pe omp 4
@@ -20,7 +22,7 @@
 set -euo pipefail
 
 module load miniconda
-conda activate /restricted/projectnb/crem-bioinfo/envs/cellfidelity
+conda activate /restricted/projectnb/crem-bioinfo/tools/condaenv/envs/cellfidelity
 
 H5AD=${H5AD:?set H5AD to the HLCA .h5ad path}
 ENG=${ENG:?set ENG to the directory written by scripts/seurat_export.R}

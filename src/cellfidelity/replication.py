@@ -33,6 +33,7 @@ from cellfidelity.validation import Verdict
 __all__ = [
     "study_level_null",
     "score_lines",
+    "distance_diagnostics",
     "line_level_test",
     "naive_vs_line_level",
 ]
@@ -234,6 +235,111 @@ def score_lines(
             acc[name].append(float(np.median(empirical_fidelity(d_q, d_null))))
 
     return {name: float(np.mean(v)) if v else float("nan") for name, v in acc.items()}
+
+
+def distance_diagnostics(
+    reference_counts_or_X: np.ndarray,
+    reference_study: np.ndarray,
+    line_data: dict,
+    *,
+    embedder_factory=None,
+    metric: str = "cosine",
+    n_repeats: int = 8,
+    k: int = 15,
+    n_eval: int = 200,
+    random_state: int = 0,
+) -> pd.DataFrame:
+    """Raw distances behind the fidelity percentile, and whether it has saturated.
+
+    Why this exists
+    ---------------
+    :func:`empirical_fidelity` is a percentile against the null. A percentile
+    has no resolution outside the null's range: once every query cell is
+    further from the reference than every null cell, the score is pinned near
+    zero and *stays* there however much further the query moves. Two
+    populations can then differ enormously and score the same.
+
+    That failure is invisible in the score itself -- 0.02 and 0.04 look like a
+    small difference rather than like two values sharing a floor. The only way
+    to see it is to look at the distances underneath, which is what this
+    returns.
+
+    The key column is ``frac_beyond_null``: the fraction of query cells further
+    from the reference than the *largest* null distance. At 1.0 the percentile
+    carries no information at all and any ordering among such populations is
+    noise. ``n_spreads`` expresses the same gap in units of the null's own
+    10-90% width, so it keeps increasing after the percentile has stopped.
+
+    Each repeat holds out two studies exactly as :func:`study_level_null` does:
+    one supplies the null distances, one is scored as a held-out primary. That
+    held-out study appears in the output as ``primary (held out)`` and is the
+    anchor -- it is what "a genuine primary population" looks like in these
+    units, measured the same way on the same folds.
+
+    Returns
+    -------
+    pd.DataFrame
+        One row per population, averaged over repeats.
+    """
+    A = np.asarray(reference_counts_or_X)
+    study = np.asarray(reference_study)
+    rng = np.random.default_rng(random_state)
+    studies = np.unique(study)
+    if len(studies) < 3:
+        raise ValueError("need >= 3 reference studies")
+
+    def _sub(M: np.ndarray, n: int) -> np.ndarray:
+        return M if len(M) <= n else M[rng.choice(len(M), size=n, replace=False)]
+
+    rows: list[dict] = []
+    for _ in range(n_repeats):
+        i, j = rng.choice(studies, size=2, replace=False)
+        ref_mask = (study != i) & (study != j)
+        if ref_mask.sum() < k:
+            continue
+        if embedder_factory is not None:
+            emb = embedder_factory().fit(A[ref_mask])
+            X_ref = emb.transform(A[ref_mask])
+            X_null = emb.transform(A[study == i])
+            X_held = emb.transform(A[study == j])
+            m, tf = emb.metric, emb.transform
+        else:
+            X_ref, X_null, X_held = A[ref_mask], A[study == i], A[study == j]
+            m, tf = metric, np.asarray
+
+        d_null = knn_distance(_sub(X_null, 500), X_ref, k=k, metric=m)
+        null_med = float(np.median(d_null))
+        null_max = float(np.max(d_null))
+        # 10-90% width, not the SD: the null is not symmetric and a single
+        # distant null cell should not widen the yardstick.
+        spread = float(np.percentile(d_null, 90) - np.percentile(d_null, 10))
+        if spread <= 0:
+            continue
+
+        queries = {"primary (held out)": _sub(X_held, n_eval)}
+        for name, Q in line_data.items():
+            queries[name] = _sub(tf(np.asarray(Q)), n_eval)
+
+        for name, Xq in queries.items():
+            d_q = knn_distance(Xq, X_ref, k=k, metric=m)
+            rows.append({
+                "population": name,
+                "median_distance": float(np.median(d_q)),
+                "null_median_distance": null_med,
+                "n_spreads": (float(np.median(d_q)) - null_med) / spread,
+                "frac_beyond_null": float(np.mean(d_q > null_max)),
+                "fidelity": float(np.median(empirical_fidelity(d_q, d_null))),
+            })
+
+    if not rows:
+        raise RuntimeError("no usable folds")
+
+    out = (pd.DataFrame(rows).groupby("population", as_index=False).mean(numeric_only=True))
+    out["saturated"] = out["frac_beyond_null"] > 0.99
+    # Anchor first, then worst-to-best, so the floor is easy to spot.
+    out["_anchor"] = out["population"] != "primary (held out)"
+    return (out.sort_values(["_anchor", "n_spreads"], ascending=[True, False])
+               .drop(columns="_anchor").reset_index(drop=True))
 
 
 def naive_vs_line_level(

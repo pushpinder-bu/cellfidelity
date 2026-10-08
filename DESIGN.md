@@ -185,6 +185,66 @@ compare within fold; see `replication.paired_within_fold`, which deliberately
 reports no p-value because folds are re-draws of one dataset rather than
 independent replicates.
 
+## Measured: composition vs identity on a real isogenic pair (Oct 2026)
+
+GSE160801, SFTPC I73T, scored against 22,401 HLCA primary cells spanning 23
+annotated types (target AT2 at 800 cells/study, other types at 100; 7 studies
+usable for folds; `analysis/06_composition.py`).
+
+**The real-data positive control passed.** A held-out primary AT2 study, pushed
+through the identical selection pipeline, came back **98.2% on-target, 1.1%
+out-of-distribution, n_spreads -0.036**. Every engineered row is read against
+that, not against 100%.
+
+| population | on-target | OOD | target vote | n_spreads all | n_spreads on-target |
+|---|---|---|---|---|---|
+| primary (held out) | 0.982 | 0.011 | 0.983 | -0.036 | -0.044 |
+| mutant d30 | 0.445 | 0.265 | 0.481 | 1.033 | 0.715 |
+| corrected d30 | 0.464 | 0.337 | 0.549 | 1.071 | 0.756 |
+| corrected d113 | 0.478 | 0.325 | 0.589 | 1.097 | 0.917 |
+| mutant d113 | 0.672 | 0.253 | 0.754 | 0.956 | 0.807 |
+
+**Three findings.**
+
+**1. A quarter to a third of engineered cells match nothing.** OOD runs
+25-34% against 1.1% for the anchor -- not "matching the wrong type", but further
+from the entire 23-type primary lung reference than 99% of genuine primary AT2
+cells. This number has now held across three complete reference redesigns
+(equal-cap/majority-vote, two-cap/plurality, and the fold-floor fix), which is
+why it is the one quoted first. Off-target cells go overwhelmingly to `Basal`.
+
+**2. The day-113 genotype difference is predominantly identity, not
+composition.** Paired within fold:
+
+| contrast | all cells | on-target only |
+|---|---|---|
+| d30: corrected - mutant | 0.038 +/- 0.044, 1/8 folds negative | 0.042 +/- 0.066, 3/8 negative |
+| d113: corrected - mutant | 0.141 +/- 0.040, 0/8 negative | **0.111 +/- 0.019, 0/8 negative** |
+
+Restriction removes only 21% of the d113 gap, and the residual is measured
+*more* precisely than the whole-culture version (5.7x its SD versus 3.5x). The
+d30 contrast is noise in both readouts.
+
+**3. Depth is unlikely to be driving it.** The corrected arm has the higher
+OOD fraction and the larger distance at *both* timepoints, while the library
+depth difference between arms **flips sign** between them (d30: corrected
+13,472 vs mutant 14,978; d113: corrected 24,399 vs mutant 18,353). A common
+cause that reverses while the effect does not is not a common cause. This
+weakens the depth confound without discharging it -- depth could still act
+non-linearly -- but it is no longer the leading explanation.
+
+### What this does *not* establish
+
+Two clones, one differentiation each per timepoint. A stable, reproducible
+difference between **clone B2 and clone C11** is exactly what was measured; that
+it is attributable to the *SFTPC genotype* rather than to clone-to-clone
+variation is not shown and cannot be shown from this design. Clonal variation
+between iPSC lines is large and well documented, and separating it from a
+genotype effect is precisely what the line-level argument in this repository
+exists to demand. This dataset is a real-data illustration of that argument, not
+an exception to it.
+
+
 ## Crossed line x cell-type designs
 
 When the same line is differentiated to several target types, the line carries

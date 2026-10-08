@@ -1,0 +1,78 @@
+#!/bin/bash -l
+# Frozen-representation replication on the BU SCC (SGE scheduler).
+#
+#   # 1. export the cell set (CPU, minutes)
+#   mkdir -p logs
+#   H5AD=/restricted/projectnb/crem-bioinfo/reference_data/HLCA/hlca_core_healthy_584944.h5ad \
+#   ENG=data/sftpc_export \
+#   qsub scripts/run_frozen.qsub export
+#
+#   # 2. embed data/embed_sftpc/embed_input.h5ad on a GPU node with UCE or
+#   #    SCimilarity. That step is the model's own pipeline, not this repo's.
+#   #    It must emit a .npy and an id file IN ITS OWN ROW ORDER.
+#
+#   # 3. score it (CPU)
+#   EMB=uce.npy IDS=uce_ids.txt TAG=uce \
+#   qsub scripts/run_frozen.qsub score
+#
+# Submit from the repo root with no conda env active.
+
+#$ -P crem-bioinfo
+#$ -N frozen
+#$ -cwd
+#$ -V
+#$ -l h_rt=06:00:00
+#$ -l mem_per_core=16G
+#$ -pe omp 4
+#$ -j y
+#$ -o logs/frozen_$JOB_ID.log
+
+set -euo pipefail
+
+module load miniconda
+conda activate /restricted/projectnb/crem-bioinfo/tools/condaenv/envs/cellfidelity
+
+MODE=${1:-${MODE:-export}}
+EXPORT_DIR=${EXPORT_DIR:-data/embed_sftpc}
+TAG=${TAG:-uce}
+
+export OMP_NUM_THREADS=${NSLOTS:-4}
+export OPENBLAS_NUM_THREADS=$OMP_NUM_THREADS
+export MKL_NUM_THREADS=$OMP_NUM_THREADS
+mkdir -p logs "$EXPORT_DIR"
+
+echo "host    : $(hostname)"
+echo "mode    : $MODE"
+echo "commit  : $(git rev-parse --short HEAD 2>/dev/null || echo 'not a git checkout')"
+echo
+
+case "$MODE" in
+  export)
+    H5AD=${H5AD:?set H5AD to the HLCA .h5ad path}
+    ENG=${ENG:?set ENG to the directory written by scripts/seurat_export.R}
+    python analysis/07_export_for_embedding.py \
+      --h5ad "$H5AD" \
+      --engineered "$ENG" \
+      --lineage "${LINEAGE:-AT2}" \
+      --genotype-col  "${GENOTYPE_COL:-genotype}" \
+      --timepoint-col "${TIMEPOINT_COL:-timepoint}" \
+      --max-per-study-target "${MAX_TARGET:-800}" \
+      --max-per-study-other  "${MAX_OTHER:-100}" \
+      --outdir "$EXPORT_DIR"
+    ;;
+  score)
+    EMB=${EMB:?set EMB to the model .npy}
+    IDS=${IDS:?set IDS to the model id file, in the .npy row order}
+    python analysis/08_frozen_representation.py \
+      --embed-input "$EXPORT_DIR/embed_input.h5ad" \
+      --embeddings "$EMB" --ids "$IDS" --tag "$TAG" \
+      --metric "${METRIC:-cosine}" \
+      --corrected-label "${CORRECTED_LABEL:-corrected}" \
+      --n-eval "${N_EVAL:-800}" \
+      ${COMPARE_DYNAMIC:+--compare-dynamic "$COMPARE_DYNAMIC"} \
+      ${COMPARE_COMPOSITION:+--compare-composition "$COMPARE_COMPOSITION"} \
+      --outdir "${OUTDIR:-results/frozen_$TAG}"
+    ;;
+  *)
+    echo "unknown mode '$MODE' (use: export | score)" >&2; exit 2 ;;
+esac

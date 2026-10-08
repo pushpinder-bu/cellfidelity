@@ -108,7 +108,7 @@ and often sequencing run, so the batch confound is removed by construction and
 any score difference is biology. It is also the one place where n = 1 line is
 defensible, because the comparison is within-line.
 
-## Four traps found during validation
+## Five traps found during validation
 
 **Embedding-fit asymmetry.** Fitting a learned representation once on the full
 reference lets the held-out study shape the basis while the query does not. The
@@ -151,6 +151,39 @@ thin are exactly where this will silently mislead. Characterise the density
 curve for each target type before interpreting its score. Frozen pretrained
 embeddings should be less exposed, since no basis is fit -- that is a testable
 prediction and worth running as its own experiment.
+
+**The percentile is a calibrated yes/no, not a magnitude.** Measured on real
+data (SFTPC I73T iAT2 vs primary AT2, HLCA core, Oct 2026):
+
+| population | distance past null median | fidelity score |
+|---|---|---|
+| primary study, held out | 0.15 spreads | 0.374 |
+| engineered, four populations | 1.10-1.36 spreads | 0.013-0.023 |
+
+An **eightfold** difference in displacement becomes a **twenty-fivefold**
+difference in score. The percentile counts null mass, and in the tail there is
+almost none, so a moderate displacement reads as a catastrophic score. Nothing
+here is saturated -- only ~26% of engineered cells lie beyond the null's
+maximum -- so these are genuine measurements, just on a severely compressed
+scale.
+
+Consequence: a score of 0.02 does not mean "twenty-five times worse" than a
+score of 0.5, and reporting tail scores as effect sizes overstates the gap by a
+large factor. Use the score to answer *is this population inside the range of
+genuine primary variation?* and report `n_spreads` from
+`replication.distance_diagnostics` when the question is *by how much?*. This
+applies to every percentile-style fidelity score in the literature, not only
+this one.
+
+**Corollary: fold-to-fold scatter swamps the comparison, and pairing removes
+it.** Marginal `n_spreads` estimates carry an SD of ~0.28-0.33 across folds,
+larger than the entire range separating the four engineered populations
+(0.26). Subtracting two populations *within* a fold cancels the shared choice
+of held-out studies and drops the SD to 0.04-0.08 -- enough to resolve a
+difference an order of magnitude smaller than the marginal noise. Always
+compare within fold; see `replication.paired_within_fold`, which deliberately
+reports no p-value because folds are re-draws of one dataset rather than
+independent replicates.
 
 ## Crossed line x cell-type designs
 

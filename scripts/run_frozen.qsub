@@ -36,6 +36,9 @@ MODE=${1:-${MODE:-export}}
 EXPORT_DIR=${EXPORT_DIR:-data/embed_sftpc}
 TAG=${TAG:-uce}
 
+H5AD=/restricted/projectnb/crem-bioinfo/reference_data/HLCA/hlca_core_healthy_584944.h5ad \
+ENG=data/sftpc_export
+
 export OMP_NUM_THREADS=${NSLOTS:-4}
 export OPENBLAS_NUM_THREADS=$OMP_NUM_THREADS
 export MKL_NUM_THREADS=$OMP_NUM_THREADS

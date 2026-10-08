@@ -52,11 +52,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from cellfidelity.embeddings import HVGPCA           # noqa: E402
 from cellfidelity.io import LINEAGE_PATTERNS, harmonise, load_engineered, load_reference  # noqa: E402
-from cellfidelity.replication import distance_diagnostics  # noqa: E402
+from cellfidelity.replication import distance_diagnostics, paired_within_fold  # noqa: E402
 
 INK, INK_2, MUTED = "#0b0b0b", "#52514e", "#898781"
 GRID, BASELINE, SURFACE = "#e1e0d9", "#c3c2b7", "#fcfcfb"
-BLUE, ORANGE = "#2a78d6", "#eb6834"
+BLUE, ORANGE, RED = "#2a78d6", "#eb6834", "#e34948"   # slots 1, 2, 8
 
 
 def make_figure(df, outdir, tag):
@@ -77,17 +77,28 @@ def make_figure(df, outdir, tag):
                 ha="left", va="bottom")
 
     for i, r in d.iterrows():
-        sat = bool(r["saturated"])
-        colour = ORANGE if sat else BLUE
+        # Three states, not two: in range / in the tail / past the end. The
+        # middle one is still a measurement, so it must not share a colour with
+        # the floor.
+        sat, tail = bool(r["saturated"]), bool(r.get("in_null_tail", False))
+        colour = RED if sat else (ORANGE if tail else BLUE)
         ax.plot([0, r["n_spreads"]], [i, i], color=GRID, lw=2.0, zorder=2,
                 solid_capstyle="round")
+        # +/- 1 SD across folds. Drawn because the whole point of the fold
+        # dispersion is that a difference smaller than it cannot be read.
+        sd = float(r.get("n_spreads_sd", float("nan")))
+        if np.isfinite(sd) and sd > 0:
+            ax.plot([r["n_spreads"] - sd, r["n_spreads"] + sd], [i, i],
+                    color=colour, lw=2.0, alpha=0.45, zorder=3,
+                    solid_capstyle="butt")
         ax.scatter([r["n_spreads"]], [i], s=95, color=colour, edgecolor=SURFACE,
-                   linewidth=2, zorder=3)
+                   linewidth=2, zorder=4)
         ax.annotate(f"{r['frac_beyond_null']:.0%} past the null"
                     f"   ·   score {r['fidelity']:.3f}",
-                    xy=(r["n_spreads"], i), xytext=(12, 0),
+                    xy=(r["n_spreads"] + max(sd, 0.0) if np.isfinite(sd) else r["n_spreads"], i),
+                    xytext=(12, 0),
                     textcoords="offset points", fontsize=9,
-                    color=ORANGE if sat else MUTED, va="center")
+                    color=colour if (sat or tail) else MUTED, va="center")
 
     ax.set_yticks(range(len(d)))
     ax.set_yticklabels(d["population"], fontsize=10, color=INK_2)
@@ -128,28 +139,56 @@ def write_report(outdir, tag, df, meta):
          "differ by a lot. This checks whether that happened.\n",
          f"![dynamic range](fig_dynamic_range_{tag}.png)\n",
          "**Figure.** Distance past the primary reference, measured in units of",
-         "the null's own 10-90% width. Orange means the percentile has",
-         "saturated for that population: over 99% of its cells sit beyond every",
-         "null cell, so its score is a floor, not a measurement.\n",
+         "the null's own 10-90% width; the bar through each point is +/- 1 SD",
+         "across folds. Blue is in range. Orange is in the null's",
+         "tail (score below 0.05) -- still a measurement, but on a compressed",
+         "scale. Red is saturated: over 99% of cells beyond every null cell, so",
+         "the score is a floor rather than a measurement.\n",
          "## Numbers\n",
          df.to_markdown(index=False, floatfmt=".3f"), "\n",
          "## Reading\n"]
 
-    if n_sat == 0:
-        L += ["No population saturated. The percentile has resolution here, so",
-              "differences between the scores can be read as differences between",
-              "the populations.\n"]
+    n_tail = int(eng["in_null_tail"].sum())
+    if n_sat:
+        L += [f"**{n_sat} of {len(eng)} engineered populations are saturated** --",
+              "over 99% of their cells sit beyond every null cell. Those scores",
+              "are a floor rather than a measurement and the ordering among them",
+              "is not interpretable. Use the distance columns, a representation",
+              "that keeps them in range, or a coarser readout such as the",
+              "off-target fraction.\n"]
+    elif n_tail:
+        L += [f"**No population saturated, but {n_tail} of {len(eng)} sit in the "
+              "null's tail** (score below 0.05). The scores are measurements, not",
+              "a floor -- but the percentile is severely compressed out there,",
+              "because it counts null mass and there is almost none. A modest",
+              "displacement therefore reads as a catastrophic score.\n",
+              "Read the percentile as a calibrated yes/no -- *is this inside the",
+              "range of genuine primary variation?* -- and read `n_spreads` as the",
+              "magnitude. Quoting a tail score as an effect size overstates the",
+              "gap, by a lot.\n"]
     else:
-        L += [f"**{n_sat} of {len(eng)} engineered populations are saturated.**",
-              "Their fidelity scores are a floor rather than a measurement, and",
-              "the ordering among them is not interpretable -- a difference",
-              "between two floored scores is noise, not a small effect. Any",
-              "comparison between these arms has to come from the distance",
-              "columns, from a representation that keeps them in range, or from",
-              "a coarser readout such as the off-target fraction.\n",
-              f"For scale, a genuine held-out primary study sits {a:.2f} spreads",
-              "from the null median on these same folds. That is the yardstick:",
-              "it is what a population that passes looks like.\n"]
+        L += ["No population saturated and none in the null's tail. Score",
+              "differences can be read directly as population differences.\n"]
+
+    L += [f"A genuine held-out primary study sits {a:.2f} spreads from the null",
+          "median on these same folds. That is the yardstick for every other row:",
+          "it is what a population that passes looks like.\n"]
+
+    if meta.get("paired") is not None and len(meta["paired"]):
+        L += ["## Paired comparison, within fold\n",
+              "Folds share the same cells and differ only in which two studies were",
+              "held out, so fold-to-fold scatter is numerical rather than",
+              "biological. Subtracting within a fold removes it. A negative",
+              "difference is the predicted direction (the first arm closer to",
+              "primary).\n",
+              meta["paired"].to_markdown(index=False, floatfmt=".3f"), "\n",
+              "**There is deliberately no p-value here.** Folds are re-draws of one",
+              "dataset, not independent replicates; a test over them would",
+              "manufacture significance in precisely the way this package exists to",
+              "warn about. `frac_folds_negative` says how *stable* the measurement",
+              "is, not how much evidence there is. Evidence about lines still needs",
+              "independent lines, and two is below this repository's own minimum of",
+              "three.\n"]
 
     L += ["## Caveat\n",
           "This diagnoses the *measurement*, not the cells. A saturated score is",
@@ -168,6 +207,9 @@ def main() -> int:
     ap.add_argument("--lineage", default="AT2", choices=sorted(LINEAGE_PATTERNS))
     ap.add_argument("--genotype-col", default="genotype")
     ap.add_argument("--timepoint-col", default=None)
+    ap.add_argument("--corrected-label", default=None,
+                    help="value of --genotype-col naming the arm predicted to "
+                         "be CLOSER to primary. Enables the paired comparison.")
     ap.add_argument("--cell-type-col", default="ann_level_3")
     ap.add_argument("--study-col", default="study")
     ap.add_argument("--ref-gene-col", default=None)
@@ -221,19 +263,40 @@ def main() -> int:
     mk = lambda: HVGPCA(n_components=args.pca_components,  # noqa: E731
                         n_top_genes=args.n_top_genes)
 
-    df = distance_diagnostics(ref_dense, ref_study, line_data,
-                              embedder_factory=mk, n_repeats=args.n_repeats,
-                              n_eval=args.n_eval)
+    df, folds = distance_diagnostics(ref_dense, ref_study, line_data,
+                                     embedder_factory=mk, n_repeats=args.n_repeats,
+                                     n_eval=args.n_eval, return_folds=True)
     print("\n" + df.to_string(index=False))
 
+    paired = None
+    if args.corrected_label is not None:
+        if args.corrected_label not in set(geno):
+            raise SystemExit(
+                f"--corrected-label {args.corrected_label!r} is not a value of "
+                f"{args.genotype_col!r}. Present: {sorted(set(geno))}")
+        others = [g for g in pd.unique(geno) if g != args.corrected_label]
+        pairs = {}
+        for t in pd.unique(tp):
+            for o in others:
+                a_, b_ = f"{args.corrected_label}_{t}", f"{o}_{t}"
+                if a_ in line_data and b_ in line_data:
+                    pairs[f"{t}: {args.corrected_label} - {o}"] = (a_, b_)
+        if pairs:
+            paired = paired_within_fold(folds, pairs)
+            print("\npaired within fold (negative = predicted direction):")
+            print(paired.to_string(index=False))
+
     df.to_csv(outdir / f"dynamic_range_{args.tag}.csv", index=False)
+    folds.to_csv(outdir / f"dynamic_range_{args.tag}_folds.csv", index=False)
+    if paired is not None:
+        paired.to_csv(outdir / f"dynamic_range_{args.tag}_paired.csv", index=False)
     try:
         make_figure(df, outdir, args.tag)
     except ImportError:
         print("matplotlib unavailable; no figure", file=sys.stderr)
     write_report(outdir, args.tag, df,
                  {"n_ref": ref_M.shape[0], "n_studies": len(np.unique(ref_study)),
-                  "n_genes": len(shared)})
+                  "n_genes": len(shared), "paired": paired})
     print(f"\nwrote {outdir}/dynamic_range_{args.tag}.md")
     return 0
 

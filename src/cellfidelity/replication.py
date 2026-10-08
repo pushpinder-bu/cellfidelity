@@ -34,6 +34,7 @@ __all__ = [
     "study_level_null",
     "score_lines",
     "distance_diagnostics",
+    "paired_within_fold",
     "line_level_test",
     "naive_vs_line_level",
 ]
@@ -248,8 +249,9 @@ def distance_diagnostics(
     k: int = 15,
     n_eval: int = 200,
     random_state: int = 0,
-) -> pd.DataFrame:
-    """Raw distances behind the fidelity percentile, and whether it has saturated.
+    return_folds: bool = False,
+):
+    """Raw distances behind the fidelity percentile, with their fold dispersion.
 
     Why this exists
     ---------------
@@ -264,22 +266,36 @@ def distance_diagnostics(
     to see it is to look at the distances underneath, which is what this
     returns.
 
-    The key column is ``frac_beyond_null``: the fraction of query cells further
-    from the reference than the *largest* null distance. At 1.0 the percentile
-    carries no information at all and any ordering among such populations is
-    noise. ``n_spreads`` expresses the same gap in units of the null's own
-    10-90% width, so it keeps increasing after the percentile has stopped.
+    ``frac_beyond_null`` is the fraction of query cells further from the
+    reference than the *largest* null distance; at 1.0 the percentile carries
+    no information at all. ``n_spreads`` expresses the gap in units of the
+    null's own 10-90% width, and keeps increasing after the percentile has
+    stopped moving.
+
+    Those two are not the same question, and the second is usually the live
+    one. A population can be nowhere near the null's maximum and still score
+    0.015, because the percentile is savagely nonlinear in the tail: the score
+    counts null mass, and there is almost none out there. So a modest
+    displacement reads as a catastrophic score. Treat the percentile as a
+    calibrated yes/no -- "inside the range of genuine primary variation?" --
+    and ``n_spreads`` as the magnitude.
 
     Each repeat holds out two studies exactly as :func:`study_level_null` does:
     one supplies the null distances, one is scored as a held-out primary. That
-    held-out study appears in the output as ``primary (held out)`` and is the
-    anchor -- it is what "a genuine primary population" looks like in these
-    units, measured the same way on the same folds.
+    held-out study appears as ``primary (held out)`` and is the anchor -- what
+    a genuine primary population looks like in these units, on the same folds.
+
+    ``n_spreads_sd`` is the spread of the estimate across folds. Without it a
+    difference between two populations cannot be told from the noise in how
+    the folds happened to be drawn, so it is reported always.
 
     Returns
     -------
-    pd.DataFrame
-        One row per population, averaged over repeats.
+    pd.DataFrame, or (pd.DataFrame, pd.DataFrame) when ``return_folds``
+        Summary with one row per population; optionally the per-fold long
+        table behind it, which is what a *paired* comparison needs -- pairing
+        two populations within a fold cancels the fold-to-fold variation that
+        otherwise swamps a small difference.
     """
     A = np.asarray(reference_counts_or_X)
     study = np.asarray(reference_study)
@@ -292,7 +308,7 @@ def distance_diagnostics(
         return M if len(M) <= n else M[rng.choice(len(M), size=n, replace=False)]
 
     rows: list[dict] = []
-    for _ in range(n_repeats):
+    for fold in range(n_repeats):
         i, j = rng.choice(studies, size=2, replace=False)
         ref_mask = (study != i) & (study != j)
         if ref_mask.sum() < k:
@@ -323,6 +339,7 @@ def distance_diagnostics(
         for name, Xq in queries.items():
             d_q = knn_distance(Xq, X_ref, k=k, metric=m)
             rows.append({
+                "fold": fold,
                 "population": name,
                 "median_distance": float(np.median(d_q)),
                 "null_median_distance": null_med,
@@ -334,12 +351,65 @@ def distance_diagnostics(
     if not rows:
         raise RuntimeError("no usable folds")
 
-    out = (pd.DataFrame(rows).groupby("population", as_index=False).mean(numeric_only=True))
+    folds = pd.DataFrame(rows)
+    out = (folds.drop(columns="fold")
+                .groupby("population", as_index=False).mean(numeric_only=True))
+    sd = (folds.groupby("population")["n_spreads"]
+               .std(ddof=1).rename("n_spreads_sd").reset_index())
+    out = out.merge(sd, on="population")
+    out["n_folds"] = folds.groupby("population")["fold"].nunique().reindex(
+        out["population"]).to_numpy()
+
+    # Two distinct failure modes, reported separately because they call for
+    # different fixes. Saturation means the percentile is out of range and a
+    # different readout is needed. Tail means it is in range but compressed --
+    # the score is still a measurement, just a bad magnitude scale.
     out["saturated"] = out["frac_beyond_null"] > 0.99
-    # Anchor first, then worst-to-best, so the floor is easy to spot.
+    out["in_null_tail"] = out["fidelity"] < 0.05
+
+    # Anchor first, then furthest-to-nearest.
     out["_anchor"] = out["population"] != "primary (held out)"
-    return (out.sort_values(["_anchor", "n_spreads"], ascending=[True, False])
-               .drop(columns="_anchor").reset_index(drop=True))
+    out = (out.sort_values(["_anchor", "n_spreads"], ascending=[True, False])
+              .drop(columns="_anchor").reset_index(drop=True))
+    return (out, folds) if return_folds else out
+
+
+def paired_within_fold(folds: pd.DataFrame, pairs: dict, column: str = "n_spreads") -> pd.DataFrame:
+    """Compare two populations inside each fold, then summarise across folds.
+
+    Folds share the same cells and differ only in which two studies were held
+    out, so the fold-to-fold scatter is numerical, not biological. Subtracting
+    within a fold removes it and leaves the quantity actually being asked
+    about. The same property is why the output carries no p-value: folds are
+    re-draws of one dataset, not independent replicates, and a test over them
+    would manufacture significance in exactly the way this package exists to
+    warn about. ``frac_folds_negative`` describes how stable the measurement
+    is, not how much evidence there is.
+
+    Parameters
+    ----------
+    pairs
+        Label -> ``(population_a, population_b)``. The reported difference is
+        ``a - b``.
+    """
+    wide = folds.pivot_table(index="fold", columns="population", values=column)
+    out = []
+    for label, (a, b) in pairs.items():
+        if a not in wide.columns or b not in wide.columns:
+            continue
+        d = (wide[a] - wide[b]).dropna()
+        if d.empty:
+            continue
+        out.append({
+            "comparison": label,
+            "a": a,
+            "b": b,
+            f"mean_diff_{column}": float(d.mean()),
+            f"sd_diff_{column}": float(d.std(ddof=1)) if len(d) > 1 else float("nan"),
+            "n_folds": int(len(d)),
+            "frac_folds_negative": float((d < 0).mean()),
+        })
+    return pd.DataFrame(out)
 
 
 def naive_vs_line_level(

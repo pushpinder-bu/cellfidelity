@@ -319,3 +319,112 @@ stability statistic** rather than a position statistic. How much does
 within-population variance differ between two genuine primary studies? Without
 that number, any reported stability difference has no error bar. Supply the
 inference, not the metric -- as with scTOP.
+
+---
+
+## Project 6 — is there a shared "engineered" direction? (specified, not implemented)
+
+### The question
+
+Engineered cells may carry a program that is about *being made in a dish* rather
+than about which cell type they were made into: culture metabolism, Matrigel,
+media, proliferation, dissociation handling, residual developmental state. If
+such a program exists it is present in iAT2, iAT1, iBC and iCiliated alike, and
+every fidelity score in this repository is partly reading it.
+
+### Why it cannot be answered with one lineage, and can with four
+
+With a single lineage the "engineered" axis is **perfectly confounded with being
+engineered**. Any direction that separates iAT2 from primary AT2 is, by
+construction, the iAT2-minus-primary-AT2 direction. There is nothing to
+estimate: the axis *is* the outcome. This is the same identification failure
+that killed the protocol-dose adjustment in project 4, and it is why
+"regress out the engineered signature" is not a coherent instruction.
+
+Four lineages break the confound, because the shared component is what is common
+across four *different* cell-type contrasts. Compute
+
+```
+v_AT1  = centroid(iAT1)      - centroid(primary AT1)
+v_AT2  = centroid(iAT2)      - centroid(primary AT2)
+v_BC   = centroid(iBC)       - centroid(primary basal)
+v_Cil  = centroid(iCiliated) - centroid(primary ciliated)
+```
+
+in a shared gene space, and ask whether the four are parallel -- pairwise cosine
+similarity, with a null from permuting lineage labels.
+
+- **High similarity.** A single direction in which every engineered lineage
+  departs from its primary counterpart, independent of target identity. That is
+  the in-vitro program, *estimated* rather than assumed, and its gene loadings
+  are nameable and checkable against known culture, cell-cycle, hypoxia and
+  dissociation programs.
+- **Low similarity.** Each lineage fails in its own way and "the in vitro
+  signature" does not exist as one thing. Equally publishable, and it closes the
+  question rather than leaving it to be re-asked every time a score looks odd.
+
+### The confound that will bite, and the only fix
+
+The four engineered samples almost certainly share a batch, and the primary
+references share theirs. A shared direction across the four lineages is
+therefore equally consistent with **"this batch minus that batch"** as with
+"cultured minus primary". Within one engineered batch the two are not separable
+by any amount of cleverness.
+
+The fix is this repository's standing move: estimate the shared direction in
+**two or more independent engineered datasets** -- different lab, different
+protocol, different chemistry -- and ask whether the directions agree with each
+other. Agreement across independent batches is the only evidence that
+distinguishes an in-vitro program from a batch draw. Do not report a
+single-batch result as an in-vitro signature; report it as a hypothesis with the
+replication still owed.
+
+Candidate replication sources: the integrated endoderm-derived organoid atlas
+and its neural counterpart (both 2025) carry many protocols and labs in one
+space, which is what the second estimate needs. See `REFERENCES.md`.
+
+### What to do with the answer -- and what not to
+
+**Not** regress it out. If a program is present in all engineered cells and
+absent in all primary cells it is confounded with the outcome, and removing it
+removes the answer rather than a nuisance. The legitimate uses are:
+
+1. **Decompose.** Report what fraction of the fidelity gap lies along the shared
+   direction versus orthogonal to it. "Sixty per cent of the distance is the
+   shared in-vitro axis" is a finding; a silently corrected score is not.
+2. **Condition, do not subtract.** Compare non-cycling engineered cells to
+   non-cycling primary cells. That is a matched comparison and it is identified
+   -- the same logic as the on-target restriction in `analysis/06_composition.py`.
+3. **Balance covariates.** Reweight engineered cells so their depth and
+   cell-cycle distribution match the primary reference, then compare. This would
+   also have handled the 33% library-depth difference between the SFTPC arms.
+4. **Define nuisance programs inside primary data only**, so the program is not
+   learned from the engineered-versus-primary contrast it is meant to adjust.
+
+And a framing point that keeps getting lost: cell cycle, stress, hypoxia and
+ribosomal load are only "nuisance" relative to a claim. For *is this cell
+behaving like an adult AT2?* a population cycling at 20% is **signal**. Adult
+AT2 mostly do not divide.
+
+### Do not let a UMAP answer this
+
+Concatenating engineered and primary cells and plotting will show two blobs with
+cell type as secondary structure inside the engineered one. That is the expected
+result, not a finding -- it is why every organoid-to-primary atlas routes through
+scArches or scVI rather than plotting a concatenation. UMAP is a poor instrument
+for deciding this (cluster separation is partly the algorithm, minority
+populations are squeezed into satellites, between-cluster distances mean
+nothing) and an excellent one for communicating it once the number exists.
+
+The quantitative form of "do they separate by origin or by cell type" is a
+neighbour-mixing statistic -- for each cell, the fraction of its k nearest
+neighbours sharing its cell type versus sharing its origin (LISI / kBET). That
+is a defensible number. The picture is the figure that goes beside it.
+
+### Why this is worth doing
+
+It converts the most common hand-wave in the field -- "there is probably some
+in vitro signature" -- into a measured direction with a replication requirement
+attached, and it does so with public data and no new experiments. It also tells
+every other project here how much of its gap is lineage-specific and how much is
+the price of the dish.

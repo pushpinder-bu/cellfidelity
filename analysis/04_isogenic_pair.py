@@ -193,7 +193,21 @@ def harmonise(ref_M, ref_var, eng_M, eng_genes, ref_gene_col, min_overlap):
 # figure + report
 # --------------------------------------------------------------------------
 
-def make_figure(scores, null, groups, outdir, tag):
+def _is_corrected(label: str, corrected: str | None) -> bool:
+    """Which arm is the corrected one.
+
+    Falls back to a substring guess only when the caller did not say. Real
+    genotype labels are often opaque -- "B2" and "C11" contain neither "corr"
+    nor "wt" -- and a silent guess produces an empty paired-difference table
+    and a figure in the wrong colours, with no error anywhere. Pass
+    --corrected-label.
+    """
+    if corrected is not None:
+        return str(label) == str(corrected)
+    return "corr" in str(label).lower() or "wt" in str(label).lower()
+
+
+def make_figure(scores, null, groups, outdir, tag, corrected=None):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -217,7 +231,7 @@ def make_figure(scores, null, groups, outdir, tag):
             xs = list(pair.values())
             ax.plot(xs, [i, i], color=MUTED, lw=1.2, zorder=2)
         for geno, val in pair.items():
-            colour = COR if "corr" in geno.lower() or "wt" in geno.lower() else MUT
+            colour = COR if _is_corrected(geno, corrected) else MUT
             ax.scatter([val], [i], s=90, color=colour, edgecolor=SURFACE,
                        linewidth=2, zorder=3,
                        label=geno if i == 0 else None)
@@ -301,6 +315,11 @@ def main() -> int:
     ap.add_argument("--engineered", required=True, help="dir from seurat_export.R")
     ap.add_argument("--genotype-col", default="genotype")
     ap.add_argument("--timepoint-col", default=None)
+    ap.add_argument("--corrected-label", default=None,
+                    help="value of --genotype-col naming the CORRECTED arm. "
+                         "Without it the corrected arm is guessed from the "
+                         "label text and opaque labels silently yield no "
+                         "paired differences.")
     ap.add_argument("--cell-type-col", default="ann_level_3")
     ap.add_argument("--study-col", default="study")
     ap.add_argument("--ref-gene-col", default=None)
@@ -345,6 +364,11 @@ def main() -> int:
     tp = (meta[args.timepoint_col].astype(str).values if args.timepoint_col
           else np.full(len(meta), "all"))
 
+    if args.corrected_label is not None and args.corrected_label not in set(geno):
+        raise SystemExit(
+            f"--corrected-label {args.corrected_label!r} is not a value of "
+            f"{args.genotype_col!r}. Present: {sorted(set(geno))}")
+
     groups, line_data = [], {}
     for g in pd.unique(geno):
         for t in pd.unique(tp[geno == g]):
@@ -379,7 +403,7 @@ def main() -> int:
     rows = []
     for t in pd.unique(tp):
         at_t = {g["genotype"]: scores[g["name"]] for g in groups if g["timepoint"] == t}
-        corr = [k for k in at_t if "corr" in k.lower() or "wt" in k.lower()]
+        corr = [k for k in at_t if _is_corrected(k, args.corrected_label)]
         mut = [k for k in at_t if k not in corr]
         if len(corr) == 1 and len(mut) == 1:
             rows.append({"timepoint": t, "mutant": mut[0], "corrected": corr[0],
@@ -391,7 +415,8 @@ def main() -> int:
 
     offtarget = {}
     try:
-        make_figure(scores, null, groups, outdir, args.tag)
+        make_figure(scores, null, groups, outdir, args.tag,
+                    corrected=args.corrected_label)
     except ImportError:
         print("matplotlib unavailable; no figure", file=sys.stderr)
 

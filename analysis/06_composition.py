@@ -254,6 +254,11 @@ def main() -> int:
                          "enough that the on-target subset clears "
                          "--min-on-target even at a low on-target fraction.")
     ap.add_argument("--min-on-target", type=int, default=20)
+    ap.add_argument("--min-target-per-study", type=int, default=100,
+                    help="a study needs this many target cells before it can be "
+                         "drawn as the null or the held-out query. Matches "
+                         "analysis/03's --min-cells-per-study. Thin studies stay "
+                         "in the reference; they just are not drawn.")
     ap.add_argument("--pca-components", type=int, default=30)
     ap.add_argument("--n-top-genes", type=int, default=2000)
     ap.add_argument("--vote-threshold", type=float, default=0.5,
@@ -318,7 +323,8 @@ def main() -> int:
         ref_dense, ref_study, ref_label, target_label, line_data,
         embedder_factory=mk, n_repeats=args.n_repeats, n_eval=args.n_eval,
         vote_threshold=args.vote_threshold, vote_rule=args.vote_rule,
-        min_on_target=args.min_on_target, return_folds=True)
+        min_on_target=args.min_on_target,
+        min_target_per_study=args.min_target_per_study, return_folds=True)
     print("\n" + df.to_string(index=False))
 
     paired = None

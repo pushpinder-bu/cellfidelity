@@ -86,6 +86,7 @@ def composition_diagnostics(
     vote_threshold: float = 0.5,
     vote_rule: str = "plurality",
     min_on_target: int = 20,
+    min_target_per_study: int = 100,
     random_state: int = 0,
     return_folds: bool = False,
 ):
@@ -120,11 +121,33 @@ def composition_diagnostics(
         )
 
     rng = np.random.default_rng(random_state)
-    studies = np.unique(study[label == target_label])
+
+    # Only studies with a usable number of target cells may be drawn as the
+    # null or the held-out query. A study contributing eight AT2 cells is still
+    # worth having in the reference -- its other cell types inform the vote --
+    # but drawing it as the null kills the fold, and drawing it as the held-out
+    # study gives an anchor estimated from a handful of cells. The first
+    # version of this function had no such floor and silently lost 3 of 8
+    # folds; worse, the folds that survived were the ones where both studies
+    # happened to be large, which is a biased subset of study pairs, not a
+    # random one. `analysis/03` and `load_reference` already enforce this
+    # (--min-cells-per-study, default 100); the multi-type loader lost it.
+    per_study = pd.Series(study[label == target_label]).value_counts()
+    usable = np.asarray(sorted(per_study[per_study >= min_target_per_study].index))
+    thin = sorted(per_study[per_study < min_target_per_study].index)
+    if thin:
+        print(f"  studies too thin in {target_label!r} to be drawn as null or "
+              f"held-out ({min_target_per_study} cell minimum): "
+              + ", ".join(f"{t} ({per_study[t]})" for t in thin)
+              + " -- kept in the reference, not drawn")
+    studies = usable
     if len(studies) < 3:
         raise ValueError(
-            f"need >= 3 studies carrying {target_label!r}, got {len(studies)}"
+            f"need >= 3 studies with >= {min_target_per_study} {target_label!r} "
+            f"cells to build folds, got {len(studies)}. Lower "
+            "min_target_per_study, or this lineage cannot carry the design."
         )
+    print(f"  {len(studies)} studies usable for folds")
 
     def _sub(M: np.ndarray, n: int) -> np.ndarray:
         return M if len(M) <= n else M[rng.choice(len(M), size=n, replace=False)]

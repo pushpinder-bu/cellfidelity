@@ -169,7 +169,7 @@ def load_multitype_reference(h5ad, cell_type_col, study_col, target_patterns,
             f"in {int(n_studies.get(target_label, 0))} studies -- below the "
             "thresholds. Lower --min-cells-per-type/--min-studies-per-type or "
             "pick another lineage.")
-    dropped = sorted(set(types.unique()) - set(keep_types))
+    dropped = sorted(set(types.unique()) - set(keep_types) - excl)
     print(f"reference types kept: {len(keep_types)} (target: {target_label!r})")
     if dropped:
         print(f"  dropping {len(dropped)} thin/narrow type(s): "

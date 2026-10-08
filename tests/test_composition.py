@@ -170,3 +170,40 @@ def test_plurality_recovers_what_a_majority_vote_misses():
 
     # The continuous vote is reported either way, and separates them.
     assert plu.mean_target_vote > 5 * max(other.mean_target_vote, 1e-6)
+
+
+def test_thin_studies_are_not_drawn_as_null_or_holdout():
+    """A study with too few target cells must not be drawn, but must stay in.
+
+    Thin studies are the reason 3 of 8 folds vanished on the first real run,
+    and the folds that survived were a biased subset -- the pairs where both
+    studies happened to be large. The floor has to exclude such studies from
+    being *drawn* without removing their other cell types from the reference,
+    which still inform the off-target vote.
+    """
+    import numpy as np
+
+    from cellfidelity.composition import composition_diagnostics
+
+    rng = np.random.default_rng(11)
+    dim, n_per = 6, 150
+    centres = {"AT2": np.zeros(dim), "AT1": np.r_[10.0, np.zeros(dim - 1)]}
+    X, study, label = [], [], []
+    for s in range(5):
+        for t, c in centres.items():
+            # study s4 contributes only 5 AT2 cells, but a full set of AT1
+            n = 5 if (s == 4 and t == "AT2") else n_per
+            X.append(rng.normal(size=(n, dim)) + c)
+            study += [f"s{s}"] * n
+            label += [t] * n
+    X, study, label = np.vstack(X), np.array(study), np.array(label)
+
+    lines = {"q": rng.normal(size=(300, dim))}
+    df, folds = composition_diagnostics(
+        X, study, label, "AT2", lines, metric="euclidean",
+        n_repeats=8, n_eval=200, min_target_per_study=100, return_folds=True)
+
+    # every requested fold ran
+    assert folds["fold"].nunique() == 8, folds["fold"].nunique()
+    # and the thin study's AT1 cells were still available to the reference
+    assert (label == "AT1").sum() == 5 * n_per

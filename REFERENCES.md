@@ -224,3 +224,27 @@ engineered-vs-primary fidelity, but the machinery is mature and not novel.
 Dissociation-artifact characterisation, for the stress signature itself:
 van den Brink (*Nat Methods* 2017), O'Flanagan (*Genome Biol* 2019, the core
 512-gene set), Marsh (*Nat Neurosci* 2022), Denisenko (*Genome Biol* 2020).
+
+## Why "how close is it" is the wrong question (Oct 2026)
+
+- **Seok J et al. "Genomic responses in mouse models poorly mimic human
+  inflammatory diseases." *PNAS* 110(9):3507-3512, 2013.**
+- **Takao K & Miyakawa T. "Genomic responses in mouse models greatly mimic human
+  inflammatory diseases." *PNAS* 112(4):1167-1172, 2015.**
+  Same data, opposite conclusions, differing in which genes were correlated.
+  The canonical demonstration that a global cross-system similarity score is
+  manipulable by gene-set choice, and the reason `STRATEGY.md` refuses a single
+  scalar fidelity number as a deliverable. Note also that neither paper is how
+  mouse models are actually validated -- that is done on whether an intervention
+  transfers, which is the argument for response-based benchmarking.
+
+## Perturbation-response benchmarking is a different literature
+
+- **PerturBench (arXiv:2408.10609)**, **scArchon (*Genome Biol* 2026)**, and the
+  systematic comparisons of single-cell perturbation response prediction
+  (*Sci Adv* 2026; bioRxiv 2024.12.23.630036) all benchmark **models** that
+  predict a post-perturbation profile. `STRATEGY.md` section 3 proposes
+  comparing the measured responses of two **real systems** -- primary versus
+  engineered cells given the same exposure -- which needs no model and is not
+  touched by the critique that parked project 3. Do not conflate the two when
+  searching for prior art.

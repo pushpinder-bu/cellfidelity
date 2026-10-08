@@ -1,0 +1,131 @@
+"""composition_diagnostics must tell a composition gap from an identity gap."""
+
+import numpy as np
+import pandas as pd
+
+from cellfidelity.composition import ANCHOR, composition_diagnostics
+
+
+def _reference(rng, n_per=160, dim=8):
+    """Three well-separated primary types across five studies."""
+    centres = {"AT2": np.zeros(dim), "AT1": np.r_[12.0, np.zeros(dim - 1)],
+               "Basal": np.r_[0.0, 12.0, np.zeros(dim - 2)]}
+    X, study, label = [], [], []
+    for s in range(5):
+        shift = rng.normal(scale=0.3, size=dim)      # per-study batch draw
+        for t, c in centres.items():
+            X.append(rng.normal(size=(n_per, dim)) + c + shift)
+            study += [f"s{s}"] * n_per
+            label += [t] * n_per
+    return np.vstack(X), np.array(study), np.array(label)
+
+
+def test_a_composition_gap_closes_when_restricted_to_on_target():
+    """A culture that is part AT2 and part AT1 is diagnosed as composition.
+
+    Both arms' AT2 cells are drawn from the same distribution; they differ only
+    in how much AT1 contamination they carry. The whole-culture distance must
+    therefore separate them, and restricting to on-target cells must bring them
+    back together -- that contrast is the entire point of the readout.
+    """
+    rng = np.random.default_rng(0)
+    X, study, label = _reference(rng)
+    dim = X.shape[1]
+    at1 = np.r_[12.0, np.zeros(dim - 1)]
+
+    def culture(n_at2, n_at1):
+        return np.vstack([rng.normal(size=(n_at2, dim)),
+                          rng.normal(size=(n_at1, dim)) + at1])
+
+    # Contamination must exceed half the culture to move a *median* distance;
+    # see the note on median robustness in cellfidelity.composition.
+    lines = {"clean": culture(280, 20), "contaminated": culture(100, 200)}
+    df, folds = composition_diagnostics(
+        X, study, label, "AT2", lines, metric="euclidean",
+        n_repeats=5, n_eval=300, return_folds=True)
+    r = df.set_index("population")
+
+    assert ANCHOR in r.index
+    assert r.loc[ANCHOR, "frac_on_target"] > 0.8        # anchor must pass
+    assert r.loc["contaminated", "frac_on_target"] < r.loc["clean", "frac_on_target"]
+
+    gap_all = r.loc["contaminated", "n_spreads_all"] - r.loc["clean", "n_spreads_all"]
+    gap_on = (r.loc["contaminated", "n_spreads_on_target"]
+              - r.loc["clean", "n_spreads_on_target"])
+    assert gap_all > 0.3, gap_all                       # visible on all cells
+    assert abs(gap_on) < 0.5 * gap_all, (gap_all, gap_on)   # and largely gone
+
+
+def test_the_median_responds_nonlinearly_to_contamination():
+    """The whole-culture median has a knee at 50% contamination.
+
+    A median answers "where does the middle cell sit". While the target type is
+    still the majority, the middle cell is a target cell and the median only
+    creeps up the clean distribution's own quantiles; once contamination passes
+    half, the middle cell becomes a contaminant and the median jumps. So equal
+    increments of contamination do *not* produce equal increments of distance,
+    and a whole-culture score is least trustworthy exactly where cultures
+    commonly sit -- near the knee.
+
+    Measured consequence: a population at ~50% on-target can swing a long way
+    on a small composition change, which is why the on-target fraction is
+    reported beside the distance rather than inferred from it.
+    """
+    rng = np.random.default_rng(3)
+    X, study, label = _reference(rng)
+    dim = X.shape[1]
+    at1 = np.r_[12.0, np.zeros(dim - 1)]
+
+    def culture(n_at2, n_at1):
+        return np.vstack([rng.normal(size=(n_at2, dim)),
+                          rng.normal(size=(n_at1, dim)) + at1])
+
+    lines = {"c00": culture(300, 0), "c20": culture(240, 60),
+             "c40": culture(180, 120), "c65": culture(105, 195)}
+    df = composition_diagnostics(X, study, label, "AT2", lines,
+                                 metric="euclidean", n_repeats=5, n_eval=300)
+    r = df.set_index("population")
+
+    on = [r.loc[k, "frac_on_target"] for k in ("c00", "c20", "c40", "c65")]
+    assert all(x > y for x, y in zip(on, on[1:])), on   # fraction sees it linearly
+
+    d = [r.loc[k, "n_spreads_all"] for k in ("c00", "c20", "c40", "c65")]
+    below_knee = d[2] - d[1]      # 20% -> 40% contamination
+    across_knee = d[3] - d[2]     # 40% -> 65%, a SMALLER increment
+    assert across_knee > below_knee, (d, below_knee, across_knee)
+
+
+def test_an_identity_gap_survives_restriction():
+    """A culture whose AT2 cells are themselves displaced keeps its gap.
+
+    No contamination in either arm: the second arm's cells are simply shifted
+    away from the AT2 centre. Restricting to on-target cells must not rescue
+    it, or the readout would launder a real identity deficit into "composition".
+    """
+    rng = np.random.default_rng(1)
+    X, study, label = _reference(rng)
+    dim = X.shape[1]
+
+    lines = {"good": rng.normal(size=(300, dim)),
+             "displaced": rng.normal(size=(300, dim)) + np.r_[0, 0, 2.5,
+                                                             np.zeros(dim - 3)]}
+    df = composition_diagnostics(X, study, label, "AT2", lines,
+                                 metric="euclidean", n_repeats=5, n_eval=300)
+    r = df.set_index("population")
+
+    gap_all = r.loc["displaced", "n_spreads_all"] - r.loc["good", "n_spreads_all"]
+    gap_on = (r.loc["displaced", "n_spreads_on_target"]
+              - r.loc["good", "n_spreads_on_target"])
+    assert gap_all > 0.3, gap_all
+    assert gap_on > 0.4 * gap_all, (gap_all, gap_on)
+
+
+def test_target_label_must_exist():
+    rng = np.random.default_rng(2)
+    X, study, label = _reference(rng)
+    try:
+        composition_diagnostics(X, study, label, "Ciliated", {}, metric="euclidean")
+    except ValueError as e:
+        assert "absent" in str(e)
+    else:
+        raise AssertionError("a missing target label must raise")

@@ -12,7 +12,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-__all__ = ["load_engineered", "load_reference", "harmonise", "LINEAGE_PATTERNS"]
+__all__ = ["load_engineered", "load_reference", "load_multitype_reference",
+           "harmonise", "LINEAGE_PATTERNS"]
 
 #: Label patterns per lineage. HLCA carries both the CELLxGENE CL vocabulary in
 #: ``cell_type`` and the authors' curated ``ann_level_*`` hierarchy, and the two
@@ -94,6 +95,87 @@ def load_reference(h5ad, cell_type_col, study_col, max_per_study, min_per_study,
 
     var = sub.raw.var if sub.raw is not None else sub.var
     return sp.csr_matrix(M), var, sub.obs[study_col].astype(str).values
+
+
+def load_multitype_reference(h5ad, cell_type_col, study_col, target_patterns,
+                             max_per_study_per_type=150, min_cells_per_type=300,
+                             min_studies_per_type=3):
+    """A reference spanning every annotated primary cell type, for off-target calls.
+
+    Deliberately **equal caps across types**. The off-target call is a vote
+    among k nearest primary neighbours, so a type with ten times the cells wins
+    votes it has not earned -- an over-represented target type would make
+    everything look on-target and an under-represented one would hide genuine
+    matches. Equal caps cost some resolution on common types and buy an
+    unbiased vote, which is the whole point of the readout.
+
+    Types that are thin overall, or present in too few studies to survive the
+    leave-two-studies-out folds, are dropped rather than left to produce
+    unstable labels.
+
+    Returns
+    -------
+    (counts, var, study, label, target_label)
+        ``target_label`` is the label in ``label`` that matched
+        ``target_patterns`` -- the name to pass as ``target_label`` to
+        :func:`cellfidelity.composition.composition_diagnostics`.
+    """
+    import anndata as ad
+    import scipy.sparse as sp
+
+    adata = ad.read_h5ad(h5ad, backed="r")
+    obs = adata.obs
+    types = pd.Series(obs[cell_type_col].astype(str).values)
+    studies_all = pd.Series(obs[study_col].astype(str).values)
+
+    matches = [t for t in types.unique()
+               if any(p in t.lower() for p in target_patterns)]
+    if not matches:
+        raise SystemExit(f"no label matched {target_patterns} in {cell_type_col!r}")
+    if len(matches) > 1:
+        raise SystemExit(
+            f"{target_patterns} matched several labels: {matches}. The target "
+            "must be a single label, or the on-target vote is split between "
+            "synonyms and every population looks off-target. Narrow the lineage.")
+    target_label = matches[0]
+
+    counts = pd.crosstab(types, studies_all)
+    n_cells = counts.sum(axis=1)
+    n_studies = (counts > 0).sum(axis=1)
+    keep_types = sorted(n_cells[(n_cells >= min_cells_per_type)
+                                & (n_studies >= min_studies_per_type)].index)
+    if target_label not in keep_types:
+        raise SystemExit(
+            f"target {target_label!r} has {int(n_cells.get(target_label, 0))} cells "
+            f"in {int(n_studies.get(target_label, 0))} studies -- below the "
+            "thresholds. Lower --min-cells-per-type/--min-studies-per-type or "
+            "pick another lineage.")
+    dropped = sorted(set(types.unique()) - set(keep_types))
+    print(f"reference types kept: {len(keep_types)} (target: {target_label!r})")
+    if dropped:
+        print(f"  dropping {len(dropped)} thin/narrow type(s): "
+              f"{', '.join(dropped[:8])}{' ...' if len(dropped) > 8 else ''}")
+
+    rng = np.random.default_rng(0)
+    keep = []
+    for t in keep_types:
+        for sname in sorted(counts.columns[counts.loc[t] > 0]):
+            rows = np.flatnonzero((types == t).values & (studies_all == sname).values)
+            keep.append(rows if len(rows) <= max_per_study_per_type
+                        else rng.choice(rows, max_per_study_per_type, replace=False))
+    keep = np.sort(np.concatenate(keep))
+    print(f"  reference cells: {len(keep):,}")
+
+    sub = adata[keep].to_memory()
+    M = sub.raw.X if sub.raw is not None else sub.X
+    vals = M.data if sp.issparse(M) else np.asarray(M).ravel()
+    if not (np.allclose(vals, np.round(vals)) and vals.max() > 50):
+        raise SystemExit("reference matrix does not look like raw counts")
+    var = sub.raw.var if sub.raw is not None else sub.var
+    return (sp.csr_matrix(M), var,
+            sub.obs[study_col].astype(str).values,
+            sub.obs[cell_type_col].astype(str).values,
+            target_label)
 
 
 def harmonise(ref_M, ref_var, eng_M, eng_genes, ref_gene_col, min_overlap):

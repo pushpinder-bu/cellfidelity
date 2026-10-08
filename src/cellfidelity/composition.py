@@ -1,0 +1,237 @@
+"""Separating *how many* cells are the target type from *how good* they are.
+
+The problem this solves
+-----------------------
+A fidelity score computed over a whole engineered culture answers two questions
+at once and reports a single number. A culture can score badly because its
+target cells are poor copies of the primary cell type, or because it simply
+contains fewer of them and more of something else. Those call for completely
+different responses -- fix the identity, or fix the differentiation efficiency
+-- and the score cannot tell them apart.
+
+Measured instance (SFTPC I73T iAT2, Oct 2026): at day 113 the two arms differed
+by 0.257 null-spreads, stable across 8 of 8 folds, and the arm that scored
+worse also had 22 percentage points fewer cells in the dominant AT2-like
+cluster. The distance was reading composition.
+
+The decomposition
+-----------------
+Each query cell is classified against a reference spanning *all* annotated
+primary cell types, not just the target:
+
+* **on-target** -- its k nearest primary neighbours vote for the target type
+* **off-target** -- they vote for some other annotated primary type
+* **OOD** -- it is further from the reference than essentially any genuine
+  primary cell of the target type, so no label is credible
+
+Fidelity is then reported twice: over all cells, and over the on-target cells
+only. If the difference between two populations survives restriction to
+on-target cells, it is about cell identity. If it vanishes, it was composition.
+
+Why the fraction is reported beside the distance
+------------------------------------------------
+The whole-culture score is a *median* distance, and a median responds to
+contamination with a knee at 50%. While the target type is still the majority
+the middle cell is a target cell, and the median only creeps up the clean
+distribution's own quantiles; once contamination passes half, the middle cell
+becomes a contaminant and the median jumps. Equal increments of contamination
+therefore do not give equal increments of distance, and a whole-culture score
+is least trustworthy exactly where cultures commonly sit -- near the knee, a
+population around 50% on-target can swing a long way on a small composition
+change.
+
+Hence both readouts. The on-target fraction sees composition directly and
+linearly; the distance sees identity. Neither substitutes for the other, and
+the fraction must be reported beside the distance rather than inferred from
+it.
+
+The fairness rule
+-----------------
+Selecting cells for being close to the target type and then asking how close
+they are is a biased question -- the on-target subset scores better than the
+whole by construction. That bias is only harmless if **every** population is
+selected the same way, the primary anchor included. So a genuine held-out
+primary study is pushed through the identical pipeline on every fold and
+appears in the output as ``primary (held out)``. Compare against it, never
+against 0.5.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+
+from cellfidelity.metrics import empirical_fidelity, knn_distance
+from cellfidelity.offtarget import off_target_report
+
+__all__ = ["composition_diagnostics"]
+
+ANCHOR = "primary (held out)"
+
+
+def composition_diagnostics(
+    reference_counts_or_X: np.ndarray,
+    reference_study: np.ndarray,
+    reference_label: np.ndarray,
+    target_label: str,
+    line_data: dict,
+    *,
+    embedder_factory=None,
+    metric: str = "cosine",
+    n_repeats: int = 8,
+    k: int = 15,
+    n_eval: int = 300,
+    n_null: int = 500,
+    ood_quantile: float = 0.99,
+    vote_threshold: float = 0.5,
+    random_state: int = 0,
+    return_folds: bool = False,
+):
+    """On/off-target composition and on-target-only fidelity, per population.
+
+    Parameters
+    ----------
+    reference_counts_or_X
+        Primary reference spanning **all** cell types. Restricting it to the
+        target type makes off-target detection impossible by construction:
+        every cell's nearest neighbour is then on-target whatever it is.
+    reference_label
+        Per-reference-cell cell type. Caps per type should be equal across
+        types -- an over-represented target type inflates the on-target vote
+        for everything.
+    target_label
+        The intended type, as it appears in ``reference_label``.
+
+    Returns
+    -------
+    pd.DataFrame, or (pd.DataFrame, pd.DataFrame) when ``return_folds``
+    """
+    A = np.asarray(reference_counts_or_X)
+    study = np.asarray(reference_study)
+    label = np.asarray(reference_label).astype(str)
+    if not (len(A) == len(study) == len(label)):
+        raise ValueError("reference arrays must have equal length")
+    if target_label not in set(label):
+        raise ValueError(
+            f"target_label {target_label!r} absent from reference_label; "
+            f"present: {sorted(set(label))[:10]}"
+        )
+
+    rng = np.random.default_rng(random_state)
+    studies = np.unique(study[label == target_label])
+    if len(studies) < 3:
+        raise ValueError(
+            f"need >= 3 studies carrying {target_label!r}, got {len(studies)}"
+        )
+
+    def _sub(M: np.ndarray, n: int) -> np.ndarray:
+        return M if len(M) <= n else M[rng.choice(len(M), size=n, replace=False)]
+
+    rows: list[dict] = []
+    for fold in range(n_repeats):
+        i, j = rng.choice(studies, size=2, replace=False)
+        ref_mask = (study != i) & (study != j)
+        if ref_mask.sum() < k:
+            continue
+        null_mask = (study == i) & (label == target_label)
+        held_mask = (study == j) & (label == target_label)
+        if null_mask.sum() < k or held_mask.sum() < k:
+            continue
+
+        if embedder_factory is not None:
+            emb = embedder_factory().fit(A[ref_mask])
+            X_ref = emb.transform(A[ref_mask])
+            X_null = emb.transform(A[null_mask])
+            X_held = emb.transform(A[held_mask])
+            m, tf = emb.metric, emb.transform
+        else:
+            X_ref, X_null, X_held = A[ref_mask], A[null_mask], A[held_mask]
+            m, tf = metric, np.asarray
+        lab_ref = label[ref_mask]
+        if target_label not in set(lab_ref):
+            continue
+
+        # TWO references, because the two readouts ask different questions.
+        #
+        # The label vote and the OOD call need every annotated type: "which
+        # primary cell type do this cell's neighbours belong to, and does it
+        # have a credible match anywhere at all".
+        #
+        # The distance needs the TARGET type only. Against a multi-type
+        # reference an off-target cell is not far from anything -- a real AT1
+        # cell sits right on top of the reference AT1 cells -- so contamination
+        # would be invisible in the distance and n_spreads here would not mean
+        # what it means in analysis/05. Measuring against the target subset
+        # keeps the two scripts on one scale.
+        X_ref_t = X_ref[lab_ref == target_label]
+        if len(X_ref_t) < k:
+            continue
+
+        d_null_multi = knn_distance(_sub(X_null, n_null), X_ref, k=k, metric=m)
+        null_t = _sub(X_null, n_null)
+        d_null_t = knn_distance(null_t, X_ref_t, k=k, metric=m)
+        spread = float(np.percentile(d_null_t, 90) - np.percentile(d_null_t, 10))
+        if spread <= 0:
+            continue
+        null_med = float(np.median(d_null_t))
+
+        queries = {ANCHOR: _sub(X_held, n_eval)}
+        for name, Q in line_data.items():
+            queries[name] = _sub(tf(np.asarray(Q)), n_eval)
+
+        for name, Xq in queries.items():
+            r = off_target_report(
+                Xq, X_ref, lab_ref, target_label, d_null=d_null_multi,
+                ood_quantile=ood_quantile, k=k, metric=m,
+                vote_threshold=vote_threshold,
+            )
+            on = (r.per_cell["call"] == "on_target").to_numpy()
+            top_off = (str(r.label_counts.index[0]) if len(r.label_counts) else "")
+
+            d_all = knn_distance(Xq, X_ref_t, k=k, metric=m)
+            row = {
+                "fold": fold,
+                "population": name,
+                "n_cells": int(r.n_cells),
+                "frac_on_target": r.frac_on_target,
+                "frac_off_target": r.frac_off_target,
+                "frac_ood": r.frac_ood,
+                "top_off_target_label": top_off,
+                "fidelity_all": float(np.median(empirical_fidelity(d_all, d_null_t))),
+                "n_spreads_all": (float(np.median(d_all)) - null_med) / spread,
+            }
+            # On-target-only readout. Left as NaN rather than 0 when the subset
+            # is too small to have a stable median -- a population with four
+            # on-target cells has no on-target fidelity worth reporting.
+            if on.sum() >= 20:
+                d_on = d_all[on]
+                row["fidelity_on_target"] = float(
+                    np.median(empirical_fidelity(d_on, d_null_t)))
+                row["n_spreads_on_target"] = (
+                    (float(np.median(d_on)) - null_med) / spread)
+            else:
+                row["fidelity_on_target"] = float("nan")
+                row["n_spreads_on_target"] = float("nan")
+            rows.append(row)
+
+    if not rows:
+        raise RuntimeError("no usable folds")
+
+    folds = pd.DataFrame(rows)
+    num = folds.drop(columns=["fold", "top_off_target_label"])
+    out = num.groupby("population", as_index=False).mean(numeric_only=True)
+    sd = (folds.groupby("population")[["n_spreads_all", "n_spreads_on_target"]]
+               .std(ddof=1)
+               .rename(columns=lambda c: c + "_sd").reset_index())
+    out = out.merge(sd, on="population")
+    # Modal off-target destination across folds, for the report's prose.
+    mode = (folds[folds["top_off_target_label"] != ""]
+            .groupby("population")["top_off_target_label"]
+            .agg(lambda v: v.value_counts().index[0]).rename("top_off_target_label")
+            .reset_index())
+    out = out.merge(mode, on="population", how="left")
+
+    out["_anchor"] = out["population"] != ANCHOR
+    out = (out.sort_values(["_anchor", "frac_on_target"], ascending=[True, True])
+              .drop(columns="_anchor").reset_index(drop=True))
+    return (out, folds) if return_folds else out

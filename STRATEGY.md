@@ -1,0 +1,191 @@
+# Strategy: what benchmarking engineered cells actually requires
+
+Written 8 Oct 2026, after the first real-data runs. This is the argument layer:
+what the goal is, why the obvious framing is wrong, what is already occupied in
+the literature, and what is left. `ROADMAP.md` holds the individual projects;
+this holds the reasoning that ranks them.
+
+---
+
+## 1. Fidelity is not the goal. Fitness for purpose is.
+
+"How close is iAT2 to primary AT2" treats similarity as the objective. It is
+not. The claim anyone actually needs is *"for question X, this system behaves
+like the real tissue; for question Y, it does not."*
+
+The cautionary precedent is the mouse-model controversy. Seok et al. (*PNAS*
+2013) concluded that genomic responses in mouse models poorly mimic human
+inflammatory disease. Takao & Miyakawa (*PNAS* 2015) used **the same data** and
+concluded they greatly mimic it. The difference was which genes were correlated.
+A global similarity score is that manipulable — and nobody validates a mouse
+model that way in any case. They validate it by whether an intervention that
+works in mouse works in human.
+
+Consequences that follow, and that this repository should hold to:
+
+- A single scalar "fidelity" is not a defensible deliverable. A **profile with
+  stated scope** is.
+- Any global score must come with the gene sets it was computed on, because the
+  choice of gene set is where the result lives.
+- "Is this a good model system" is not answerable from a resting-state
+  transcriptome at all. See §3.
+
+---
+
+## 2. Distance is the weakest readout available. Co-expression is stronger.
+
+Distance in an embedding inherits every problem in `DESIGN.md`: the basis is fit
+on the reference, PCA projects out-of-distribution cells silently, depth
+structure survives normalisation, and the percentile is a yes/no rather than a
+magnitude (trap 5).
+
+**Co-expression preservation** avoids most of that. Instead of "how far is this
+population", ask "for each gene, are its top co-expressed partners the same ones
+it has in primary tissue". Correlation structure survives batch far better than
+mean levels; it needs no shared embedding, no integration, no HVG selection on
+the reference, and no UMAP; and it decomposes naturally per gene set, which is
+exactly the per-question profile §1 demands.
+
+### What is already occupied — read this before proposing anything here
+
+Werner & Gillis (*PLoS Biol* 2024) did this for neural organoids, at scale: 51
+primary datasets and 173 organoid datasets, preserved-co-expression AUROC per
+marker set and per GO term, **with the reference distribution built
+leave-one-dataset-out across the primary datasets and organoid scores reported
+as the percentile within it.**
+
+That last clause matters and was initially misremembered here in conversation:
+*they already have the held-out-study null.* "Add a cross-study null to
+co-expression preservation" is **not** an available contribution. The error bar
+is theirs. See `REFERENCES.md`, which had this right.
+
+Their substantive findings, which are the state of the art to build on:
+
+- Organoid fidelity spans a wide spectrum; most individual datasets fall well
+  short of primary, except dividing progenitors.
+- Organoids show **elevated off-target co-expression** between cell-type
+  markers — independent support for the composition readout in
+  `analysis/06_composition.py`.
+- ECM and vasculature genes are the worst preserved, consistent with organoids
+  lacking vessels and immune cells.
+- Dataset size correlates with performance (r = 0.562) — an uncontrolled
+  technical confound in their own analysis, and the one place calibration work
+  is still owed.
+
+### What is genuinely left
+
+1. **Lung.** The co-expression analysis has been done for neural organoids, not
+   for lung. HLCA core plus the public iPSC-lung depositions is the matching
+   substrate, and the airway/alveolar split gives a lineage contrast the brain
+   work does not have.
+2. **The size confound.** Their r = 0.562 is a real problem for anyone reading a
+   per-dataset score. Characterising and correcting it is a modest, concrete
+   methodological contribution — and it is the same shape as the reference
+   density result already in `DESIGN.md`.
+3. Nothing else. Do not re-propose the null.
+
+---
+
+## 3. The highest-value change: benchmark on response, not baseline
+
+Comparing *baselines* is the hardest version of the question, because the batch
+effect sits entirely inside the comparison. Comparing *responses* is easier and
+more relevant, because **the batch effect largely cancels in the difference**.
+
+Expose primary and engineered cells of the same lineage to the same thing —
+IL-13, LPS, hypoxia, TGF-beta, a drug — and compare the response vectors. Each
+arm is its own control, so lab, chemistry, dissociation and culture baseline all
+drop out of the contrast. And it answers the question people are actually
+asking: *does it respond like the real thing*, not *does it look like the real
+thing at rest*.
+
+This is **not** the perturbation-prediction benchmark literature (PerturBench,
+the virtual-cell benchmarks, scArchon). Those ask whether a model can predict a
+post-perturbation profile from data. This asks whether a cell culture is a valid
+stand-in for a tissue. Different question, far less crowded.
+
+Note the relationship to ROADMAP project 3: data-driven perturbation
+*prediction* is parked on evidence. Perturbation *response concordance between
+two real systems* is not prediction at all — it needs no model — and nothing in
+that critique touches it.
+
+**The practical obstacle is dataset availability**, and it decides whether this
+is a project or a wish. Required: public scRNA-seq where primary human lung
+cells and iPSC-derived lung cells of the same lineage received a matched
+perturbation. If the pairing exists even twice, it is a paper. **Search for this
+before building anything.**
+
+---
+
+## 4. Benchmarking is a vector, and most of the axes are already specified
+
+| axis | question | status |
+|---|---|---|
+| lineage purity | are they the right cell type at all | **built** — `06_composition.py` |
+| identity | are the on-target cells good copies | **built**, calibrated, `04`/`05` |
+| maturity | immature, or wrong in a different direction | ROADMAP 2 — GSE137811 |
+| pathway integrity | which biology is intact | co-expression, §2 |
+| culture program | what does the dish cost, across lineages | ROADMAP 6 |
+| stability | will it stay this cell type | ROADMAP 5 |
+| response | does it behave like the real thing | §3 — the gap |
+
+Reporting one number where seven axes exist is the field's real problem. Most of
+the axes are already specified in this repository; what is missing is §3 and the
+packaging in §5.
+
+### Disease is not an eighth axis — it is a reference choice
+
+Comparing IPF-patient iAT2 against *healthy* primary AT2 asks a different
+question from comparing it against *IPF* primary AT2, and HLCA core is healthy
+only. For disease work the reference must change (Habermann *Sci Adv* 2020, the
+IPF Cell Atlas). **Which reference is chosen is the hypothesis**, and it should
+be stated as one rather than defaulted into. A disease-reference run is a
+different experiment, not a different metric.
+
+---
+
+## 5. The deliverable most worth building is a standard, not an algorithm
+
+The field has no shortage of metrics and no agreement on what to report. A
+**minimum reporting standard for engineered-cell fidelity** — composition,
+calibrated identity with its null, maturity position, per-pathway integrity, the
+representation it was computed in, the reference it was computed against, and an
+explicit statement of which questions the system supports and which it does not
+— is the kind of artifact that gets adopted and outlives any individual method.
+MIAME and MIQE outlived every method paper of their era.
+
+It also fits the author's position. A bioinformatics core director proposing a
+reporting standard is credible in a way a competing distance metric is not, and
+a core sees many engineered datasets across lineages — which is what a standard
+needs in order to be demonstrated rather than asserted.
+
+Concretely: a **report card** generated by this repository's existing scripts,
+one page per engineered system, with every number carrying its null.
+
+---
+
+## 6. Ranked plan
+
+1. **Finish the calibrated, decomposed score.** Running now: `06_composition.py`
+   on GSE160801. Then one frozen representation (UCE or SCimilarity) on the same
+   populations, to establish whether any of this is an artifact of HVG+PCA.
+2. **Search for matched-perturbation datasets** (§3). Cheap, decisive, and it
+   determines whether the highest-value project is feasible at all.
+3. **Co-expression preservation in lung** (§2), explicitly positioned as the
+   Werner & Gillis method applied to a new organ, plus the dataset-size
+   confound. Not as a new method.
+4. **Package as a report card** (§5).
+
+Projects 5 and 6 in `ROADMAP.md` remain good ideas that can wait. Project 3
+stays parked.
+
+### A standing rule, earned the hard way
+
+Three confident framings in this project did not survive contact with the
+sources: the original fidelity-metric pitch, the percentile novelty claim, and
+the stress-as-mediator pivot. A fourth — "co-expression preservation has no
+error bar" — was caught in the same hour it was made, by this repository's own
+`REFERENCES.md`.
+
+**Check `REFERENCES.md` before claiming anything is unoccupied.** It is more
+reliable than memory and more reliable than a web summary.

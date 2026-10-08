@@ -1,0 +1,57 @@
+#!/bin/bash -l
+# V3 isogenic-pair scoring on the BU SCC (SGE scheduler).
+#
+#   H5AD=/path/to/hlca_core_healthy_584944.h5ad \
+#   ENG=data/sftpc_export \
+#   qsub scripts/run_isogenic.qsub
+#
+# Not a login-node job. The study-level null fits a fresh HVG+PCA for every
+# study pair -- the refit is the point, see nulls.leave_one_study_out_fitted --
+# so this is ~70 PCA fits, not one.
+
+#$ -P <your_project>              # <-- set this
+#$ -N v3_isogenic
+#$ -l h_rt=04:00:00
+#$ -l mem_per_core=8G
+#$ -pe omp 4
+#$ -j y
+#$ -o logs/v3_isogenic_$JOB_ID.log
+
+set -euo pipefail
+
+module load miniconda
+conda activate /restricted/projectnb/crem-bioinfo/envs/cellfidelity
+
+H5AD=${H5AD:?set H5AD to the HLCA .h5ad path}
+ENG=${ENG:?set ENG to the directory written by scripts/seurat_export.R}
+TAG=${TAG:-sftpc_i73t}
+OUTDIR=${OUTDIR:-results/v3_$TAG}
+
+# BLAS threads: the -pe omp slot count, not the node's core count. Oversubscribing
+# here makes the PCA fits slower, not faster, and SGE does not stop you.
+export OMP_NUM_THREADS=${NSLOTS:-4}
+export OPENBLAS_NUM_THREADS=$OMP_NUM_THREADS
+export MKL_NUM_THREADS=$OMP_NUM_THREADS
+
+mkdir -p logs "$OUTDIR"
+
+echo "host    : $(hostname)"
+echo "slots   : ${NSLOTS:-?}"
+echo "h5ad    : $H5AD"
+echo "eng     : $ENG"
+echo "outdir  : $OUTDIR"
+echo "commit  : $(git rev-parse --short HEAD 2>/dev/null || echo 'not a git checkout')"
+echo
+
+python analysis/04_isogenic_pair.py \
+  --h5ad "$H5AD" \
+  --engineered "$ENG" \
+  --genotype-col  "${GENOTYPE_COL:-genotype}" \
+  --timepoint-col "${TIMEPOINT_COL:-timepoint}" \
+  --corrected-label "${CORRECTED_LABEL:-corrected}" \
+  --tag "$TAG" \
+  --outdir "$OUTDIR"
+
+echo
+echo "report: $OUTDIR/isogenic_$TAG.md"
+echo "figure: $OUTDIR/fig_isogenic_$TAG.png"

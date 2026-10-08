@@ -29,3 +29,16 @@ dist/
 
 # scratch preview copies
 .qc_preview/
+
+# Third-party model code and its outputs do NOT belong in this repo. Clone UCE
+# or SCimilarity alongside it, not inside it -- the weights are gigabytes, the
+# code has its own history, and a public artifact should not carry either.
+# These entries are a safety net, not a plan.
+UCE/
+scimilarity/
+*_out/
+model_files/
+protein_embeddings/
+
+# Scheduler logs
+logs/

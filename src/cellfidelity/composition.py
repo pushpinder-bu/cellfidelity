@@ -153,6 +153,7 @@ def composition_diagnostics(
         return M if len(M) <= n else M[rng.choice(len(M), size=n, replace=False)]
 
     rows: list[dict] = []
+    scale_ratios: list[float] = []
     skipped: dict[str, int] = {}
 
     def _skip(reason: str) -> None:
@@ -209,6 +210,10 @@ def composition_diagnostics(
             _skip("degenerate null spread")
             continue
         null_med = float(np.median(d_null_t))
+        # See replication.distance_diagnostics: a near-zero null width makes the
+        # n_spreads unit degenerate. Measured on UCE embeddings at ~6% of the
+        # median, where marginal n_spreads SDs exceeded the estimates.
+        scale_ratios.append(spread / null_med if null_med > 0 else float("inf"))
 
         queries = {ANCHOR: _sub(X_held, n_eval)}
         for name, Q in line_data.items():
@@ -250,6 +255,13 @@ def composition_diagnostics(
                 row["n_spreads_on_target"] = float("nan")
             rows.append(row)
 
+    med_ratio = float(np.median(scale_ratios)) if scale_ratios else float("nan")
+    if np.isfinite(med_ratio) and med_ratio < 0.10:
+        print(f"  WARNING: null 10-90% width is {med_ratio:.1%} of its median. "
+              "Marginal n_spreads_all / n_spreads_on_target are not "
+              "interpretable at this scale -- use frac_on_target, frac_ood and "
+              "the PAIRED within-fold differences, which share a denominator "
+              "per fold and so are unaffected.")
     if skipped:
         # Silently losing folds hides a shrinking n behind a stable-looking
         # mean, so say which guard fired and how often.
@@ -271,6 +283,7 @@ def composition_diagnostics(
                  .apply(lambda v: int(v.notna().sum()))
                  .rename("n_folds_on_target").reset_index())
     out = out.merge(n_on, on="population")
+    out["null_scale_ratio"] = med_ratio
     # Modal off-target destination across folds, for the report's prose.
     mode = (folds[folds["top_off_target_label"] != ""]
             .groupby("population")["top_off_target_label"]

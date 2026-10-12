@@ -308,6 +308,7 @@ def distance_diagnostics(
         return M if len(M) <= n else M[rng.choice(len(M), size=n, replace=False)]
 
     rows: list[dict] = []
+    scale_ratios: list[float] = []
     for fold in range(n_repeats):
         i, j = rng.choice(studies, size=2, replace=False)
         ref_mask = (study != i) & (study != j)
@@ -331,6 +332,13 @@ def distance_diagnostics(
         spread = float(np.percentile(d_null, 90) - np.percentile(d_null, 10))
         if spread <= 0:
             continue
+        # A near-zero spread makes n_spreads meaningless. Measured on UCE
+        # embeddings: primary AT2 cells sit so close together that the null's
+        # 10-90% width was ~0.0064 against a median of 0.107, and dividing by a
+        # tiny denominator that itself varies between folds gave the ANCHOR
+        # n_spreads 1.68 +/- 7.19 -- a standard deviation four times the
+        # estimate. The unit assumes the null has spread.
+        scale_ratios.append(spread / null_med if null_med > 0 else float("inf"))
 
         queries = {"primary (held out)": _sub(X_held, n_eval)}
         for name, Q in line_data.items():
@@ -351,6 +359,19 @@ def distance_diagnostics(
     if not rows:
         raise RuntimeError("no usable folds")
 
+    med_ratio = float(np.median(scale_ratios)) if scale_ratios else float("nan")
+    if np.isfinite(med_ratio) and med_ratio < 0.10:
+        print(
+            f"  WARNING: the null's 10-90% width is {med_ratio:.1%} of its "
+            "median. n_spreads divides by that width, so its MARGINAL values "
+            "and their SDs are not interpretable here -- a denominator this "
+            "small amplifies fold-to-fold wobble without bound. Read the "
+            "bounded readouts (fidelity, and the composition fractions from "
+            "analysis/06) for magnitude. PAIRED within-fold differences remain "
+            "usable: both populations share a fold's denominator, so it "
+            "cancels in the subtraction."
+        )
+
     folds = pd.DataFrame(rows)
     out = (folds.drop(columns="fold")
                 .groupby("population", as_index=False).mean(numeric_only=True))
@@ -366,6 +387,9 @@ def distance_diagnostics(
     # the score is still a measurement, just a bad magnitude scale.
     out["saturated"] = out["frac_beyond_null"] > 0.99
     out["in_null_tail"] = out["fidelity"] < 0.05
+    #: Null 10-90% width as a fraction of its median. Below ~0.10 the n_spreads
+    #: scale is degenerate; see the warning above.
+    out["null_scale_ratio"] = med_ratio
 
     # Anchor first, then furthest-to-nearest.
     out["_anchor"] = out["population"] != "primary (held out)"

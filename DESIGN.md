@@ -108,7 +108,7 @@ and often sequencing run, so the batch confound is removed by construction and
 any score difference is biology. It is also the one place where n = 1 line is
 defensible, because the comparison is within-line.
 
-## Five traps found during validation
+## Six traps found during validation
 
 **Embedding-fit asymmetry.** Fitting a learned representation once on the full
 reference lets the held-out study shape the basis while the query does not. The
@@ -243,6 +243,77 @@ between iPSC lines is large and well documented, and separating it from a
 genotype effect is precisely what the line-level argument in this repository
 exists to demand. This dataset is a real-data illustration of that argument, not
 an exception to it.
+
+
+**n_spreads assumes the null has spread.** The unit divides by the null's
+10-90% width, which is fine when that width is a meaningful fraction of the
+distances involved and useless when it is not. Measured on UCE embeddings:
+primary AT2 cells sit so close together that the null's width was **0.0064
+against a median of 0.107 -- 6%**. Dividing by a denominator that small, which
+also varies between folds, gave the *anchor* `n_spreads` **1.68 +/- 7.19** -- a
+standard deviation four times the estimate, on the one population whose answer
+should be zero. The number still looks like a measurement.
+
+Both diagnostics now compute this ratio per fold, report it as
+`null_scale_ratio`, and warn below 0.10.
+
+**Paired within-fold differences are exempt**, and this is the second
+independent argument for pairing. Two populations compared inside one fold share
+that fold's denominator, so it cancels in the subtraction. In the same UCE run
+the marginal SDs ran 3.3-7.2 while the paired SDs stayed at 0.058-0.069.
+
+Expect this wherever the reference is tightly packed, which is most pretrained
+embeddings. Report bounded quantities -- the composition fractions, the
+percentile -- for magnitude there, and keep `n_spreads` for the paired contrast.
+
+
+## Measured: does it replicate in a representation not fit on the reference?
+
+UCE (4-layer, 1280 dims, cosine) on the identical cell set -- 29,738 cells, zero
+dropped, row order unchanged -- scored with nothing fit anywhere
+(`analysis/07`, `08`).
+
+**The anchor behaves identically in both representations.**
+
+| | HVG+PCA | UCE |
+|---|---|---|
+| anchor on-target | 0.982 | 0.987 |
+| anchor OOD | 0.011 | 0.003 |
+| anchor n_spreads | -0.036 | -0.045 |
+
+This is the result that licenses the rest. It also closes the leakage worry: UCE
+trained on public atlases that plausibly include HLCA, so an implausibly good
+anchor would have been a symptom rather than a success. It is not inflated.
+
+**The finding replicates and strengthens.**
+
+| | HVG+PCA | UCE |
+|---|---|---|
+| engineered on-target | 0.445-0.672 | **0.058-0.230** |
+| engineered OOD | 0.253-0.337 | **0.547-0.890** |
+
+A representation fit on nothing puts *more* of the engineered population outside
+the primary reference, not less. So "a substantial fraction of these cells have
+no counterpart in primary lung tissue" is not an artifact of HVG+PCA, and
+HVG+PCA was the conservative choice.
+
+**The day-113 clone contrast replicates.** Paired within fold, on-target cells:
+
+| | HVG+PCA | UCE |
+|---|---|---|
+| d113: corrected - mutant | +0.111 +/- 0.019, 0/8 negative | +0.167 +/- 0.069, 0/5 negative |
+| d30: corrected - mutant | +0.042 +/- 0.039, 3/8 negative | -0.040 +/- 0.058, 2/4 negative |
+
+Same sign, same ordering, comparable magnitude, in two spaces with nothing in
+common. d30 is noise in both -- so the sign flip in the d30 row is two noisy
+estimates of zero, not a contradiction. (The *all-cells* d30 contrast does flip
+sign between representations; it is downstream of marginal `n_spreads`, which
+trap 6 says not to read here.)
+
+**What still does not change.** Two clones, one differentiation each per
+timepoint. Replicating across representations rules out the representation; it
+does not manufacture a second differentiation. The contrast remains B2 versus
+C11, not corrected versus mutant.
 
 
 ## Crossed line x cell-type designs

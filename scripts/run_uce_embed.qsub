@@ -1,0 +1,94 @@
+#!/bin/bash -l
+# Embed analysis/07's export with UCE on a GPU node (SGE).
+#
+#   UCE_DIR=/restricted/projectnb/crem-bioinfo/tools/UCE \
+#   ADATA=/abs/path/to/data/embed_sftpc/embed_input.h5ad \
+#   qsub scripts/run_uce_embed.qsub
+#
+# Exists because a hand-written invocation lost 5h20m of GPU to two things that
+# look like nothing:
+#
+#  1. UCE builds every output path by STRING CONCATENATION --
+#     `write_path = args.dir + f"{name}_uce_adata.h5ad"` -- so `--dir uce_out`
+#     writes `uce_outembed_input_*` beside the directory instead of inside it.
+#     This script appends a trailing slash itself and refuses a relative --dir.
+#  2. A missing line continuation in the hand-written version silently dropped
+#     every argument after it, including --batch_size, so UCE fell back to its
+#     default of 25 and the run took four times longer than asked for. Here the
+#     command is one line per argument with the continuations checked by
+#     `bash -n`, and the batch size is echoed before the run so the log says
+#     what was actually used.
+#
+# The forward pass is the expensive part and its result lives only in memory
+# until the final write. If the job is killed between the two -- by a wall clock
+# that was set from the expected runtime rather than the worst case -- the whole
+# run is gone. Hence h_rt 12:00:00 for a job that should take about 1.5 hours,
+# and an explicit check that the output exists before reporting success.
+
+#$ -P crem-bioinfo
+#$ -N uce_embed
+#$ -cwd
+#$ -V
+#$ -l h_rt=12:00:00
+#$ -l gpus=1
+#$ -l gpu_c=7.0
+#$ -l mem_per_core=16G
+#$ -pe omp 4
+#$ -j y
+#$ -o logs/uce_embed_$JOB_ID.log
+
+set -euo pipefail
+
+module load miniconda
+conda activate /restricted/projectnb/crem-bioinfo/tools/condaenv/envs/cellfidelity
+
+UCE_DIR=${UCE_DIR:?set UCE_DIR to the UCE checkout}
+ADATA=${ADATA:?set ADATA to the .h5ad written by analysis/07}
+OUT=${OUT:-$UCE_DIR/uce_out}
+BATCH=${BATCH:-100}
+MODEL=${MODEL:-$UCE_DIR/model_files/4layer_model.torch}
+
+case "$ADATA" in /*) ;; *) echo "ADATA must be an absolute path" >&2; exit 2;; esac
+case "$OUT"   in /*) ;; *) echo "OUT must be an absolute path" >&2; exit 2;; esac
+[ -f "$ADATA" ] || { echo "no such file: $ADATA" >&2; exit 2; }
+[ -f "$MODEL" ] || { echo "no model weights: $MODEL -- run scripts/fetch_uce_model_files.sh" >&2; exit 2; }
+
+mkdir -p logs "$OUT"
+NAME=$(basename "$ADATA" .h5ad)
+EXPECT="$OUT/${NAME}_uce_adata.h5ad"
+
+echo "host    : $(hostname)"
+echo "gpu     : $(nvidia-smi --query-gpu=name,memory.total --format=csv,noheader 2>/dev/null || echo 'none visible')"
+echo "adata   : $ADATA"
+echo "out dir : $OUT/     (trailing slash is load-bearing)"
+echo "batch   : $BATCH    (UCE's default is 25 -- a dropped argument costs 4x)"
+echo "model   : $MODEL"
+echo "expects : $EXPECT"
+echo "commit  : $(git rev-parse --short HEAD 2>/dev/null || echo 'not a git checkout')"
+echo
+
+cd "$UCE_DIR"
+python eval_single_anndata.py \
+  --adata_path "$ADATA" \
+  --dir "$OUT/" \
+  --species human \
+  --batch_size "$BATCH" \
+  --model_loc "$MODEL"
+
+# The loop finishing is not the same as the output existing. Say which happened.
+if [ -f "$EXPECT" ]; then
+  echo
+  echo "wrote $EXPECT  ($(du -h "$EXPECT" | cut -f1))"
+  echo
+  echo "Next:"
+  echo "  python scripts/embedding_to_npy.py \\"
+  echo "      --h5ad $EXPECT --obsm-key X_uce \\"
+  echo "      --expect-ids $(dirname "$ADATA")/embed_input_ids.txt \\"
+  echo "      --out-prefix uce"
+else
+  echo "FAILED: the run ended but $EXPECT does not exist." >&2
+  echo "The embedding lives only in memory until that write, so if the job was" >&2
+  echo "killed after the loop the forward pass is lost. Check the wall clock." >&2
+  ls -lht "$OUT" | head >&2
+  exit 1
+fi

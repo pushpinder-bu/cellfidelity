@@ -71,6 +71,7 @@ if [ -n "${BALANCED:-}" ]; then
     --vote-rule "${VOTE_RULE:-plurality}" \
     --n-repeats "${N_REPEATS:-8}" \
     --n-eval "${N_EVAL:-800}" \
+    --compare-to "$OUTDIR/ood_calibration_${TAG}.csv" \
     --tag "${TAG}_balanced" \
     --outdir "$OUTDIR"
 fi

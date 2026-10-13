@@ -184,7 +184,8 @@ def make_figure(df, outdir, tag, target_label, floor=float("nan"), min_folds=3):
     handles = [plt.Line2D([0], [0], marker="s", linestyle="", markersize=9,
                           color=c, label=l)
                for c, l in ((PASS_, "within the pre-registered threshold"),
-                            (FAIL, "outside it"))]
+                            (FAIL, "outside it"),
+                            (MUTED, f"seen in < {min_folds} folds — no verdict"))]
     fig.legend(handles=handles, frameon=False, fontsize=9, ncol=2,
                loc="lower center", bbox_to_anchor=(0.5, -0.01), labelcolor=INK_2)
     fig.suptitle(f"Is the no-match rule type-neutral? — {tag}", fontsize=12.5,
@@ -297,6 +298,38 @@ def attributable_fraction(df, composition_csv, anchor="primary (held out)"):
     return pd.DataFrame(rows)
 
 
+def compare_runs(df, baseline_csv, min_folds=3):
+    """The balanced-caps diagnostic, read against the prediction on record.
+
+    Density and heterogeneity make opposite predictions about what equal caps
+    do, and the prediction was written into the unbalanced run's report before
+    this one existed. This applies it rather than leaving it to the eye.
+    """
+    base = pd.read_csv(baseline_csv)
+    need = {"cell_type", "frac_ood", "n_folds", "is_target"}
+    if not need <= set(base.columns):
+        raise SystemExit(f"{baseline_csv} lacks {sorted(need - set(base.columns))}")
+    m = base[["cell_type", "frac_ood", "n_folds"]].rename(
+        columns={"frac_ood": "frac_ood_unbalanced",
+                 "n_folds": "n_folds_unbalanced"})
+    out = df.merge(m, on="cell_type", how="outer")
+    out["change"] = out["frac_ood"] - out["frac_ood_unbalanced"]
+    seen = out[(~out["is_target"].fillna(False))
+               & (out["n_folds"] >= min_folds)
+               & (out["n_folds_unbalanced"] >= min_folds)]
+    ood_max = THRESHOLDS["ood_type_neutral_max"]
+    return out, {
+        "floor_before": float(seen["frac_ood_unbalanced"].median()),
+        "floor_after": float(seen["frac_ood"].median()),
+        "n_over_before": int((seen["frac_ood_unbalanced"] > ood_max).sum()),
+        "n_over_after": int((seen["frac_ood"] > ood_max).sum()),
+        "n_assessed": int(len(seen)),
+        "still_high": seen.loc[seen["frac_ood"] > ood_max, "cell_type"].tolist(),
+        "density_ratio_before": _density_ratio(
+            base.rename(columns={"n_ref_cells": "n_ref_cells"})),
+    }
+
+
 def write_report(outdir, tag, df, v, target_label, meta):  # noqa: C901
     ood_max = THRESHOLDS["ood_type_neutral_max"]
     rec_min = THRESHOLDS["ood_label_recall_min"]
@@ -382,6 +415,57 @@ def write_report(outdir, tag, df, v, target_label, meta):  # noqa: C901
           "question is what the current caps cost, not whether to abandon "
           "them.\n"]
 
+    if meta.get("cmp_v") is not None:
+        c, cd = meta["cmp_v"], meta["cmp_df"]
+        cap = THRESHOLDS["ood_balanced_floor_max"]
+        ood_max = THRESHOLDS["ood_type_neutral_max"]
+        density_wins = c["floor_after"] < cap
+        L += ["## The balanced-caps diagnostic\n",
+              f"Compared against `{meta['compare_to']}`, using the rule fixed "
+              "before this run: density is the dominant driver if equal caps "
+              f"bring the median non-target type below {cap:.0%}.\n",
+              f"- Median non-target type: **{c['floor_before']:.1%} -> "
+              f"{c['floor_after']:.1%}**",
+              f"- Types above the {ood_max:.0%} limit: "
+              f"**{c['n_over_before']} -> {c['n_over_after']}** of "
+              f"{c['n_assessed']} assessed\n"]
+        if density_wins:
+            L += ["**Reference density was the dominant driver.** The elevated "
+                  "non-target rates in the unbalanced run were mostly an "
+                  "artefact of calibrating the threshold in a reference "
+                  + (f"{meta['density_ratio_before']:.1f}x denser for the "
+                     "target than for everything else"
+                     if np.isfinite(meta.get("density_ratio_before", float("nan")))
+                     else "far denser for the target than for everything else")
+                  + ", not a statement about those cell types.\n",
+                  "That does **not** mean the unbalanced numbers were wrong to "
+                  "report. The unequal caps are there because equal ones break "
+                  "the density the distance depends on (DESIGN trap 4), so the "
+                  "production runs keep them. What changes is the "
+                  "interpretation: an engineered cell called `no match` is "
+                  "further away than 99% of primary AT2 cells *scored in the "
+                  "dense part of the reference*, and a primary cell of another "
+                  "type would clear that line "
+                  f"{c['floor_before'] / max(c['floor_after'], 1e-9):.0f}x more "
+                  "often than it would under equal caps.\n"]
+        else:
+            L += [f"**Density is not the dominant driver.** The median "
+                  f"non-target type is still {c['floor_after']:.1%} under equal "
+                  f"caps, above the {cap:.0%} the prediction required. The "
+                  "elevated rates are a property of the reference's cell types, "
+                  "not of the caps, and the per-type rates must be reported "
+                  "beside every OOD fraction.\n"]
+        if c["still_high"]:
+            L += [f"Types still above {ood_max:.0%} with equal caps — "
+                  "**genuinely more scattered**, by the rule recorded in "
+                  "advance: "
+                  + ", ".join(f"`{t}`" for t in c["still_high"]) + "\n"]
+        else:
+            L += [f"No type remains above {ood_max:.0%} under equal caps.\n"]
+        L += [cd[["cell_type", "frac_ood_unbalanced", "frac_ood", "change"]]
+              .sort_values("change").to_markdown(index=False, floatfmt=".3f"),
+              "\n"]
+
     if meta.get("attrib") is not None and len(meta["attrib"]):
         a = meta["attrib"]
         L += ["## What it costs the headline\n",
@@ -440,6 +524,10 @@ def main() -> int:
                          "report carries the bound on how much of each "
                          "engineered population's OOD fraction this rule's "
                          "type-dependence can account for.")
+    ap.add_argument("--compare-to", default=None,
+                    help="ood_calibration_<tag>.csv from the UNBALANCED run. "
+                         "Given this, the report applies the prediction that "
+                         "run recorded instead of leaving it to the eye.")
     ap.add_argument("--min-folds", type=int, default=3,
                     help="a type seen in fewer folds than this is reported as "
                          "not assessable rather than flagged")
@@ -477,6 +565,9 @@ def main() -> int:
     df["excess_over_floor"] = df["frac_ood"] - v["floor"]
     attrib = (attributable_fraction(df, args.composition)
               if args.composition else None)
+    cmp_df = cmp_v = None
+    if args.compare_to:
+        cmp_df, cmp_v = compare_runs(df, args.compare_to, min_folds=args.min_folds)
     print(f"\ntarget {target_label!r} OOD rate: {v['target_rate']:.1%} "
           f"(nominal {THRESHOLDS['ood_nominal_rate']:.0%})")
     for key, msg in (("unfair_types", "types the threshold is unfair to"),
@@ -489,6 +580,13 @@ def main() -> int:
     if attrib is not None:
         print("\n" + attrib.to_string(index=False))
         attrib.to_csv(outdir / f"ood_attributable_{args.tag}.csv", index=False)
+    if cmp_v is not None:
+        print(f"\nbalanced-caps diagnostic: median non-target "
+              f"{cmp_v['floor_before']:.1%} -> {cmp_v['floor_after']:.1%}; "
+              f"types over {THRESHOLDS['ood_type_neutral_max']:.0%}: "
+              f"{cmp_v['n_over_before']} -> {cmp_v['n_over_after']} "
+              f"of {cmp_v['n_assessed']}")
+        cmp_df.to_csv(outdir / f"ood_balanced_vs_{args.tag}.csv", index=False)
 
     df.to_csv(outdir / f"ood_calibration_{args.tag}.csv", index=False)
     folds.to_csv(outdir / f"ood_calibration_{args.tag}_folds.csv", index=False)
@@ -503,7 +601,10 @@ def main() -> int:
                   "ood_quantile": args.ood_quantile,
                   "cap_target": args.max_per_study_target,
                   "cap_other": args.max_per_study_other,
-                  "attrib": attrib})
+                  "attrib": attrib, "cmp_df": cmp_df, "cmp_v": cmp_v,
+                  "compare_to": args.compare_to,
+                  "density_ratio_before": (cmp_v or {}).get(
+                      "density_ratio_before", float("nan"))})
     print(f"\nwrote {outdir}/ood_calibration_{args.tag}.md")
     return 0
 

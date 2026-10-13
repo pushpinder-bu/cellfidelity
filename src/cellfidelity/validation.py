@@ -59,6 +59,14 @@ THRESHOLDS = {
     # OTHER type called on-target for the target. Above this, the on-target
     # fraction quoted for an engineered population is meaningfully inflated.
     "ood_max_false_on_target": 0.10,
+    # The balanced-caps diagnostic. If reference density is the dominant driver
+    # of the elevated non-target rates, scoring every type in an equally dense
+    # reference should bring the median non-target type down to roughly the
+    # target's own rate. Fixed before that run: density is accepted as the
+    # dominant driver if the median non-target rate falls below this, and any
+    # type still above `ood_type_neutral_max` under balanced caps is counted as
+    # genuinely heterogeneous rather than an artefact of the caps.
+    "ood_balanced_floor_max": 0.03,
 }
 
 

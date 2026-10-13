@@ -112,8 +112,35 @@ that critique touches it.
 **The practical obstacle is dataset availability**, and it decides whether this
 is a project or a wish. Required: public scRNA-seq where primary human lung
 cells and iPSC-derived lung cells of the same lineage received a matched
-perturbation. If the pairing exists even twice, it is a paper. **Search for this
-before building anything.**
+perturbation. If the pairing exists even twice, it is a paper.
+
+### The search was done (13 Oct 2026). It came back negative.
+
+No public dataset carries both arms under a matched exposure. The near misses
+say why:
+
+- **GSE193716** has both arms at single-cell resolution, in one batch, and
+  **no perturbation** — every arm is a baseline. It is the best dataset in the
+  project for a different reason (see `data/README.md`), but it is not this.
+- **GSE214762** has a treatment and scRNA-seq, and only one arm.
+- Everything else is either primary-only with a perturbation, or engineered-only
+  with a perturbation.
+
+So the response-benchmark project cannot be built from public data as stated,
+and the honest options are two:
+
+1. **A direction test instead of a response test.** Take a published primary
+   disease axis -- the IPF `KRT5-/KRT17+` aberrant basaloid state (Habermann
+   2020) is the obvious one -- and ask whether a perturbed engineered population
+   moves *along that axis* rather than off it. This needs no matched exposure:
+   the primary arm supplies the direction, the engineered arm supplies the
+   movement. It is a weaker claim than response concordance and it is testable
+   today.
+2. **Generate the matched arm.** Out of scope while no new data can be made, and
+   the thing to propose when that changes.
+
+This does not retire section 3; it dates it. The design stands, the public data
+does not exist yet, and the entry condition is now explicit.
 
 ---
 
@@ -195,20 +222,31 @@ ambition.
 
 ### Next — the project's direction
 
-4. **Search for matched-perturbation datasets** (section 3). Public data where
-   primary and iPSC-derived lung cells of the same lineage received the same
-   exposure. Half a day, and it decides whether the highest-value project is
-   feasible at all. Build nothing for it before the search.
+4. **GSE193716, the three-arm control.** Promoted above everything else here,
+   because it supplies the term this project has been missing: *the cost of
+   being in a dish, measured on cells that are unambiguously the target type*.
+   Fresh primary AEC2, their cultured progeny from the same two donors, and
+   iAEC2 -- seven libraries, one batch, all sequenced the same day. The middle
+   arm is a floor that no engineered population can be expected to beat, and
+   every fidelity gap in this repository should be read against it rather than
+   against zero. Full design, and its four limits, in `data/README.md`. Run
+   `analysis/06 --cell-calls` with the three arms as populations and draw
+   `analysis/09`; the ladder is four "% in gate" numbers.
 
-5. **GSE211997 positive control.** Transplanted primary BC against the HLCA
+5. ~~Search for matched-perturbation datasets.~~ **Done, negative** (section 3).
+   Replaced by the direction test: does a perturbed engineered population move
+   along a published primary disease axis? Habermann 2020's IPF aberrant
+   basaloid state is the axis; it needs no matched exposure.
+
+6. **GSE211997 positive control.** Transplanted primary BC against the HLCA
    basal null, with handling matched by design. Gates everything in ROADMAP 4.
 
 ### Later
 
-6. Co-expression preservation in lung (section 2), as Werner & Gillis applied to
+7. Co-expression preservation in lung (section 2), as Werner & Gillis applied to
    a new organ plus their dataset-size confound.
-7. The report card and reporting standard (section 5).
-8. ROADMAP 5 and 6 when a second engineered dataset appears.
+8. The report card and reporting standard (section 5).
+9. ROADMAP 5 and 6 when a second engineered dataset appears.
 
 ### Explicitly not next
 

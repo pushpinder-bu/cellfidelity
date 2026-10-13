@@ -45,3 +45,9 @@ protein_embeddings/
 # ever executes. Ignoring the directory itself reintroduces that bug.
 logs/*
 !logs/.gitkeep
+
+# Unpublished in-house data and anything derived from it never enters this
+# repository. The repo is personal and public-facing; the data is not ours to
+# publish, and a results table is still derived data. Write those under
+# results/private/, which is ignored here and stays on the SCC.
+results/private/

@@ -164,27 +164,66 @@ one page per engineered system, with every number carrying its null.
 
 ---
 
-## 6. Ranked plan
+## 6. Ranked plan (revised 13 Oct 2026, after the UCE replication)
 
-1. **Finish the calibrated, decomposed score.** Running now: `06_composition.py`
-   on GSE160801. Then one frozen representation (UCE or SCimilarity) on the same
-   populations, to establish whether any of this is an artifact of HVG+PCA.
-2. **Search for matched-perturbation datasets** (§3). Cheap, decisive, and it
-   determines whether the highest-value project is feasible at all.
-3. **Co-expression preservation in lung** (§2), explicitly positioned as the
-   Werner & Gillis method applied to a new organ, plus the dataset-size
-   confound. Not as a new method.
-4. **Package as a report card** (§5).
+The method is validated. It passed a real-data positive control in two
+representations with nothing in common, and the central finding replicated and
+strengthened. What follows is ranked by information per unit effort, not by
+ambition.
 
-Projects 5 and 6 in `ROADMAP.md` remain good ideas that can wait. Project 3
-stays parked.
+### Now — hours each, and they close open questions rather than opening new ones
+
+1. **Name the unmatched cells.** 25-34% of engineered cells (55-89% under UCE)
+   match nothing in a 23-type human lung reference. That is a fraction, not a
+   finding, until we know what they are. `analysis/06 --cell-calls` writes a
+   per-cell consensus keyed by barcode; take `consensus == "ood"` at
+   `consensus_frac >= 0.75` into Seurat and test it against the on-target cells.
+   This is the step that turns a diagnostic into biology, and it is the one most
+   likely to change a protocol.
+
+2. **Close the depth confound with `RankPCA`.** The last uncontrolled difference
+   between the SFTPC arms is 33% in library depth. Rank encoding is largely
+   depth-invariant; re-run `05` and `06` with it and see whether the d113
+   contrast survives. An hour of CPU for the only confound still standing.
+
+3. **The maturity axis (ROADMAP 2).** Promoted, because it is the first
+   objection any lung biologist will raise to the headline: *of course they
+   score badly, iAT2 are fetal-like and you compared them to an adult atlas.*
+   Right now there is no answer to that. GSE137811's day-0 to day-100 time
+   course is already in hand, and the question -- immature, or wrong in a
+   different direction -- is the one the field actually asks.
+
+### Next — the project's direction
+
+4. **Search for matched-perturbation datasets** (section 3). Public data where
+   primary and iPSC-derived lung cells of the same lineage received the same
+   exposure. Half a day, and it decides whether the highest-value project is
+   feasible at all. Build nothing for it before the search.
+
+5. **GSE211997 positive control.** Transplanted primary BC against the HLCA
+   basal null, with handling matched by design. Gates everything in ROADMAP 4.
+
+### Later
+
+6. Co-expression preservation in lung (section 2), as Werner & Gillis applied to
+   a new organ plus their dataset-size confound.
+7. The report card and reporting standard (section 5).
+8. ROADMAP 5 and 6 when a second engineered dataset appears.
+
+### Explicitly not next
+
+**Another representation.** Two already agree. A third mostly characterises the
+third. `RankPCA` is the exception only because it is a targeted control for a
+named confound rather than a fourth opinion on the same question --
+and it is an hour, not a GPU day. Cell2Sentence was assessed and declined on
+those grounds; see `REFERENCES.md`.
 
 ### A standing rule, earned the hard way
 
 Three confident framings in this project did not survive contact with the
 sources: the original fidelity-metric pitch, the percentile novelty claim, and
-the stress-as-mediator pivot. A fourth — "co-expression preservation has no
-error bar" — was caught in the same hour it was made, by this repository's own
+the stress-as-mediator pivot. A fourth -- "co-expression preservation has no
+error bar" -- was caught in the same hour it was made, by this repository's own
 `REFERENCES.md`.
 
 **Check `REFERENCES.md` before claiming anything is unoccupied.** It is more

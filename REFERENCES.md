@@ -248,3 +248,42 @@ van den Brink (*Nat Methods* 2017), O'Flanagan (*Genome Biol* 2019, the core
   engineered cells given the same exposure -- which needs no model and is not
   touched by the critique that parked project 3. Do not conflate the two when
   searching for prior art.
+
+## Cell2Sentence — assessed Oct 2026, representation adopted, model declined
+
+- **Levine D et al. "Cell2Sentence: Teaching Large Language Models the Language
+  of Biology."** bioRxiv 2023.09.11.557287; **"Scaling Large Language Models for
+  Next-Generation Single-Cell Analysis"** (C2S-Scale), bioRxiv
+  2025.04.14.648850. Code: https://github.com/vandijklab/cell2sentence
+
+C2S writes a cell as a sentence: its genes listed highest-expressed first, top
+~1,000, magnitudes discarded and recovered from rank afterwards at R^2 = 0.85.
+Models run 410M to 27B parameters on Gemma 2 / Pythia; embeddings are
+average-pooled last hidden states.
+
+**The rank encoding was adopted** as `embeddings.RankPCA` -- ranks are largely
+depth-invariant, which attacks a confound this project has and has not
+discharged. Measured under 50% binomial thinning, cells move 0.855 population
+widths under RankPCA against 1.293 under HVG+PCA.
+
+**The model was declined, for three reasons that are about fit, not quality:**
+
+1. *Embeddings are a by-product.* The paper evaluates them on one integration
+   task (FOSCTTM), with no clustering or cell-type similarity benchmark. Every
+   readout here is kNN distance, which assumes the geometry means something.
+2. *Trap 6 is likely worse there.* LLM hidden states are anisotropic -- vectors
+   crowd into a narrow cone. That geometry is exactly what collapsed the null's
+   spread on UCE and gave the anchor n_spreads 1.68 +/- 7.19.
+3. *Top-K truncation cuts the tail.* The headline readout is "this cell matches
+   nothing". If aberrancy in engineered cells sits in lowly-expressed genes,
+   keeping the top 1,000 discards the evidence for it.
+
+Also: no published application of C2S to iPSC-versus-primary fidelity was found,
+but "existing model, new domain" is thin novelty, and this project's contribution
+is the inferential design rather than the choice of embedding.
+
+**If a rank-based readout is wanted properly rather than cheaply, MetaNeighbor
+is the better instrument** -- rank correlation scored as AUROC, so bounded in
+[0,1] and immune to traps 5 and 6 by construction, purpose-built for
+cross-dataset cell-type replicability, CPU-hours not GPU-days. See the
+Werner & Gillis entry above; same group.

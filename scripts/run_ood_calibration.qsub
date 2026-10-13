@@ -1,0 +1,58 @@
+#!/bin/bash -l
+# Is the no-match rule type-neutral? (BU SCC, SGE)
+#
+#   mkdir -p logs
+#   H5AD=/restricted/projectnb/crem-bioinfo/reference_data/HLCA/hlca_core_healthy_584944.h5ad \
+#   qsub scripts/run_ood_calibration.qsub
+#
+# Submit from the repo root with no conda env active.
+#
+# The parameters below MUST match the analysis/06 run being calibrated. A check
+# run at a different --ood-quantile, --max-per-study-* or --exclude-types is a
+# calibration of a different rule, and its verdict does not transfer.
+
+#$ -P crem-bioinfo
+#$ -N v3_ood_calib
+#$ -cwd
+#$ -V
+#$ -l h_rt=06:00:00
+#$ -l mem_per_core=16G
+#$ -pe omp 4
+#$ -j y
+#$ -o logs/v3_ood_calib_$JOB_ID.log
+
+set -euo pipefail
+
+module load miniconda
+conda activate /restricted/projectnb/crem-bioinfo/tools/condaenv/envs/cellfidelity
+
+H5AD=${H5AD:?set H5AD to the HLCA .h5ad path}
+LINEAGE=${LINEAGE:-AT2}
+TAG=${TAG:-ood_$LINEAGE}
+OUTDIR=${OUTDIR:-results/ood_calibration}
+
+export OMP_NUM_THREADS=${NSLOTS:-4}
+export OPENBLAS_NUM_THREADS=$OMP_NUM_THREADS
+export MKL_NUM_THREADS=$OMP_NUM_THREADS
+
+mkdir -p logs "$OUTDIR"
+
+echo "host    : $(hostname)"
+echo "slots   : ${NSLOTS:-?}"
+echo "commit  : $(git rev-parse --short HEAD 2>/dev/null || echo 'not a git checkout')"
+echo
+
+python analysis/10_ood_calibration.py \
+  --h5ad "$H5AD" \
+  --lineage "$LINEAGE" \
+  --max-per-study-target "${MAX_TARGET:-800}" \
+  --max-per-study-other  "${MAX_OTHER:-100}" \
+  --ood-quantile "${OOD_QUANTILE:-0.99}" \
+  --vote-rule "${VOTE_RULE:-plurality}" \
+  --n-repeats "${N_REPEATS:-8}" \
+  --n-eval "${N_EVAL:-800}" \
+  --tag "$TAG" \
+  --outdir "$OUTDIR"
+
+echo
+echo "report: $OUTDIR/ood_calibration_$TAG.md"

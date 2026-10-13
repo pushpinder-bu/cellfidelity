@@ -221,7 +221,7 @@ def test_per_cell_consensus_tracks_the_right_cells():
     """
     import numpy as np
 
-    from cellfidelity.composition import composition_diagnostics
+    from cellfidelity.composition import ANCHOR, composition_diagnostics
 
     rng = np.random.default_rng(5)
     X, study, label = _reference(rng)
@@ -236,13 +236,35 @@ def test_per_cell_consensus_tracks_the_right_cells():
         n_repeats=4, n_eval=200, return_cells=True)
     summary, cells = out[0], out[1]
 
-    assert len(cells) == 2 * n, len(cells)
-    assert set(cells["cell_index"]) == set(range(2 * n))
-    # every cell scored in every fold, because return_cells skips subsampling
-    assert (cells["n_folds"] == 4).all()
+    # The table carries the control as well as the queries, and the two must not
+    # be confused: cell_index means "row of line_data" for a query population
+    # and "row of the reference" for the control, so they share a namespace and
+    # are only distinguishable by population.
+    assert ANCHOR in set(cells["population"])
+    mixed_cells = cells[cells["population"] == "mixed"]
+    anchor_cells = cells[cells["population"] == ANCHOR]
 
-    first = cells[cells["cell_index"] < n]
-    second = cells[cells["cell_index"] >= n]
+    assert len(mixed_cells) == 2 * n, len(mixed_cells)
+    assert set(mixed_cells["cell_index"]) == set(range(2 * n))
+    # every query cell scored in every fold, because return_cells skips
+    # subsampling
+    assert (mixed_cells["n_folds"] == 4).all()
+    # the control is only scored in the folds where its own study is held out,
+    # so its cell_index must be stable across folds for averaging to mean
+    # anything -- at least one control cell has to appear more than once
+    assert anchor_cells["n_folds"].max() >= 2, anchor_cells["n_folds"].max()
+    # and its index addresses the reference, not line_data
+    assert anchor_cells["cell_index"].max() >= 2 * n
+
+    # the control is what the identity map's gate is drawn from, so it has to
+    # look like a control: overwhelmingly on-target against its own reference
+    assert (anchor_cells["consensus"] == "on_target").mean() > 0.9
+
+    # the fold-comparable coordinate exists and is a probability
+    assert cells["null_percentile"].between(0.0, 1.0).all()
+
+    first = mixed_cells[mixed_cells["cell_index"] < n]
+    second = mixed_cells[mixed_cells["cell_index"] >= n]
     assert (first["consensus"] == "on_target").mean() > 0.9
     assert (second["consensus"] == "on_target").mean() < 0.1
     # and the AT1 half should be labelled as such where it is called off-target

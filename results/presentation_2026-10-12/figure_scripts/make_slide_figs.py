@@ -5,7 +5,7 @@ import matplotlib.pyplot as plt
 import matplotlib.axes as maxes
 from PIL import Image
 
-import figs_a, figs_b
+import figs_a, figs_b, figs_c
 
 SLIDE_OUT = "/home/claude/figs_slide/"
 os.makedirs(SLIDE_OUT, exist_ok=True)
@@ -14,7 +14,7 @@ _noop = lambda *a, **k: None
 plt.Figure.suptitle = _noop
 _orig_set_title = maxes.Axes.set_title
 
-for mod in (figs_a, figs_b):
+for mod in (figs_a, figs_b, figs_c):
     mod.OUT = SLIDE_OUT
     mod.caption = _noop
     mod.SLIDE_MODE = True

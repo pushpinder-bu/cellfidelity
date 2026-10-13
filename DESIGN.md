@@ -479,3 +479,67 @@ A guard fires when more than 80% of control cells sit at an identity vote of
 axis alone. That is the expected behaviour against a reference of few,
 well-separated types, and a sign of a reference that is not posing a real
 classification question.
+
+## Is "no match" a property of the cell, or of the type it resembles?
+
+The OOD threshold is calibrated on the **target** type's null and then applied
+to every query cell. That is what makes "no match" mean something — it is set
+by real primary cells, per fold, rather than chosen — but it is calibrated on
+one type and applied to all of them.
+
+If primary basal cells are intrinsically more scattered in this reference than
+primary AT2 cells, a genuinely basal-like engineered cell clears an
+AT2-calibrated line for the wrong reason, and "matches nothing" is really
+"matches something variable". The measured instance that makes this worth
+checking: 25–34% of engineered cells were OOD, and the off-target cells that
+were *not* OOD went overwhelmingly to `Basal`. If `Basal` is the type the
+threshold is unfair to, an unknown part of that fraction is misattributed.
+
+`analysis/10_ood_calibration.py` runs real primary cells of **every** annotated
+type, from studies the reference has never seen, through the identical rule.
+Three numbers per type:
+
+- `frac_ood` — nominally `1 - ood_quantile` for the target type, by
+  construction. Any other type materially above that is a type the threshold is
+  unfair to.
+- `label_recall` — among the cells the rule was willing to name, how often it
+  named them correctly. If this is low for `Basal`, then `off-target: Basal` is
+  a direction, not an identification, and must stop being written as one.
+- `frac_called_target` — a real primary cell of another type called *on-target*.
+  The false-positive rate of the on-target gate, which the on-target fraction
+  quoted for any engineered population silently contains.
+
+### The thresholds were fixed before the first run
+
+In `validation.THRESHOLDS`: nominal 1%, a 5% ceiling for any non-target type, a
+50% floor for label recall, a 10% ceiling for leakage into the on-target call.
+They are pre-registered because the tempting failure mode here is to look at the
+basal number first and then decide what counts as fair.
+
+### Two details that decide whether the answer means anything
+
+**Where the query cells come from.** Both held-out studies supply query cells
+for non-target types — neither is in the reference, so neither is circular. For
+the target type only the *second* held-out study is used, because the first one
+**is** the null: scoring it against its own threshold returns the nominal rate
+by construction and proves nothing.
+
+**The folds mirror rather than replay `analysis/06`.** Same construction, same
+floors, its own draws. The question is the distribution of per-type rates under
+this rule, not the reproduction of one run's fold assignments.
+
+### If a type is flagged, the fix is not to loosen the threshold
+
+Loosening it would make every number incomparable with the runs already done.
+The fix is to report the OOD fraction alongside the per-type rates, so a reader
+can see what the rule costs each type, and to restate the headline as "match
+nothing *under a threshold calibrated on AT2*".
+
+### What the check cannot do
+
+Every query cell is annotated by the atlas, so this measures the rule against
+*the reference's own* idea of each type. A type whose HLCA annotation is itself
+a grab-bag looks unfairly treated when it is the annotation that is loose —
+which is why `Rare` is excluded by default. And it is a check on held-out
+primary cells; it says nothing about a cell state absent from the atlas, which
+is the case the engineered populations are actually in.

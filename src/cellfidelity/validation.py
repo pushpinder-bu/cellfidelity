@@ -36,6 +36,29 @@ THRESHOLDS = {
     # V5: |Spearman rho| between sequencing depth and fidelity, above which the
     # score is considered depth-confounded.
     "max_depth_correlation": 0.30,
+    # V6: is the out-of-distribution rule type-neutral? The OOD threshold is
+    # calibrated on the TARGET type's null and then applied to every cell, so a
+    # reference type that is intrinsically more scattered would be called "no
+    # match" for being heterogeneous rather than for being unmatched. Fixed
+    # here before analysis/10 was ever run, because the tempting failure mode
+    # is to look at the basal number and then decide what counts as fair.
+    #
+    # Nominal rate for the target type, by construction: 1 - ood_quantile.
+    "ood_nominal_rate": 0.01,
+    # A non-target primary type whose OOD rate under the target's threshold
+    # exceeds this is a type the threshold is unfair to. Absolute, not a ratio:
+    # ratios of rates this small are unstable, and 5% is the point at which a
+    # type's contribution to an engineered population's 25-34% OOD fraction
+    # stops being negligible.
+    "ood_type_neutral_max": 0.05,
+    # When a real primary cell of type T is given a label, the label should be
+    # T at least this often, or an `off-target: X` call is a direction rather
+    # than an identification and must not be reported as a cell type.
+    "ood_label_recall_min": 0.50,
+    # The on-target gate's false-positive rate: a real primary cell of some
+    # OTHER type called on-target for the target. Above this, the on-target
+    # fraction quoted for an engineered population is meaningfully inflated.
+    "ood_max_false_on_target": 0.10,
 }
 
 

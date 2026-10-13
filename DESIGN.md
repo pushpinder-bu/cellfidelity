@@ -638,3 +638,88 @@ the on-target gate's false-positive rate, it is above the pre-registered 10%
 ceiling, and it means every on-target fraction this project quotes contains some
 secretory-like contamination. It is small next to the 44–67% figures, and it is
 not zero.
+
+### Trap 8: a diagnostic that moves the instrument cannot measure the specimen
+
+The balanced-caps run was supposed to separate reference density from genuine
+heterogeneity. It did not, and the reason is worth more than the question it
+failed to answer.
+
+Setting `--max-per-study-target` down to the other types' cap does not equalise
+density. **The other types were already at their cap**: their reference changed
+by a median of 2.1% between the two runs, while the target's fell 87% (4,025 →
+525 cells per fold). So the run did not raise anyone; it starved the target. And
+in starving the target it changed two things the measurement depends on:
+
+- **the null that defines the threshold** — from ~500 cells to ~100;
+- **the embedding** — `HVGPCA` is refit per fold, and a reference that is 4%
+  target selects different highly-variable genes and different components than
+  one that is 26% target.
+
+Measured consequence: every non-target rate rose by a median **1.5×** with its
+own density unchanged, and the median non-target type went 7.3% → 13.4%. The
+comparison is uninterpretable.
+
+**The canary was in the design and it died.** The unbalanced report predicted,
+in writing, that *"the target's own rate stays near nominal either way — its
+null is computed in whatever reference it is given, so it is calibrated by
+construction."* It came back at **4.8% ± 6.5%**, against 1.5% ± 2.1%. That claim
+was wrong, and its being wrong is the finding.
+
+The density question is still open. The run that would answer it **raises
+`--max-per-study-other`** toward the target's cap and leaves the null and the
+target's reference alone. It is memory-hungry — the reference is densified — and
+is not scheduled.
+
+### Trap 9: a 99th percentile needs points in the tail
+
+The OOD threshold is the `ood_quantile` of the null distances. With `n_null =
+500` the 0.99 quantile sits on about the fifth-largest observation, and with the
+~100 the balanced run left it, on the largest. That is not a threshold, it is an
+order statistic with a long tail, and because the OOD rate is convex in the
+threshold near the tail the noise does not average out — it biases the mean
+upward as well as widening it.
+
+The evidence is the target type itself, which should be the most stable row in
+the table:
+
+| null cells | target OOD rate |
+|---|---|
+| ~500 | 1.5% ± 2.1% |
+| ~100 | 4.8% ± 6.5% |
+
+The fold SD exceeds the mean in both. It exceeds the mean for 6 of 20 non-target
+types as well.
+
+Two consequences, both now in the code:
+
+1. `ood_type_calibration` warns when the null carries fewer than `10/(1-q)`
+   cells, which is ~1,000 at `q = 0.99`. Neither run met it.
+2. `--n-null` defaults to 800 rather than 500 in `analysis/10`. The cells were
+   already loaded and subsampling them away bought nothing. **It must match the
+   `analysis/06` run being calibrated**, so the next set is run with
+   `N_NULL=800` throughout.
+
+### What the first run actually supports, read with its own spread
+
+The pre-registered rule is applied to the mean, as written, and flags 16 of 20
+types. Subtracting one fold-to-fold SD — a **second read, reported beside the
+rule and never instead of it** — leaves two:
+
+| | |
+|---|---|
+| above 5% on the mean | 16 of 20 |
+| above 5% by more than one fold SD | **`SM activated stress response`, `Fibroblasts`** |
+| fold SD ≥ mean | 6 of 20 |
+
+One SD, not a standard error. Folds are re-draws of one dataset, not independent
+replicates, so dividing by √n_folds would claim replication this design does not
+have — the objection this repository makes to cell-level p-values, applied to
+itself.
+
+Both survivors are fibroblast-lineage **states** rather than settled identities,
+which is the answer a lung biologist would have given in advance. And the type
+that mattered for the headline — **`Basal`, at 0.113 ± 0.089** — is *not*
+reliably above the line. The attributable-fraction bound computed earlier used
+Basal's point estimate of 11%, so that bound (9–19%) is an upper one in two
+senses now, not one.

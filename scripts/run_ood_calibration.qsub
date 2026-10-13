@@ -51,30 +51,25 @@ python analysis/10_ood_calibration.py \
   --vote-rule "${VOTE_RULE:-plurality}" \
   --n-repeats "${N_REPEATS:-8}" \
   --n-eval "${N_EVAL:-800}" \
+  --n-null "${N_NULL:-800}" \
   ${COMPOSITION:+--composition "$COMPOSITION"} \
   --tag "$TAG" \
   --outdir "$OUTDIR"
 
-# The diagnostic that separates a density artefact from genuine heterogeneity:
-# equal caps, so every type is scored in an equally dense reference. Prediction
-# recorded before it was first run -- if density is the driver the non-target
-# types converge toward nominal; if heterogeneity is, the same types stay high.
-if [ -n "${BALANCED:-}" ]; then
-  echo
-  echo "=== balanced caps, as the diagnostic ==="
-  python analysis/10_ood_calibration.py \
-    --h5ad "$H5AD" \
-    --lineage "$LINEAGE" \
-    --max-per-study-target "${MAX_OTHER:-100}" \
-    --max-per-study-other  "${MAX_OTHER:-100}" \
-    --ood-quantile "${OOD_QUANTILE:-0.99}" \
-    --vote-rule "${VOTE_RULE:-plurality}" \
-    --n-repeats "${N_REPEATS:-8}" \
-    --n-eval "${N_EVAL:-800}" \
-    --compare-to "$OUTDIR/ood_calibration_${TAG}.csv" \
-    --tag "${TAG}_balanced" \
-    --outdir "$OUTDIR"
-fi
+# The BALANCED block that used to live here has been REMOVED, not fixed.
+# Setting --max-per-study-target to the other types' cap does not equalise
+# density: the other types are already at their cap, so lowering the target's
+# changed their reference by a median of 2.1% while cutting the target's by 87%.
+# All it did was starve the null that defines the threshold and refit the
+# embedding on a reference that is 4% target instead of 26%. Measured: the
+# TARGET's own OOD rate went 1.5% -> 4.8% and every non-target rate rose by a
+# median 1.5x, with their own density unchanged. A diagnostic that moves the
+# instrument cannot measure the specimen. See DESIGN.md.
+#
+# The density question is still open. The run that would answer it RAISES
+# --max-per-study-other toward the target's cap, leaving the null and the
+# target's reference alone. It is memory-hungry (the reference is densified) and
+# is not scheduled here.
 
 echo
 echo "report: $OUTDIR/ood_calibration_$TAG.md"

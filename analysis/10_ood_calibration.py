@@ -219,6 +219,14 @@ def verdict(df, target_label, min_folds=3):
         "leaky_types": seen.loc[
             seen["frac_called_target"] > fp_max, "cell_type"].tolist(),
         "not_assessable": thin["cell_type"].tolist(),
+        # Second read, beside the pre-registered one: types still above the
+        # limit once the fold-to-fold spread is subtracted.
+        "stable_unfair": (seen.loc[seen["frac_ood"] - seen["frac_ood_sd"] > ood_max,
+                                   "cell_type"].tolist()
+                          if "frac_ood_sd" in seen else []),
+        "n_noisy": (int((seen["frac_ood_sd"] >= seen["frac_ood"]).sum())
+                    if "frac_ood_sd" in seen else 0),
+        "n_seen": int(len(seen)),
         "min_folds": min_folds,
         "target_rate": float(df.loc[df["is_target"], "frac_ood"].iloc[0])
         if df["is_target"].any() else float("nan"),
@@ -372,7 +380,15 @@ def write_report(outdir, tag, df, v, target_label, meta):  # noqa: C901
               "assessable** rather than flagged: "
               + ", ".join(f"`{t}`" for t in v["not_assessable"]) + "\n"]
 
-    L += ["## Two explanations, and they are not the same problem\n",
+    L += [f"- Still above the {ood_max:.0%} limit once the fold-to-fold "
+          "spread is subtracted (a **second read**, beside the pre-registered "
+          "rule, not instead of it): "
+          + (", ".join(f"`{t}`" for t in v["stable_unfair"])
+             if v["stable_unfair"] else "none")
+          + f". {v['n_noisy']} of {v['n_seen']} assessed types have a fold SD "
+          "at least as large as their mean, which makes them unmeasured rather "
+          "than high.\n",
+          "## Two explanations, and they are not the same problem\n",
           "A non-target type can come out above nominal for two quite "
           "different reasons, and the fix differs.\n",
           f"In this run the median non-target type sits at **{v['floor']:.1%}** "
@@ -516,6 +532,13 @@ def main() -> int:
                     choices=["plurality", "majority"])
     ap.add_argument("--n-repeats", type=int, default=8)
     ap.add_argument("--n-eval", type=int, default=800)
+    ap.add_argument("--n-null", type=int, default=800,
+                    help="null cells used to estimate the OOD quantile. The "
+                         "0.99 quantile of 500 points sits on about the 5th "
+                         "largest, which is why frac_ood_sd routinely exceeds "
+                         "frac_ood. Raised to the per-study cap by default: it "
+                         "costs nothing and the cells are already loaded. MUST "
+                         "match the analysis/06 run being calibrated.")
     ap.add_argument("--min-query-cells", type=int, default=30)
     ap.add_argument("--pca-components", type=int, default=30)
     ap.add_argument("--n-top-genes", type=int, default=2000)
@@ -555,6 +578,7 @@ def main() -> int:
         ref_dense, ref_study, ref_label, target_label, embedder_factory=mk,
         n_repeats=args.n_repeats, n_eval=args.n_eval,
         ood_quantile=args.ood_quantile, vote_rule=args.vote_rule,
+        n_null=args.n_null,
         min_target_per_study=args.min_target_per_study,
         min_query_cells=args.min_query_cells, return_folds=True)
     print("\n" + df.to_string(index=False))

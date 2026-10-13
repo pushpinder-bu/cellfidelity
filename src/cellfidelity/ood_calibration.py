@@ -129,6 +129,7 @@ def ood_type_calibration(
         return M if len(M) <= n else M[rng.choice(len(M), size=n, replace=False)]
 
     rows: list[dict] = []
+    n_null_used: list[int] = []
     skipped: dict[str, int] = {}
 
     def _skip(reason: str) -> None:
@@ -156,7 +157,9 @@ def ood_type_calibration(
         # The threshold, built exactly as composition_diagnostics builds it:
         # the target type's own cells from the null study, against the
         # multi-type reference.
-        d_null = knn_distance(_sub(tf(A[null_mask]), n_null), X_ref, k=k, metric=m)
+        null_X = _sub(tf(A[null_mask]), n_null)
+        d_null = knn_distance(null_X, X_ref, k=k, metric=m)
+        n_null_used.append(len(d_null))
 
         for t in np.unique(lab_ref):
             # Query cells: held-out studies only. For the target type the null
@@ -206,6 +209,26 @@ def ood_type_calibration(
                 "mean_target_vote": float(r.mean_target_vote),
             })
 
+    # A 99th percentile is an order statistic, and an order statistic needs
+    # points above it. The rule of thumb is ~10 observations in the tail, so
+    # ~10/(1-q) null cells. Measured consequence of ignoring it: when the
+    # target's per-study cap was dropped from 800 to 100, the null fell to ~100
+    # cells, the threshold became essentially the sample maximum, and the
+    # TARGET's own OOD rate went from 1.5% +/- 2.1% to 4.8% +/- 6.5% -- a
+    # three-fold change in a quantity that is supposed to be calibrated by
+    # construction. The noise does not average out across folds either: each
+    # fold re-estimates the threshold, so the fold-to-fold SD inherits it.
+    if n_null_used:
+        want = int(np.ceil(10.0 / max(1e-9, 1.0 - ood_quantile)))
+        got = int(np.median(n_null_used))
+        if got < want:
+            print(f"  WARNING: the {ood_quantile:.0%} threshold is estimated "
+                  f"from a median of {got} null cells, which leaves about "
+                  f"{got * (1 - ood_quantile):.0f} above it. Roughly {want} are "
+                  "wanted for a stable tail estimate. Every rate below inherits "
+                  "that noise -- read frac_ood_sd beside frac_ood, and treat a "
+                  "type whose SD exceeds its mean as unmeasured rather than "
+                  "high.")
     if skipped:
         print("  folds skipped: " + ", ".join(f"{v}x {kk}"
                                               for kk, v in sorted(skipped.items())))
@@ -222,6 +245,17 @@ def ood_type_calibration(
                                   if len(v) > 1 else float("nan")),
                      label_recall=("label_recall", "mean"),
                      frac_called_target=("frac_called_target", "mean")))
+    # Conservative read: a mean whose fold-to-fold SD swallows the distance to
+    # the limit is not a stable estimate of anything. Reported BESIDE the
+    # pre-registered rule, never instead of it -- the rule was fixed in advance
+    # and is applied to the mean as written.
+    #
+    # One SD, not a standard error. Folds are re-draws of one dataset, not
+    # independent replicates, so dividing by sqrt(n_folds) would claim
+    # replication this design does not have -- the same objection this
+    # repository makes to cell-level p-values, applied to itself.
+    out["frac_ood_lo"] = out["frac_ood"] - out["frac_ood_sd"]
+    out["n_null_median"] = int(np.median(n_null_used)) if n_null_used else -1
     out = out.sort_values(["is_target", "frac_ood"],
                           ascending=[False, False]).reset_index(drop=True)
     result: list = [out]

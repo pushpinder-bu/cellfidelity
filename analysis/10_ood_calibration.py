@@ -72,7 +72,7 @@ PASS_, FAIL = "#2a78d6", "#d03b3b"          # categorical slot 1, status critica
 TARGET_EDGE = "#0b0b0b"
 
 
-def make_figure(df, outdir, tag, target_label):
+def make_figure(df, outdir, tag, target_label, floor=float("nan"), min_folds=3):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -90,29 +90,39 @@ def make_figure(df, outdir, tag, target_label):
     # -- A: OOD rate per type ----------------------------------------------
     ax1.set_facecolor(SURFACE)
     for i, r in d.iterrows():
-        over = r["frac_ood"] > ood_max
+        # A type seen in too few folds gets no verdict and no verdict colour.
+        # Painting it red would assert something the data cannot support.
+        thin = (not r["is_target"]) and r["n_folds"] < min_folds
+        over = (not thin) and r["frac_ood"] > ood_max
         ax1.barh(i, r["frac_ood"], height=0.56,
-                 color=(FAIL if over else PASS_), edgecolor=SURFACE,
-                 linewidth=1.2, zorder=2)
-        if np.isfinite(r.get("frac_ood_sd", np.nan)):
-            ax1.plot([max(0, r["frac_ood"] - r["frac_ood_sd"]),
-                      r["frac_ood"] + r["frac_ood_sd"]], [i, i],
+                 color=(MUTED if thin else FAIL if over else PASS_),
+                 edgecolor=SURFACE, linewidth=1.2, zorder=2)
+        sd = float(r.get("frac_ood_sd", np.nan))
+        pad = sd if np.isfinite(sd) else 0.0
+        if np.isfinite(sd) and sd > 0:
+            ax1.plot([max(0, r["frac_ood"] - sd), r["frac_ood"] + sd], [i, i],
                      color=INK_2, lw=1.1, alpha=0.55, zorder=3,
                      solid_capstyle="butt")
-        # Status never travels by colour alone: the failing bars say so.
-        label = f"{r['frac_ood']:.1%}" + ("  over limit" if over else "")
-        ax1.annotate(label, xy=(r["frac_ood"] + r.get("frac_ood_sd", 0) + 0.004, i),
-                     fontsize=8.5, color=(FAIL if over else INK_2),
+        # Status never travels by colour alone: every bar says what it is.
+        label = f"{r['frac_ood']:.1%}" + (
+            f"  not assessable ({int(r['n_folds'])} fold"
+            f"{'s' if r['n_folds'] != 1 else ''})" if thin
+            else "  over limit" if over else "")
+        ax1.annotate(label, xy=(r["frac_ood"] + pad + 0.004, i), fontsize=8.5,
+                     color=(MUTED if thin else FAIL if over else INK_2),
                      va="center", ha="left", zorder=4)
-    ax1.axvline(nominal, color=BASELINE, lw=1.3, zorder=1)
-    ax1.axvline(ood_max, color=MUTED, lw=1.1, ls=(0, (4, 3)), zorder=1)
-    ax1.annotate(f"nominal {nominal:.0%}", xy=(nominal, len(d) - 0.35),
-                 xytext=(3, 0), textcoords="offset points", fontsize=8,
-                 color=MUTED, ha="left", va="center")
-    ax1.annotate(f"pre-registered limit {ood_max:.0%}",
-                 xy=(ood_max, len(d) - 0.35), xytext=(3, 0),
-                 textcoords="offset points", fontsize=8, color=MUTED,
-                 ha="left", va="center")
+    # Three vertical references, their labels stepped down the panel so they
+    # do not pile into each other when the values are close.
+    refs = [(nominal, f"nominal {nominal:.0%}", BASELINE, "-"),
+            (ood_max, f"pre-registered limit {ood_max:.0%}", MUTED, (0, (4, 3)))]
+    if np.isfinite(floor):
+        refs.append((floor, f"median non-target {floor:.1%}", MUTED, "-"))
+    refs.sort()
+    for n_, (x, text, colour, style) in enumerate(refs):
+        ax1.axvline(x, color=colour, lw=1.2, ls=style, zorder=1, alpha=0.85)
+        ax1.annotate(text, xy=(x, len(d) - 0.42 - 0.62 * n_), xytext=(3, 0),
+                     textcoords="offset points", fontsize=8, color=MUTED,
+                     ha="left", va="center")
     ax1.set_xlabel("real primary cells of this type called “no match”",
                    fontsize=10, color=INK_2, labelpad=8)
     ax1.set_title(f"A  ·  is the {target_label}-calibrated threshold fair to "
@@ -128,18 +138,21 @@ def make_figure(df, outdir, tag, target_label):
     # -- B: label recall ----------------------------------------------------
     ax2.set_facecolor(SURFACE)
     for i, r in d.iterrows():
-        v = r["label_recall"]
-        if not np.isfinite(v):
+        val = r["label_recall"]
+        if not np.isfinite(val):
             ax2.annotate("no cells named", xy=(0.01, i), fontsize=8,
                          color=MUTED, va="center", ha="left")
             continue
-        under = v < rec_min
-        ax2.barh(i, v, height=0.56, color=(FAIL if under else PASS_),
+        thin = (not r["is_target"]) and r["n_folds"] < min_folds
+        under = (not thin) and val < rec_min
+        ax2.barh(i, val, height=0.56,
+                 color=(MUTED if thin else FAIL if under else PASS_),
                  edgecolor=SURFACE, linewidth=1.2, zorder=2)
-        ax2.annotate(f"{v:.0%}" + ("  unreliable" if under else ""),
-                     xy=(v + 0.012, i), fontsize=8.5,
-                     color=(FAIL if under else INK_2), va="center", ha="left",
-                     zorder=4)
+        ax2.annotate(f"{val:.0%}" + ("  not assessable" if thin
+                                     else "  unreliable" if under else ""),
+                     xy=(val + 0.012, i), fontsize=8.5,
+                     color=(MUTED if thin else FAIL if under else INK_2),
+                     va="center", ha="left", zorder=4)
     ax2.axvline(rec_min, color=MUTED, lw=1.1, ls=(0, (4, 3)), zorder=1)
     ax2.annotate(f"pre-registered floor {rec_min:.0%}",
                  xy=(rec_min, len(d) - 0.35), xytext=(3, 0),
@@ -183,24 +196,108 @@ def make_figure(df, outdir, tag, target_label):
     plt.close(fig)
 
 
-def verdict(df, target_label):
-    """Pre-registered thresholds applied. No judgement calls here on purpose."""
+def verdict(df, target_label, min_folds=3):
+    """Pre-registered thresholds applied. No judgement calls here on purpose.
+
+    A type assessed in fewer than ``min_folds`` folds is reported as *not
+    assessable* rather than flagged. The first run put `Smooth muscle FAM83D+`
+    on the unfair list from 39 cells in a single fold, with no standard
+    deviation at all -- which is a statement about that type's availability,
+    not about the threshold, and it does not belong in a verdict.
+    """
     ood_max = THRESHOLDS["ood_type_neutral_max"]
     rec_min = THRESHOLDS["ood_label_recall_min"]
     fp_max = THRESHOLDS["ood_max_false_on_target"]
     other = df[~df["is_target"]]
+    thin = other[other["n_folds"] < min_folds]
+    seen = other[other["n_folds"] >= min_folds]
     return {
-        "unfair_types": other.loc[other["frac_ood"] > ood_max, "cell_type"].tolist(),
-        "unreliable_labels": other.loc[
-            other["label_recall"] < rec_min, "cell_type"].tolist(),
-        "leaky_types": other.loc[
-            other["frac_called_target"] > fp_max, "cell_type"].tolist(),
+        "unfair_types": seen.loc[seen["frac_ood"] > ood_max, "cell_type"].tolist(),
+        "unreliable_labels": seen.loc[
+            seen["label_recall"] < rec_min, "cell_type"].tolist(),
+        "leaky_types": seen.loc[
+            seen["frac_called_target"] > fp_max, "cell_type"].tolist(),
+        "not_assessable": thin["cell_type"].tolist(),
+        "min_folds": min_folds,
         "target_rate": float(df.loc[df["is_target"], "frac_ood"].iloc[0])
         if df["is_target"].any() else float("nan"),
+        "density_ratio": _density_ratio(df),
+        # The median non-target rate. A density artefact lifts every type
+        # together and shows up as a floor well above nominal; genuine
+        # heterogeneity shows up as a few types standing above that floor. The
+        # two are different shapes and this is what distinguishes them.
+        "floor": float(seen["frac_ood"].median()) if len(seen) else float("nan"),
     }
 
 
-def write_report(outdir, tag, df, v, target_label, meta):
+def _density_ratio(df):
+    """How many times denser the reference is for the target than for the rest.
+
+    The OOD statistic is a k-NN distance and a k-NN distance depends on local
+    reference density. If this is far from 1, the threshold was calibrated in a
+    dense region and applied in sparse ones, and that alone will lift every
+    non-target type's rate above nominal without any of them being
+    heterogeneous.
+    """
+    if "n_ref_cells" not in df.columns or not df["is_target"].any():
+        return float("nan")
+    tgt = float(df.loc[df["is_target"], "n_ref_cells"].iloc[0])
+    other = df.loc[~df["is_target"], "n_ref_cells"]
+    med = float(other.median()) if len(other) else float("nan")
+    return tgt / med if med > 0 else float("nan")
+
+
+def attributable_fraction(df, composition_csv, anchor="primary (held out)"):
+    """How much of an engineered population's OOD fraction the rule explains.
+
+    The pre-registered commitment when a type is flagged is to report the OOD
+    fraction *alongside* the per-type rates rather than loosen the threshold.
+    This makes that quantitative. For each engineered population, take the
+    composition of the cells the rule was willing to name -- on-target and
+    off-target -- and ask what OOD rate a *genuine primary culture* of that
+    composition would have produced, using the per-type rates measured here.
+
+    expected = p(target-like) x rate(target) + p(other) x rate(modal off-target)
+
+    The assumption, and it is the load-bearing one: that the OOD cells, had
+    they been primary, would have resembled the named cells. If the unmatched
+    population is really something more scattered than the modal off-target
+    type -- fibroblast-like rather than basal-like -- the bound is larger than
+    this. It is a bound under a stated assumption, not a correction, and
+    nothing here should be subtracted from a measured number.
+    """
+    comp = pd.read_csv(composition_csv)
+    need = {"population", "frac_on_target", "frac_ood"}
+    if not need <= set(comp.columns):
+        raise SystemExit(f"{composition_csv} lacks {sorted(need - set(comp.columns))}")
+    rate = dict(zip(df["cell_type"], df["frac_ood"]))
+    tgt_rate = float(df.loc[df["is_target"], "frac_ood"].iloc[0])
+    worst = float(df.loc[~df["is_target"], "frac_ood"].max())
+
+    rows = []
+    for r in comp.itertuples():
+        if r.population == anchor:
+            continue
+        on, ood = float(r.frac_on_target), float(r.frac_ood)
+        named = on + max(0.0, 1.0 - on - ood)
+        if named <= 0 or ood <= 0:
+            continue
+        p_t = on / named
+        dest = getattr(r, "top_off_target_label", None)
+        r_other = rate.get(str(dest), worst) if isinstance(dest, str) else worst
+        expected = p_t * tgt_rate + (1 - p_t) * r_other
+        rows.append({
+            "population": r.population,
+            "observed_ood": ood,
+            "off_target_destination": dest if isinstance(dest, str) else "(unknown)",
+            "rate_for_that_destination": r_other,
+            "expected_if_primary": expected,
+            "attributable_fraction": expected / ood,
+        })
+    return pd.DataFrame(rows)
+
+
+def write_report(outdir, tag, df, v, target_label, meta):  # noqa: C901
     ood_max = THRESHOLDS["ood_type_neutral_max"]
     rec_min = THRESHOLDS["ood_label_recall_min"]
     L = [f"# Is the no-match rule type-neutral? — {tag}\n",
@@ -237,28 +334,76 @@ def write_report(outdir, tag, df, v, target_label, meta):
            + (", ".join(f"`{t}`" for t in v["leaky_types"])
               if v["leaky_types"] else "none") + "\n")]
 
-    L += ["## What this changes, depending on the answer\n",
-          "If `Basal` is among the unfair types, the composition report's OOD",
-          "fraction for the engineered populations is inflated by however much",
-          "of it is basal-like, and the headline “a quarter to a third match",
-          "nothing” must be restated as “match nothing *under a threshold",
-          "calibrated on AT2*”. The fix is not to loosen the threshold, which",
-          "would make every number incomparable with the runs already done, but",
-          "to report the OOD fraction alongside the per-type rates from this",
-          "table so a reader can see what the rule costs each type.\n",
-          "If no type is flagged, the OOD fraction is a property of the cells",
-          "and the existing readings stand as written.\n",
-          "## Numbers\n",
-          df.to_markdown(index=False, floatfmt=".3f"), "\n",
-          "## What this cannot do\n",
-          "Every query cell here is annotated by the atlas, so this measures",
-          "the rule against *the reference's own* idea of each cell type. A",
-          "type whose HLCA annotation is itself heterogeneous -- a grab-bag --",
-          "will look unfairly treated when the annotation is what is loose.",
-          "`Rare` is excluded by default for exactly this reason.\n",
-          "The rule is checked on held-out primary cells. It says nothing about",
-          "how it behaves on a cell state absent from the atlas, which is the",
-          "case the engineered populations are actually in.\n"]
+    if v["not_assessable"]:
+        L += [f"- Seen in fewer than {v['min_folds']} folds, so **not "
+              "assessable** rather than flagged: "
+              + ", ".join(f"`{t}`" for t in v["not_assessable"]) + "\n"]
+
+    L += ["## Two explanations, and they are not the same problem\n",
+          "A non-target type can come out above nominal for two quite "
+          "different reasons, and the fix differs.\n",
+          f"In this run the median non-target type sits at **{v['floor']:.1%}** "
+          f"against a nominal {THRESHOLDS['ood_nominal_rate']:.0%}. That is the "
+          "shape of the question: a floor lifting everything, or a few types "
+          "standing above a floor near nominal. The `excess_over_floor` column "
+          "is the second quantity; the floor itself is the first.\n",
+          "**Reference density.** The OOD statistic is a k-nearest-neighbour "
+          "distance, and a k-NN distance depends on how dense the reference is "
+          "where the cell sits. The target type is capped at "
+          f"{meta['cap_target']} cells per study and every other type at "
+          f"{meta['cap_other']} -- in this run the target's reference is "
+          f"**{v['density_ratio']:.1f}x denser** than the median other type. A "
+          "cell in a sparser region has further neighbours for that reason "
+          "alone, and the threshold sits in the far tail where a modest shift "
+          "in distance becomes a large shift in exceedance. If this is the "
+          "driver, *every* non-target type should be lifted, roughly together, "
+          "and none of them is heterogeneous.\n",
+          "**Genuine heterogeneity.** A type whose cells really are more "
+          "spread out -- an activated or transitional state rather than a "
+          "settled identity -- earns a high rate honestly. If this is the "
+          "driver, the elevated types should be the ones a biologist would "
+          "name in advance, and the rest should sit near nominal.\n",
+          "### The run that separates them\n",
+          "Repeat this with equal caps, so every type is scored in an equally "
+          "dense reference:\n",
+          "```",
+          f"--max-per-study-target {meta['cap_other']} "
+          f"--max-per-study-other {meta['cap_other']} --tag {tag}_balanced",
+          "```\n",
+          "The target's own rate stays near nominal either way -- its null is "
+          "computed in whatever reference it is given, so it is calibrated by "
+          "construction. The non-target types are the readout. **If density is "
+          "the driver they converge toward nominal; if heterogeneity is, the "
+          "same types stay high.** Stated here before that run, so the answer "
+          "is read rather than chosen.\n",
+          "Note that the balanced run is a *diagnostic*, not a replacement. The "
+          "unequal caps exist because equal ones starve the target reference "
+          "and break the density the distance depends on (DESIGN trap 4). The "
+          "question is what the current caps cost, not whether to abandon "
+          "them.\n"]
+
+    if meta.get("attrib") is not None and len(meta["attrib"]):
+        a = meta["attrib"]
+        L += ["## What it costs the headline\n",
+              "The commitment made before this ran was to report the OOD "
+              "fraction *alongside* these rates rather than loosen the "
+              "threshold. Quantitatively: for each engineered population, take "
+              "the composition of the cells the rule was willing to name and "
+              "ask what OOD rate a **genuine primary culture of that "
+              "composition** would have produced, using the per-type rates "
+              "above.\n",
+              a.to_markdown(index=False, floatfmt=".3f"), "\n",
+              f"Across the populations, the rule's type-dependence accounts for "
+              f"{a['attributable_fraction'].min():.0%}-"
+              f"{a['attributable_fraction'].max():.0%} of the measured OOD "
+              "fraction. The rest is not explained by it.\n",
+              "The load-bearing assumption is that the unmatched cells, had "
+              "they been primary, would have resembled the named ones. If they "
+              "are really something more scattered than the modal off-target "
+              "type, the bound is larger. It is a bound under a stated "
+              "assumption, **not a correction**: nothing here should be "
+              "subtracted from a measured number.\n"]
+
     (outdir / f"ood_calibration_{tag}.md").write_text("\n".join(L))
 
 
@@ -273,7 +418,12 @@ def main() -> int:
     # a different rule. Defaults are 06's defaults.
     ap.add_argument("--max-per-study-target", type=int, default=800)
     ap.add_argument("--max-per-study-other", type=int, default=100)
-    ap.add_argument("--exclude-types", nargs="*", default=["Rare"])
+    ap.add_argument("--exclude-types", nargs="*", default=["Rare", "None"],
+                    help="`None` is ann_level_3's unannotated bucket -- cells "
+                         "whose finer identity the atlas does not assert. It "
+                         "can never vote for the target and an `off-target: "
+                         "None` call names nothing, so it is dropped for the "
+                         "same reason as `Rare`. MUST match analysis/06.")
     ap.add_argument("--min-cells-per-type", type=int, default=300)
     ap.add_argument("--min-studies-per-type", type=int, default=3)
     ap.add_argument("--min-target-per-study", type=int, default=100)
@@ -285,6 +435,14 @@ def main() -> int:
     ap.add_argument("--min-query-cells", type=int, default=30)
     ap.add_argument("--pca-components", type=int, default=30)
     ap.add_argument("--n-top-genes", type=int, default=2000)
+    ap.add_argument("--composition", default=None,
+                    help="composition_<tag>.csv from analysis/06. If given, the "
+                         "report carries the bound on how much of each "
+                         "engineered population's OOD fraction this rule's "
+                         "type-dependence can account for.")
+    ap.add_argument("--min-folds", type=int, default=3,
+                    help="a type seen in fewer folds than this is reported as "
+                         "not assessable rather than flagged")
     ap.add_argument("--tag", default="ood")
     ap.add_argument("--outdir", default=None)
     args = ap.parse_args()
@@ -313,24 +471,39 @@ def main() -> int:
         min_query_cells=args.min_query_cells, return_folds=True)
     print("\n" + df.to_string(index=False))
 
-    v = verdict(df, target_label)
+    v = verdict(df, target_label, min_folds=args.min_folds)
+    # Excess over the floor, which is the column that separates "lifted with
+    # everything else" from "standing above everything else".
+    df["excess_over_floor"] = df["frac_ood"] - v["floor"]
+    attrib = (attributable_fraction(df, args.composition)
+              if args.composition else None)
     print(f"\ntarget {target_label!r} OOD rate: {v['target_rate']:.1%} "
           f"(nominal {THRESHOLDS['ood_nominal_rate']:.0%})")
     for key, msg in (("unfair_types", "types the threshold is unfair to"),
                      ("unreliable_labels", "types whose label is not trustworthy"),
-                     ("leaky_types", "types leaking into the on-target call")):
+                     ("leaky_types", "types leaking into the on-target call"),
+                     ("not_assessable", f"types seen in < {args.min_folds} folds")):
         print(f"{msg}: " + (", ".join(v[key]) if v[key] else "none"))
+    print(f"reference density, target vs median other type: "
+          f"{v['density_ratio']:.1f}x")
+    if attrib is not None:
+        print("\n" + attrib.to_string(index=False))
+        attrib.to_csv(outdir / f"ood_attributable_{args.tag}.csv", index=False)
 
     df.to_csv(outdir / f"ood_calibration_{args.tag}.csv", index=False)
     folds.to_csv(outdir / f"ood_calibration_{args.tag}_folds.csv", index=False)
     try:
-        make_figure(df, outdir, args.tag, target_label)
+        make_figure(df, outdir, args.tag, target_label, floor=v["floor"],
+                    min_folds=args.min_folds)
     except ImportError:
         print("matplotlib unavailable; no figure", file=sys.stderr)
     write_report(outdir, args.tag, df, v, target_label,
                  {"n_ref": ref_M.shape[0], "n_types": len(np.unique(ref_label)),
                   "n_studies": len(np.unique(ref_study)),
-                  "ood_quantile": args.ood_quantile})
+                  "ood_quantile": args.ood_quantile,
+                  "cap_target": args.max_per_study_target,
+                  "cap_other": args.max_per_study_other,
+                  "attrib": attrib})
     print(f"\nwrote {outdir}/ood_calibration_{args.tag}.md")
     return 0
 

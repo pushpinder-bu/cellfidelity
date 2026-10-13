@@ -187,6 +187,15 @@ def ood_type_calibration(
                 "cell_type": str(t),
                 "is_target": bool(t == target_label),
                 "n_cells": int(r.n_cells),
+                # Reference cells of THIS type in THIS fold. The OOD statistic
+                # is a k-NN distance, and a k-NN distance depends on how dense
+                # the reference is where the cell sits. The target type is
+                # capped far higher than every other type (800 vs 100 per study
+                # by default, for reasons in DESIGN trap 4), so the threshold is
+                # calibrated in a dense region and applied in sparse ones.
+                # Recording this is what makes that confound visible in the
+                # table instead of being inferred from the caps.
+                "n_ref_cells": int((lab_ref == t).sum()),
                 "frac_ood": float(r.frac_ood),
                 "frac_called_target": float(r.frac_on_target),
                 # Among the cells the rule was willing to name, how often it
@@ -207,6 +216,7 @@ def ood_type_calibration(
     out = (folds.groupby(["cell_type", "is_target"], as_index=False)
                 .agg(n_folds=("fold", "nunique"),
                      n_cells=("n_cells", "mean"),
+                     n_ref_cells=("n_ref_cells", "mean"),
                      frac_ood=("frac_ood", "mean"),
                      frac_ood_sd=("frac_ood", lambda v: float(np.std(v, ddof=1))
                                   if len(v) > 1 else float("nan")),

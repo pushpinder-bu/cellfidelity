@@ -51,8 +51,29 @@ python analysis/10_ood_calibration.py \
   --vote-rule "${VOTE_RULE:-plurality}" \
   --n-repeats "${N_REPEATS:-8}" \
   --n-eval "${N_EVAL:-800}" \
+  ${COMPOSITION:+--composition "$COMPOSITION"} \
   --tag "$TAG" \
   --outdir "$OUTDIR"
+
+# The diagnostic that separates a density artefact from genuine heterogeneity:
+# equal caps, so every type is scored in an equally dense reference. Prediction
+# recorded before it was first run -- if density is the driver the non-target
+# types converge toward nominal; if heterogeneity is, the same types stay high.
+if [ -n "${BALANCED:-}" ]; then
+  echo
+  echo "=== balanced caps, as the diagnostic ==="
+  python analysis/10_ood_calibration.py \
+    --h5ad "$H5AD" \
+    --lineage "$LINEAGE" \
+    --max-per-study-target "${MAX_OTHER:-100}" \
+    --max-per-study-other  "${MAX_OTHER:-100}" \
+    --ood-quantile "${OOD_QUANTILE:-0.99}" \
+    --vote-rule "${VOTE_RULE:-plurality}" \
+    --n-repeats "${N_REPEATS:-8}" \
+    --n-eval "${N_EVAL:-800}" \
+    --tag "${TAG}_balanced" \
+    --outdir "$OUTDIR"
+fi
 
 echo
 echo "report: $OUTDIR/ood_calibration_$TAG.md"

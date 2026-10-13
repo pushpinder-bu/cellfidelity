@@ -543,3 +543,98 @@ a grab-bag looks unfairly treated when it is the annotation that is loose —
 which is why `Rare` is excluded by default. And it is a check on held-out
 primary cells; it says nothing about a cell state absent from the atlas, which
 is the case the engineered populations are actually in.
+
+### Measured, 13 Oct 2026: it is not type-neutral, and the shape says why
+
+AT2, the target, came back at **1.3%** against a nominal 1% — the machinery is
+calibrated, so the rest of the table is readable. Fifteen of twenty-two
+non-target types then cleared the pre-registered 5% ceiling, `Basal` among them
+at 11.0%.
+
+The pre-registered rule did its job. But the *shape* of the failure is not the
+one the check was written to expect:
+
+| | |
+|---|---|
+| target `AT2` | 1.3% |
+| median non-target type | **7.0%** |
+| immune types (mast, DC, B, T, mono, macro) | 4.5–7.3% |
+| `Basal`, `AT1` | 11.0%, 10.8% |
+| fibroblast / myofibroblast / activated SM | 19.3–31.2% |
+
+A per-type heterogeneity problem looks like a few named types standing above a
+floor near nominal. This is a **floor at 7% lifting everything**, with a genuine
+excess on top for one family. Mast cells, dendritic cells and B cells are not
+heterogeneous in any interesting sense and sit nowhere near AT2 in expression
+space; they have no biological reason to be at 7%.
+
+**The leading explanation is reference density, not heterogeneity.** The target
+type is capped at 800 cells per study and every other type at 100 — an 8×
+asymmetry, introduced deliberately in trap 4 because equal caps starved the
+target reference. The OOD statistic is a k-NN distance, k-NN distance depends on
+local reference density, and the threshold sits at the 99th percentile where a
+modest shift in distance becomes a large shift in exceedance. So the threshold is
+calibrated in a dense region and applied in sparse ones, and every non-target
+type is lifted together.
+
+Two observations that do not fit density alone, and belong on the record:
+
+- The fibroblast family (19–31%) is split across four `ann_level_3` labels, so
+  that *region* of the reference carries ~400 cells per study rather than 100 —
+  more density than the types at 7%, and the highest rates anyway. Activated
+  stress response and myofibroblasts are **states**, not settled identities.
+  That is heterogeneity, honestly earned.
+- `Basal` and `AT1` sit ~4 points above the floor. Some of that is likely real.
+
+**What it costs the headline.** For each engineered population, take the
+composition of the cells the rule was willing to name and ask what OOD rate a
+genuine primary culture of that composition would have produced, using these
+per-type rates:
+
+| population | observed OOD | expected if primary | attributable |
+|---|---|---|---|
+| mutant d30 | 26.5% | 5.1% | 19% |
+| corrected d30 | 33.7% | 4.2% | 12% |
+| corrected d113 | 32.5% | 4.1% | 13% |
+| mutant d113 | 25.3% | 2.3% | 9% |
+
+**Nine to nineteen per cent**, assuming generously that every off-target cell is
+basal-like. Four fifths of the OOD fraction is not explained by the rule's
+type-dependence. The finding stands; the word "nothing" needs a footnote.
+
+The honest restatement, which is what goes in any figure caption: *a quarter to
+a third of engineered cells have no match in a 23-type primary lung reference
+under a threshold calibrated on AT2, against 1.1% for a held-out primary AT2
+study and a 7% floor for primary cells of other types.*
+
+### Three fixes, and one diagnostic still to run
+
+1. `None` — `ann_level_3`'s unannotated bucket — is now excluded by default
+   alongside `Rare`, in both `06` and `10`. It can never vote for the target and
+   `off-target: None` names nothing. **This changes the reference, so `06`, `08`
+   and `10` must be re-run together and earlier numbers are not comparable.**
+2. A type seen in fewer than `--min-folds` folds is reported as *not assessable*
+   rather than flagged. The first run put `Smooth muscle FAM83D+` on the unfair
+   list from 39 cells in one fold with no standard deviation at all.
+3. `excess_over_floor` is reported beside `frac_ood`, because the floor and the
+   excess are different quantities with different fixes.
+
+Still to run: the same check with **equal caps**, which separates the two
+explanations. The target's own rate stays near nominal either way — its null is
+computed in whatever reference it is given. The non-target types are the
+readout, and the prediction is recorded here before the run: *if density is the
+driver they converge toward nominal; if heterogeneity is, the same types stay
+high.* `BALANCED=1 qsub scripts/run_ood_calibration.qsub`.
+
+The balanced run is a diagnostic, not a replacement. The unequal caps exist
+because equal ones break the density the distance depends on. The question is
+what the current caps cost, not whether to abandon them.
+
+### A separate finding in the same table
+
+`Secretory` cells are called **on-target for AT2 14.2% of the time** — real
+primary secretory cells passing the AT2 gate. That is the first measurement of
+the on-target gate's false-positive rate, it is above the pre-registered 10%
+ceiling, and it means every on-target fraction this project quotes contains some
+secretory-like contamination. It is small next to the 44–67% figures, and it is
+not zero.

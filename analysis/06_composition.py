@@ -219,6 +219,21 @@ def write_report(outdir, tag, df, paired, meta):
           "Off-target labels are only as good as the reference annotation. A",
           "cell called `off-target: X` means its neighbours were labelled X in",
           "this reference, not that it is an X.\n"]
+    if meta.get("cells_path"):
+        L += ["## Per-cell calls\n",
+              f"`{meta['cells_path']}` carries one row per engineered cell, keyed",
+              "by its original barcode, with the fraction of folds in which it",
+              "was called on-target / off-target / OOD and a consensus call.\n",
+              "To characterise the unmatched population in R:\n",
+              "```r",
+              "calls <- read.csv(\"<this file>\")",
+              "sc$consensus <- calls$consensus[match(colnames(sc), calls$cell_id)]",
+              "Idents(sc) <- sc$consensus",
+              "FindMarkers(sc, ident.1 = \"ood\", ident.2 = \"on_target\")",
+              "```\n",
+              "Restrict to `consensus_frac >= 0.75` first. A cell the reference",
+              "places differently from fold to fold is not evidence of anything,",
+              "and including it only blurs the contrast.\n"]
     (outdir / f"composition_{tag}.md").write_text("\n".join(L))
 
 
@@ -254,6 +269,11 @@ def main() -> int:
                          "enough that the on-target subset clears "
                          "--min-on-target even at a low on-target fraction.")
     ap.add_argument("--min-on-target", type=int, default=20)
+    ap.add_argument("--cell-calls", action="store_true",
+                    help="also write a per-cell table with a consensus call "
+                         "across folds, keyed by the ORIGINAL cell barcode -- "
+                         "so the OOD cells can be pulled straight back into "
+                         "Seurat for differential expression.")
     ap.add_argument("--min-target-per-study", type=int, default=100,
                     help="a study needs this many target cells before it can be "
                          "drawn as the null or the held-out query. Matches "
@@ -303,7 +323,8 @@ def main() -> int:
     tp = (meta[args.timepoint_col].astype(str).values if args.timepoint_col
           else np.full(len(meta), "all"))
 
-    line_data = {}
+    line_data, barcodes = {}, {}
+    all_ids = np.asarray(meta.index).astype(str)
     for g in pd.unique(geno):
         for t in pd.unique(tp[geno == g]):
             m = (geno == g) & (tp == t)
@@ -311,6 +332,10 @@ def main() -> int:
                 print(f"  skipping {g}/{t}: only {m.sum()} cells")
                 continue
             line_data[f"{g}_{t}"] = np.asarray(eng_M[m].todense(), dtype=np.float64)
+            # Row order inside line_data is the row order of this mask, which is
+            # what cell_index refers to. Keep the barcodes in the same order or
+            # the per-cell table points at the wrong cells.
+            barcodes[f"{g}_{t}"] = all_ids[m]
     if not line_data:
         raise SystemExit("no group had >= 50 cells")
     print(f"\npopulations: {list(line_data)}")
@@ -319,12 +344,15 @@ def main() -> int:
     mk = lambda: HVGPCA(n_components=args.pca_components,  # noqa: E731
                         n_top_genes=args.n_top_genes)
 
-    df, folds = composition_diagnostics(
+    res = composition_diagnostics(
         ref_dense, ref_study, ref_label, target_label, line_data,
         embedder_factory=mk, n_repeats=args.n_repeats, n_eval=args.n_eval,
         vote_threshold=args.vote_threshold, vote_rule=args.vote_rule,
         min_on_target=args.min_on_target,
-        min_target_per_study=args.min_target_per_study, return_folds=True)
+        min_target_per_study=args.min_target_per_study, return_folds=True,
+        return_cells=args.cell_calls)
+    df, folds = res[0], res[1]
+    cells = res[2] if args.cell_calls else None
     print("\n" + df.to_string(index=False))
 
     paired = None
@@ -352,6 +380,23 @@ def main() -> int:
 
     df.to_csv(outdir / f"composition_{args.tag}.csv", index=False)
     folds.to_csv(outdir / f"composition_{args.tag}_folds.csv", index=False)
+    if cells is not None:
+        cells["cell_id"] = [barcodes[p][i] for p, i
+                            in zip(cells["population"], cells["cell_index"])]
+        cols = ["cell_id", "population", "consensus", "consensus_frac",
+                "frac_on_target", "frac_off_target", "frac_ood",
+                "mean_target_vote", "mean_knn_distance",
+                "modal_off_target_label", "n_folds"]
+        cells = cells[cols]
+        path = outdir / f"composition_{args.tag}_cells.csv"
+        cells.to_csv(path, index=False)
+        tab = cells.groupby(["population", "consensus"]).size().unstack(fill_value=0)
+        print("\nper-cell consensus calls:")
+        print(tab.to_string())
+        unstable = float((cells["consensus_frac"] < 0.75).mean())
+        print(f"\n{unstable:.1%} of cells have a consensus below 0.75 -- the "
+              "reference cannot place them consistently across folds.")
+        print(f"wrote {path}")
     if paired is not None:
         paired["all"].to_csv(outdir / f"composition_{args.tag}_paired_all.csv", index=False)
         paired["on"].to_csv(outdir / f"composition_{args.tag}_paired_ontarget.csv", index=False)
@@ -362,7 +407,9 @@ def main() -> int:
     write_report(outdir, args.tag, df, paired,
                  {"n_ref": ref_M.shape[0], "n_studies": len(np.unique(ref_study)),
                   "n_types": len(np.unique(ref_label)), "target": target_label,
-                  "n_genes": len(shared)})
+                  "n_genes": len(shared),
+                  "cells_path": (f"composition_{args.tag}_cells.csv"
+                                 if cells is not None else None)})
     print(f"\nwrote {outdir}/composition_{args.tag}.md")
     return 0
 

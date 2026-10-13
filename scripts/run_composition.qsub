@@ -50,6 +50,7 @@ python analysis/06_composition.py \
   --max-per-study-target "${MAX_TARGET:-800}" \
   --max-per-study-other  "${MAX_OTHER:-100}" \
   --n-eval "${N_EVAL:-800}" \
+  ${CELL_CALLS:+--cell-calls} \
   --tag "$TAG" \
   --outdir "$OUTDIR"
 

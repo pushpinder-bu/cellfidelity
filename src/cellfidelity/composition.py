@@ -64,7 +64,7 @@ import pandas as pd
 from cellfidelity.metrics import empirical_fidelity, knn_distance
 from cellfidelity.offtarget import off_target_report
 
-__all__ = ["composition_diagnostics"]
+__all__ = ["composition_diagnostics", "ANCHOR"]
 
 ANCHOR = "primary (held out)"
 
@@ -89,6 +89,7 @@ def composition_diagnostics(
     min_target_per_study: int = 100,
     random_state: int = 0,
     return_folds: bool = False,
+    return_cells: bool = False,
 ):
     """On/off-target composition and on-target-only fidelity, per population.
 
@@ -105,9 +106,24 @@ def composition_diagnostics(
     target_label
         The intended type, as it appears in ``reference_label``.
 
+    return_cells
+        Also return a per-cell table: for every engineered cell, in how many
+        folds it was called on-target / off-target / OOD, its mean target vote,
+        and a consensus call.
+
+        The per-cell pass deliberately scores the **whole** population in every
+        fold rather than the ``n_eval`` subsample the summary uses. Subsampling
+        is fine for a median but useless per cell: with 800 of 2,853 cells drawn
+        per fold, the average cell would appear in about two folds and its
+        "consensus" would be two coin flips. Scoring all of them costs one extra
+        neighbour query per population per fold and makes every cell's call
+        reproducible across the full fold set. The summary statistics are
+        unaffected, so they stay comparable to runs made without this.
+
     Returns
     -------
-    pd.DataFrame, or (pd.DataFrame, pd.DataFrame) when ``return_folds``
+    pd.DataFrame, optionally followed by the per-fold table (``return_folds``)
+    and the per-cell table (``return_cells``), in that order.
     """
     A = np.asarray(reference_counts_or_X)
     study = np.asarray(reference_study)
@@ -153,6 +169,7 @@ def composition_diagnostics(
         return M if len(M) <= n else M[rng.choice(len(M), size=n, replace=False)]
 
     rows: list[dict] = []
+    cell_rows: list[pd.DataFrame] = []
     scale_ratios: list[float] = []
     skipped: dict[str, int] = {}
 
@@ -218,6 +235,26 @@ def composition_diagnostics(
         queries = {ANCHOR: _sub(X_held, n_eval)}
         for name, Q in line_data.items():
             queries[name] = _sub(tf(np.asarray(Q)), n_eval)
+
+        if return_cells:
+            # Whole population, every fold -- see the return_cells docstring.
+            for name, Q in line_data.items():
+                Xfull = tf(np.asarray(Q))
+                rc = off_target_report(
+                    Xfull, X_ref, lab_ref, target_label, d_null=d_null_multi,
+                    ood_quantile=ood_quantile, k=k, metric=m,
+                    vote_threshold=vote_threshold, vote_rule=vote_rule,
+                )
+                pc = rc.per_cell
+                cell_rows.append(pd.DataFrame({
+                    "population": name,
+                    "cell_index": np.arange(len(pc)),
+                    "fold": fold,
+                    "call": pc["call"].to_numpy(),
+                    "target_vote": pc["target_vote_fraction"].to_numpy(),
+                    "majority_label": pc["majority_label"].to_numpy(),
+                    "knn_distance": pc["mean_knn_distance"].to_numpy(),
+                }))
 
         for name, Xq in queries.items():
             r = off_target_report(
@@ -294,4 +331,53 @@ def composition_diagnostics(
     out["_anchor"] = out["population"] != ANCHOR
     out = (out.sort_values(["_anchor", "frac_on_target"], ascending=[True, True])
               .drop(columns="_anchor").reset_index(drop=True))
-    return (out, folds) if return_folds else out
+
+    result: list = [out]
+    if return_folds:
+        result.append(folds)
+    if return_cells:
+        result.append(_consensus_cells(pd.concat(cell_rows, ignore_index=True)))
+    return result[0] if len(result) == 1 else tuple(result)
+
+
+def _consensus_cells(cells: pd.DataFrame) -> pd.DataFrame:
+    """Collapse per-fold calls into one row per cell.
+
+    A cell called OOD in 8 of 8 folds and one called OOD in 3 of 8 are different
+    objects, and a single fold's verdict cannot tell them apart. ``consensus``
+    is the modal call and ``consensus_frac`` says how dominant it was; anything
+    below about 0.75 is a cell the reference cannot place consistently, which is
+    itself worth knowing before it is handed to a differential expression test.
+    """
+    g = cells.groupby(["population", "cell_index"], sort=False)
+    out = g.agg(
+        n_folds=("fold", "nunique"),
+        mean_target_vote=("target_vote", "mean"),
+        mean_knn_distance=("knn_distance", "mean"),
+    ).reset_index()
+
+    share = (cells.groupby(["population", "cell_index", "call"]).size()
+                  .unstack("call", fill_value=0))
+    share = share.div(share.sum(axis=1), axis=0)
+    for col in ("on_target", "off_target", "ood"):
+        if col not in share:
+            share[col] = 0.0
+    share = share[["on_target", "off_target", "ood"]].rename(
+        columns=lambda c: f"frac_{c}").reset_index()
+    out = out.merge(share, on=["population", "cell_index"])
+
+    calls = ["on_target", "off_target", "ood"]
+    arr = out[[f"frac_{c}" for c in calls]].to_numpy()
+    out["consensus"] = [calls[i] for i in arr.argmax(axis=1)]
+    out["consensus_frac"] = arr.max(axis=1)
+
+    # Modal off-target destination, for the cells that have one.
+    off = cells[cells["call"] == "off_target"]
+    if len(off):
+        modal = (off.groupby(["population", "cell_index"])["majority_label"]
+                    .agg(lambda v: v.value_counts().index[0])
+                    .rename("modal_off_target_label").reset_index())
+        out = out.merge(modal, on=["population", "cell_index"], how="left")
+    else:
+        out["modal_off_target_label"] = pd.NA
+    return out

@@ -207,3 +207,53 @@ def test_thin_studies_are_not_drawn_as_null_or_holdout():
     assert folds["fold"].nunique() == 8, folds["fold"].nunique()
     # and the thin study's AT1 cells were still available to the reference
     assert (label == "AT1").sum() == 5 * n_per
+
+
+def test_per_cell_consensus_tracks_the_right_cells():
+    """cell_index must address the cell it claims to, in every fold.
+
+    The whole value of the per-cell table is that a barcode can be carried back
+    into Seurat. An off-by-one or a reordering between folds would produce a
+    differential expression test on the wrong cells, with nothing downstream to
+    catch it -- so the test builds a population whose first half is genuinely
+    AT2 and second half genuinely AT1, and requires the calls to respect that
+    split.
+    """
+    import numpy as np
+
+    from cellfidelity.composition import composition_diagnostics
+
+    rng = np.random.default_rng(5)
+    X, study, label = _reference(rng)
+    dim = X.shape[1]
+    at1 = np.r_[12.0, np.zeros(dim - 1)]
+
+    n = 120
+    mixed = np.vstack([rng.normal(size=(n, dim)),              # first half: AT2
+                       rng.normal(size=(n, dim)) + at1])       # second half: AT1
+    out = composition_diagnostics(
+        X, study, label, "AT2", {"mixed": mixed}, metric="euclidean",
+        n_repeats=4, n_eval=200, return_cells=True)
+    summary, cells = out[0], out[1]
+
+    assert len(cells) == 2 * n, len(cells)
+    assert set(cells["cell_index"]) == set(range(2 * n))
+    # every cell scored in every fold, because return_cells skips subsampling
+    assert (cells["n_folds"] == 4).all()
+
+    first = cells[cells["cell_index"] < n]
+    second = cells[cells["cell_index"] >= n]
+    assert (first["consensus"] == "on_target").mean() > 0.9
+    assert (second["consensus"] == "on_target").mean() < 0.1
+    # and the AT1 half should be labelled as such where it is called off-target
+    off = second[second["consensus"] == "off_target"]
+    if len(off):
+        assert (off["modal_off_target_label"] == "AT1").mean() > 0.8
+
+    # consensus_frac is a fraction of folds, so it must be in (0, 1]
+    assert cells["consensus_frac"].between(1 / 4, 1.0).all()
+    # the summary is unchanged by asking for cells
+    plain = composition_diagnostics(
+        X, study, label, "AT2", {"mixed": mixed}, metric="euclidean",
+        n_repeats=4, n_eval=200)
+    assert np.allclose(plain["frac_on_target"], summary["frac_on_target"])

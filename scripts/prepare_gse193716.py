@@ -1,0 +1,167 @@
+"""Turn GSE193716's per-sample CellRanger .h5 files into the export layout
+``cellfidelity.io.load_engineered`` reads.
+
+Why a script rather than a note
+-------------------------------
+The three arms in this series are the point -- fresh primary AEC2, the cultured
+progeny of the same donors, and iAEC2 -- and which file is which arm is the one
+thing that cannot be guessed. The mapping is therefore an explicit TSV that the
+user writes after reading the GSM titles, and this script fails loudly if it is
+incomplete. A silent mis-assignment here would invert the result.
+
+QC
+--
+Deliberately minimal and stated, not tuned. Cells below ``--min-genes`` or above
+``--max-mito`` are dropped. Nothing else: no doublet call, no normalisation, no
+gene filtering. The composition machinery downstream classifies every cell
+against a 23-type primary reference, so a contaminating population shows up as
+off-target rather than as a silent shift in a median -- which is the whole
+reason that readout exists, and a reason not to pre-clean the input into
+agreement.
+
+The one asymmetry worth knowing about: three of the seven libraries were sorted
+(EPCAM+ or live) and the others were not. Sorting is part of the arm, not
+something this script can undo, and it belongs in any caption.
+
+Usage
+-----
+    python scripts/prepare_gse193716.py \\
+        --dir data/GSE193716 --arms data/GSE193716/arms.tsv \\
+        --outdir data/gse193716_export
+"""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+ARMS = {"primary_fresh", "primary_cultured", "iAEC2"}
+
+
+def read_arms(path: Path) -> pd.DataFrame:
+    rows = []
+    for ln, raw in enumerate(path.read_text().splitlines(), 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = [p.strip() for p in line.split("\t")]
+        if len(parts) < 2:
+            raise SystemExit(
+                f"{path}:{ln}: need at least file<TAB>arm, got {raw!r}. "
+                "Columns are file, arm, sample, donor.")
+        f, arm = parts[0], parts[1]
+        sample = parts[2] if len(parts) > 2 and parts[2] else Path(f).stem
+        donor = parts[3] if len(parts) > 3 and parts[3] else ""
+        if arm not in ARMS:
+            raise SystemExit(
+                f"{path}:{ln}: arm {arm!r} is not one of {sorted(ARMS)}. The "
+                "three-arm decomposition is the point of this dataset; an arm "
+                "this script does not recognise would silently become a fourth "
+                "population.")
+        rows.append({"file": f, "arm": arm, "sample": sample, "donor": donor})
+    df = pd.DataFrame(rows)
+    if df.empty:
+        raise SystemExit(f"{path} has no entries")
+    missing = ARMS - set(df["arm"])
+    if missing:
+        raise SystemExit(
+            f"{path} has no file for {sorted(missing)}. Every arm must be "
+            "present: the decomposition is a difference between arms, and with "
+            "one missing there is nothing to subtract.")
+    dup = df["sample"][df["sample"].duplicated()].tolist()
+    if dup:
+        raise SystemExit(f"duplicate sample names: {dup}")
+    return df
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="GSE193716 -> engineered export layout")
+    ap.add_argument("--dir", required=True, help="directory holding the .h5 files")
+    ap.add_argument("--arms", required=True, help="TSV: file, arm, sample, donor")
+    ap.add_argument("--outdir", required=True)
+    ap.add_argument("--min-genes", type=int, default=500)
+    ap.add_argument("--max-mito", type=float, default=0.20)
+    ap.add_argument("--min-cells-per-sample", type=int, default=100)
+    args = ap.parse_args()
+
+    import scanpy as sc
+    import scipy.io as sio
+    import scipy.sparse as sp
+
+    src = Path(args.dir)
+    arms = read_arms(Path(args.arms))
+    print(arms.to_string(index=False))
+    print()
+
+    mats, metas, gene_ref = [], [], None
+    for r in arms.itertuples():
+        f = src / r.file
+        if not f.exists():
+            raise SystemExit(f"{f} does not exist")
+        a = sc.read_10x_h5(f)
+        a.var_names_make_unique()
+        X = sp.csr_matrix(a.X)
+        genes = np.asarray(a.var_names).astype(str)
+
+        n_genes = np.asarray((X > 0).sum(axis=1)).ravel()
+        total = np.asarray(X.sum(axis=1)).ravel()
+        mito = np.array([g.upper().startswith("MT-") for g in genes])
+        mito_frac = (np.asarray(X[:, mito].sum(axis=1)).ravel() /
+                     np.maximum(total, 1.0)) if mito.any() else np.zeros(X.shape[0])
+        keep = (n_genes >= args.min_genes) & (mito_frac <= args.max_mito)
+        print(f"{r.sample:>24}  {X.shape[0]:>6,} cells -> {int(keep.sum()):>6,} "
+              f"after QC ({args.min_genes}+ genes, mito <= {args.max_mito:.0%})")
+        if keep.sum() < args.min_cells_per_sample:
+            raise SystemExit(
+                f"{r.sample} keeps only {int(keep.sum())} cells. Either the QC "
+                "is wrong for this library or the file is not what the mapping "
+                "says it is -- check before lowering the threshold.")
+
+        if gene_ref is None:
+            gene_ref = genes
+        elif not np.array_equal(gene_ref, genes):
+            # Same CellRanger reference across one batch is the expected case;
+            # if it is not true, intersecting silently would change the feature
+            # space between arms, which is exactly the kind of difference this
+            # project exists to not confuse with biology.
+            raise SystemExit(
+                f"{r.sample} has a different feature list from the first file "
+                f"({len(genes):,} vs {len(gene_ref):,}). Do not intersect "
+                "silently -- find out why they differ first.")
+
+        mats.append(X[keep])
+        metas.append(pd.DataFrame({
+            "cell_id": [f"{r.sample}:{b}" for b in
+                        np.asarray(a.obs_names).astype(str)[keep]],
+            "arm": r.arm, "sample": r.sample, "donor": r.donor,
+            "n_genes": n_genes[keep], "n_umi": total[keep],
+            "mito_frac": mito_frac[keep],
+        }))
+
+    M = sp.vstack(mats).tocsr()
+    meta = pd.concat(metas, ignore_index=True)
+    out = Path(args.outdir)
+    out.mkdir(parents=True, exist_ok=True)
+
+    # load_engineered reads genes x cells, as Seurat writes it.
+    sio.mmwrite(str(out / "counts.mtx"), M.T.tocoo())
+    (out / "features.tsv").write_text("\n".join(gene_ref) + "\n")
+    (out / "barcodes.tsv").write_text("\n".join(meta["cell_id"]) + "\n")
+    meta.to_csv(out / "metadata.csv", index=False)
+
+    print(f"\n{M.shape[0]:,} cells x {M.shape[1]:,} genes -> {out}")
+    print(meta.groupby(["arm", "sample"]).size().to_string())
+    print("\nDepth by arm -- read this before reading any fidelity number:")
+    print(meta.groupby("arm")[["n_umi", "n_genes"]].median().to_string())
+    print("\nNext:")
+    print(f"  python analysis/06_composition.py --h5ad <HLCA> --engineered {out} \\")
+    print("      --lineage AT2 --genotype-col arm --timepoint-col sample \\")
+    print(f"      --cell-calls --tag gse193716 --outdir results/gse193716")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

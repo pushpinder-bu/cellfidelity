@@ -15,7 +15,7 @@ from typing import Protocol, runtime_checkable
 
 import numpy as np
 
-__all__ = ["Embedder", "HVGPCA", "Precomputed", "SCTOPAdapter"]
+__all__ = ["Embedder", "HVGPCA", "RankPCA", "Precomputed", "SCTOPAdapter"]
 
 
 @runtime_checkable
@@ -82,6 +82,100 @@ class HVGPCA:
             raise RuntimeError("call fit() on the reference before transform()")
         logx = self._normalise(counts)
         sub = logx[:, self._gene_idx]
+        return self._pca.transform((sub - self._mean) / self._std)
+
+    def fit_transform(self, counts: np.ndarray) -> np.ndarray:
+        return self.fit(counts).transform(counts)
+
+
+class RankPCA:
+    """Rank-of-gene-within-cell, then PCA. A depth-invariant baseline.
+
+    Why
+    ---
+    Every readout in this project is computed on CP10K + log1p counts, and CP10K
+    equalises library *size* but not *detection*: a deeper library finds more
+    genes at low abundance, which changes the shape of a cell's profile in ways
+    total-count scaling does not undo. In GSE160801 the two arms differ by 33%
+    in median UMI, and that confound has been argued down (the effect holds
+    while the depth difference flips sign between timepoints) without being
+    ruled out.
+
+    A cell's *rank order* of genes is far less sensitive to that. This is the
+    representation behind Cell2Sentence (van Dijk lab) -- a cell as its genes
+    listed highest-expressed first -- taken on its own, without the language
+    model. The interesting property there is the rank encoding, which is cheap,
+    has no pretrained weights and therefore no atlas-leakage question, no
+    anisotropic hidden space to degenerate the null scale, and no truncation
+    beyond the one chosen here.
+
+    How
+    ---
+    Within each cell, genes are ranked by expression and the top ``k_top`` get a
+    linearly decaying score; everything else, and every gene the cell does not
+    express at all, gets zero. Then the HVG+PCA treatment: top-variance genes,
+    z-score, PCA fit on the reference only.
+
+    The zero handling is the part that matters. Most genes are absent from any
+    given cell, so ranking *all* genes puts a huge arbitrary tie block in the
+    middle of the vector and the representation becomes mostly noise about which
+    undetected gene happened to sort first. Scoring only expressed genes keeps
+    the encoding about what the cell is doing.
+
+    Known limitation: ties among equally-expressed genes are broken arbitrarily
+    by the sort. At low counts many genes share a value, so the tail of the
+    top-``k_top`` list carries some arbitrariness. Raising ``k_top`` past the
+    typical number of detected genes buys nothing and adds that noise.
+    """
+
+    name = "rank_pca"
+    metric = "euclidean"
+
+    def __init__(self, n_components: int = 30, n_top_genes: int = 2000,
+                 k_top: int = 1000):
+        self.n_components = n_components
+        self.n_top_genes = n_top_genes
+        self.k_top = k_top
+        self._gene_idx: np.ndarray | None = None
+        self._mean: np.ndarray | None = None
+        self._std: np.ndarray | None = None
+        self._pca = None
+
+    def _rank_score(self, counts: np.ndarray) -> np.ndarray:
+        counts = np.asarray(counts, dtype=np.float64)
+        n, g = counts.shape
+        k = min(self.k_top, g)
+        # Descending sort -> position 0 is the highest-expressed gene.
+        order = np.argsort(-counts, axis=1)
+        pos = np.empty((n, g), dtype=np.int32)
+        np.put_along_axis(pos, order, np.arange(g, dtype=np.int32)[None, :], axis=1)
+        score = np.maximum(0.0, float(k) - pos)
+        # A gene the cell does not express has no rank worth recording, however
+        # the tie-break happened to sort it.
+        score[counts <= 0] = 0.0
+        return score / float(k)
+
+    def fit(self, counts: np.ndarray) -> "RankPCA":
+        from sklearn.decomposition import PCA
+
+        X = self._rank_score(counts)
+        variances = X.var(axis=0)
+        n_top = min(self.n_top_genes, X.shape[1])
+        self._gene_idx = np.argsort(variances)[::-1][:n_top]
+        sub = X[:, self._gene_idx]
+        self._mean = sub.mean(axis=0)
+        std = sub.std(axis=0)
+        std[std == 0] = 1.0
+        self._std = std
+        self._pca = PCA(n_components=min(self.n_components, *sub.shape)).fit(
+            (sub - self._mean) / self._std
+        )
+        return self
+
+    def transform(self, counts: np.ndarray) -> np.ndarray:
+        if self._pca is None:
+            raise RuntimeError("call fit() on the reference before transform()")
+        sub = self._rank_score(counts)[:, self._gene_idx]
         return self._pca.transform((sub - self._mean) / self._std)
 
     def fit_transform(self, counts: np.ndarray) -> np.ndarray:

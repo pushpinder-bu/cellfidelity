@@ -28,6 +28,10 @@ H5AD=${H5AD:?set H5AD to the HLCA .h5ad path}
 ENG=${ENG:?set ENG to the directory written by scripts/seurat_export.R}
 TAG=${TAG:-sftpc_i73t}
 OUTDIR=${OUTDIR:-results/v3_$TAG}
+# On by default: the per-cell table is what analysis/09 draws the identity map
+# from, and the map is the figure anyone outside this repo actually reads. Set
+# CELL_CALLS= (empty) to skip it.
+CELL_CALLS=${CELL_CALLS-1}
 
 export OMP_NUM_THREADS=${NSLOTS:-4}
 export OPENBLAS_NUM_THREADS=$OMP_NUM_THREADS
@@ -53,6 +57,17 @@ python analysis/06_composition.py \
   ${CELL_CALLS:+--cell-calls} \
   --tag "$TAG" \
   --outdir "$OUTDIR"
+
+if [ -n "${CELL_CALLS:-}" ]; then
+  echo
+  echo "=== identity map ==="
+  python analysis/09_identity_map.py \
+    --cells "$OUTDIR/composition_${TAG}_cells.csv" \
+    --containment "${CONTAINMENT:-0.95}" \
+    ${ORDER:+--order $ORDER} \
+    --tag "$TAG" \
+    --outdir "$OUTDIR"
+fi
 
 echo
 echo "report: $OUTDIR/composition_$TAG.md"

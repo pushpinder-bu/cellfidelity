@@ -111,6 +111,21 @@ def composition_diagnostics(
         folds it was called on-target / off-target / OOD, its mean target vote,
         and a consensus call.
 
+        The held-out primary control is scored per cell as well, under the
+        population name ``ANCHOR``. Without it the per-cell table has no scale:
+        a cloud of engineered cells at some coordinate means nothing until real
+        primary cells have been put on the same axes by the same code. Its
+        ``cell_index`` is the row index into the reference array, so a control
+        cell keeps its identity across the folds in which its study is the
+        held-out one.
+
+        Each cell also carries ``null_percentile``: where its distance to the
+        reference falls among the distances achieved by genuine primary cells
+        from an unseen study, in that fold. Raw distances cannot be averaged
+        across folds -- every fold fits its own embedding, so they are not on
+        one scale -- but the percentile is calibrated inside its fold before
+        averaging, and is what makes the per-cell table plottable.
+
         The per-cell pass deliberately scores the **whole** population in every
         fold rather than the ``n_eval`` subsample the summary uses. Subsampling
         is fine for a median but useless per cell: with 800 of 2,853 cells drawn
@@ -238,22 +253,30 @@ def composition_diagnostics(
 
         if return_cells:
             # Whole population, every fold -- see the return_cells docstring.
-            for name, Q in line_data.items():
-                Xfull = tf(np.asarray(Q))
+            # The control goes first and through the identical call: the gate a
+            # reader draws on this table is only honest if the cells defining it
+            # were classified by the same code as the cells being judged.
+            per_cell_pops = [(ANCHOR, X_held, np.flatnonzero(held_mask))]
+            per_cell_pops += [(name, tf(np.asarray(Q)), None)
+                              for name, Q in line_data.items()]
+            for name, Xfull, idx in per_cell_pops:
                 rc = off_target_report(
                     Xfull, X_ref, lab_ref, target_label, d_null=d_null_multi,
                     ood_quantile=ood_quantile, k=k, metric=m,
                     vote_threshold=vote_threshold, vote_rule=vote_rule,
                 )
                 pc = rc.per_cell
+                d_cell = pc["mean_knn_distance"].to_numpy()
                 cell_rows.append(pd.DataFrame({
                     "population": name,
-                    "cell_index": np.arange(len(pc)),
+                    "cell_index": (np.arange(len(pc)) if idx is None else idx),
                     "fold": fold,
                     "call": pc["call"].to_numpy(),
                     "target_vote": pc["target_vote_fraction"].to_numpy(),
                     "majority_label": pc["majority_label"].to_numpy(),
-                    "knn_distance": pc["mean_knn_distance"].to_numpy(),
+                    "knn_distance": d_cell,
+                    # Calibrated within the fold, so it survives averaging.
+                    "null_percentile": empirical_fidelity(d_cell, d_null_multi),
                 }))
 
         for name, Xq in queries.items():
@@ -354,6 +377,7 @@ def _consensus_cells(cells: pd.DataFrame) -> pd.DataFrame:
         n_folds=("fold", "nunique"),
         mean_target_vote=("target_vote", "mean"),
         mean_knn_distance=("knn_distance", "mean"),
+        null_percentile=("null_percentile", "mean"),
     ).reset_index()
 
     share = (cells.groupby(["population", "cell_index", "call"]).size()

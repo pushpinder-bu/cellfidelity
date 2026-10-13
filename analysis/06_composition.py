@@ -221,12 +221,22 @@ def write_report(outdir, tag, df, paired, meta):
           "this reference, not that it is an X.\n"]
     if meta.get("cells_path"):
         L += ["## Per-cell calls\n",
-              f"`{meta['cells_path']}` carries one row per engineered cell, keyed",
-              "by its original barcode, with the fraction of folds in which it",
-              "was called on-target / off-target / OOD and a consensus call.\n",
+              f"`{meta['cells_path']}` carries one row per cell, with the",
+              "fraction of folds in which it was called on-target / off-target",
+              "/ OOD, a consensus call, and `null_percentile` -- where its",
+              "distance to the reference fell among the distances achieved by",
+              "genuine primary cells from an unseen study, calibrated within",
+              "each fold before averaging. Raw `mean_knn_distance` is averaged",
+              "across folds that each fit their own embedding, so it is on no",
+              "single scale; use the percentile for anything quantitative.\n",
+              f"The held-out primary control is in the table too, as",
+              f"`{ANCHOR}`, keyed `primary_ref:<row>` rather than by a barcode.",
+              "It is what `analysis/09_identity_map.py` draws the gate from.",
+              "Filter it out before matching back into Seurat.\n",
               "To characterise the unmatched population in R:\n",
               "```r",
               "calls <- read.csv(\"<this file>\")",
+              "calls <- calls[calls$population != \"primary (held out)\", ]",
               "sc$consensus <- calls$consensus[match(colnames(sc), calls$cell_id)]",
               "Idents(sc) <- sc$consensus",
               "FindMarkers(sc, ident.1 = \"ood\", ident.2 = \"on_target\")",
@@ -381,11 +391,16 @@ def main() -> int:
     df.to_csv(outdir / f"composition_{args.tag}.csv", index=False)
     folds.to_csv(outdir / f"composition_{args.tag}_folds.csv", index=False)
     if cells is not None:
-        cells["cell_id"] = [barcodes[p][i] for p, i
-                            in zip(cells["population"], cells["cell_index"])]
+        # Engineered cells keep their original barcode so they can go straight
+        # back into Seurat. The held-out primary control has no barcode here --
+        # it is a row of the reference matrix -- so it is keyed by that row
+        # index, which is stable across folds and obviously not a barcode.
+        cells["cell_id"] = [
+            f"primary_ref:{i}" if p == ANCHOR else barcodes[p][i]
+            for p, i in zip(cells["population"], cells["cell_index"])]
         cols = ["cell_id", "population", "consensus", "consensus_frac",
                 "frac_on_target", "frac_off_target", "frac_ood",
-                "mean_target_vote", "mean_knn_distance",
+                "mean_target_vote", "null_percentile", "mean_knn_distance",
                 "modal_off_target_label", "n_folds"]
         cells = cells[cols]
         path = outdir / f"composition_{args.tag}_cells.csv"

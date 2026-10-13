@@ -35,6 +35,9 @@ conda activate /restricted/projectnb/crem-bioinfo/tools/condaenv/envs/cellfideli
 MODE=${1:-${MODE:-export}}
 EXPORT_DIR=${EXPORT_DIR:-data/embed_sftpc}
 TAG=${TAG:-uce}
+# On by default in score mode: the per-cell table feeds analysis/09,
+# which is the figure. Set CELL_CALLS= (empty) to skip it.
+CELL_CALLS=${CELL_CALLS-1}
 
 H5AD=/restricted/projectnb/crem-bioinfo/reference_data/HLCA/hlca_core_healthy_584944.h5ad \
 ENG=data/sftpc_export
@@ -74,7 +77,14 @@ case "$MODE" in
       --n-eval "${N_EVAL:-800}" \
       ${COMPARE_DYNAMIC:+--compare-dynamic "$COMPARE_DYNAMIC"} \
       ${COMPARE_COMPOSITION:+--compare-composition "$COMPARE_COMPOSITION"} \
+      ${CELL_CALLS:+--cell-calls} \
       --outdir "${OUTDIR:-results/frozen_$TAG}"
+    if [ -n "${CELL_CALLS:-}" ]; then
+      python analysis/09_identity_map.py \
+        --cells "${OUTDIR:-results/frozen_$TAG}/composition_${TAG}_cells.csv" \
+        ${ORDER:+--order $ORDER} \
+        --tag "$TAG" --outdir "${OUTDIR:-results/frozen_$TAG}"
+    fi
     ;;
   *)
     echo "unknown mode '$MODE' (use: export | score)" >&2; exit 2 ;;

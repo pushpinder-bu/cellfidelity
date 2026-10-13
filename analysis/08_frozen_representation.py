@@ -133,6 +133,11 @@ def main() -> int:
     ap.add_argument("--compare-composition", default=None,
                     help="composition_*.csv from analysis/06")
     ap.add_argument("--reference-name", default="HVG+PCA")
+    ap.add_argument("--cell-calls", action="store_true",
+                    help="also write the per-cell table analysis/09 draws the "
+                         "identity map from. The same cells in a frozen "
+                         "representation and in HVG+PCA give two maps that can "
+                         "be put side by side.")
     ap.add_argument("--outdir", default=None)
     args = ap.parse_args()
 
@@ -159,7 +164,12 @@ def main() -> int:
     ref_label = obs.loc[is_ref, "cell_type"].astype(str).to_numpy()
 
     pops = [p for p in pd.unique(obs.loc[~is_ref, "population"]) if p]
-    line_data = {p: X[(~is_ref) & (obs["population"] == p).to_numpy()] for p in pops}
+    pop_mask = {p: (~is_ref) & (obs["population"] == p).to_numpy() for p in pops}
+    line_data = {p: X[pop_mask[p]] for p in pops}
+    # Row order inside line_data is the row order of this mask; keep the ids in
+    # the same order or the per-cell table points at the wrong cells.
+    bc = {p: obs.loc[pop_mask[p], "cell_id"].astype(str).to_numpy() for p in pops}
+    ref_ids = obs.loc[is_ref, "cell_id"].astype(str).to_numpy()
     print(f"populations: {pops}")
 
     outdir = Path(args.outdir or f"results/frozen_{args.tag}")
@@ -178,11 +188,14 @@ def main() -> int:
     # --- composition, multi-type reference: mirrors analysis/06 -------------
     print(f"\n[2/2] composition diagnostics against {len(X_ref_all):,} cells, "
           f"{len(np.unique(ref_label))} types")
-    comp, comp_folds = composition_diagnostics(
+    comp_res = composition_diagnostics(
         X_ref_all, ref_study, ref_label, target_label, line_data,
         embedder_factory=None, metric=args.metric, n_repeats=args.n_repeats,
         n_eval=args.n_eval, min_on_target=args.min_on_target,
-        min_target_per_study=args.min_target_per_study, return_folds=True)
+        min_target_per_study=args.min_target_per_study, return_folds=True,
+        return_cells=args.cell_calls)
+    comp, comp_folds = comp_res[0], comp_res[1]
+    comp_cells = comp_res[2] if args.cell_calls else None
     print(comp.to_string(index=False))
 
     paired = None
@@ -209,6 +222,19 @@ def main() -> int:
     comp.to_csv(outdir / f"composition_{args.tag}.csv", index=False)
     dyn_folds.to_csv(outdir / f"dynamic_range_{args.tag}_folds.csv", index=False)
     comp_folds.to_csv(outdir / f"composition_{args.tag}_folds.csv", index=False)
+    if comp_cells is not None:
+        comp_cells["cell_id"] = [
+            ref_ids[i] if q == ANCHOR else bc[q][i]
+            for q, i in zip(comp_cells["population"], comp_cells["cell_index"])]
+        cols = ["cell_id", "population", "consensus", "consensus_frac",
+                "frac_on_target", "frac_off_target", "frac_ood",
+                "mean_target_vote", "null_percentile", "mean_knn_distance",
+                "modal_off_target_label", "n_folds"]
+        path = outdir / f"composition_{args.tag}_cells.csv"
+        comp_cells[cols].to_csv(path, index=False)
+        print(f"\nwrote {path} -- draw it with:")
+        print(f"  python analysis/09_identity_map.py --cells {path} "
+              f"--tag {args.tag} --outdir {outdir}")
     if paired:
         paired["all"].to_csv(outdir / f"paired_all_{args.tag}.csv", index=False)
         paired["on"].to_csv(outdir / f"paired_ontarget_{args.tag}.csv", index=False)

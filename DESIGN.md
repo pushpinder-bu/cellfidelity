@@ -418,3 +418,64 @@ studies -- which is plausible, given clone-to-clone variation on top of
 differentiation batch -- the real power is worse than this table says. The
 numbers are therefore an optimistic bound until line-level variance is measured
 directly from the engineered data, which is what the crossed design does.
+
+## Showing it: the identity map
+
+Every readout above is a table. Tables are the right object to argue from and
+the wrong object to hand a bench scientist, who reads flow plots for a living.
+`analysis/09_identity_map.py` draws the composition decomposition in that
+grammar: one dot per cell, a gate drawn on a control, and the fraction of each
+population inside the gate.
+
+The control is a **held-out primary study** -- real primary cells of the target
+type from labs that contributed nothing to the reference they are scored
+against -- pushed through the identical classifier on every fold. The gate is
+the 95% containment contour of those control cells. The headline is then the
+number a flow panel reports: *what fraction of this sample falls inside the
+gate drawn on the control*. It is not a new statistic. It is `frac_on_target`
+and the null percentile, drawn.
+
+Three decisions in it are load-bearing.
+
+**The y axis is a percentile, not a distance.** Each fold fits its own
+embedding, so raw k-NN distances from different folds are not on one scale and
+averaging them across folds mixes units -- the same mistake trap 6 caught in
+`n_spreads`. Each cell's distance is converted to its percentile against that
+fold's own null *before* averaging. The axis then means one thing everywhere:
+50% is an unremarkable primary cell from an unseen lab, 1% is further from the
+reference than 99 out of 100 of them. Plotted on a log axis, as a flow plot
+would be.
+
+**The gate is fitted in logit space.** Both axes are bounded fractions and both
+pile against a bound -- the control's identity vote at 1.0, the engineered
+cells' percentile at the floor. A Gaussian kernel on bounded piled-up data
+leaks across the boundary and the contour comes out wrong. The kernel is fitted
+on logit-transformed coordinates and the contour mapped back.
+
+**The control is scored per cell, by the same code, in the same call.** This is
+the fairness rule from `composition.py` applied to the picture: a gate is only
+honest if the cells defining it were classified by the classifier that judges
+everything else. `composition_diagnostics(return_cells=True)` therefore emits
+the anchor as a population in its own right, keyed by reference row index.
+
+### What the figure cannot carry
+
+The gate is two-dimensional, so a cell inside it is indistinguishable from
+primary *on these two axes*, not a primary cell. The gate is a density estimate
+and carries no error bar; nothing in the figure is a test. The error bars for
+this comparison remain the paired within-fold table, and that table is still
+what the argument rests on -- the map is how to show it, not what to claim from
+it.
+
+One asymmetry is worth stating in any caption. Engineered cells are scored in
+every fold; a control cell is scored only in the folds where its own study is
+held out, so its coordinates are averaged over fewer folds and its cloud is, if
+anything, slightly wider than matched averaging would give. That makes the gate
+generous and every engineered percentage conservative, which is the direction
+to err in.
+
+A guard fires when more than 80% of control cells sit at an identity vote of
+1.0: the gate then has no width on x and the figure is reading the percentile
+axis alone. That is the expected behaviour against a reference of few,
+well-separated types, and a sign of a reference that is not posing a real
+classification question.

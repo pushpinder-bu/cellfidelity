@@ -1201,3 +1201,53 @@ share of on-target cells below the floor is 0.2% and 1.1% against 2.5%. It
 cannot resolve the culture step at all now. Only `iAEC2` stands out, at 28.0%.
 Use `n_spreads` for both steps here and quote the floor fraction only for the
 engineered arm.
+
+## The ladder, across three depth treatments: confirmed
+
+| paired, on-target | as sequenced | thinned to 20,000 | thinned to 4,308 (auto) |
+|---|---|---|---|
+| **cultured − fresh** | +0.220 ± 0.139, **1/8 against** | **+0.399 ± 0.196, 0/8** | **+0.282 ± 0.145, 0/8** |
+| **iAEC2 − cultured** | +0.399 ± 0.207, 0/8 | +0.627 ± 0.212, 0/8 (7 folds) | +0.694 ± 0.231, 0/8 (7 folds) |
+| culture's share | 36% | 39% | 29% |
+
+Both steps are positive in all three, and **unanimous across folds in both
+depth-controlled runs**. The 20,000 run matches the three arms to each other and
+leaves the reference alone; the 4,308 run matches everything including the
+reference. The two controls bracket the question from opposite directions and
+agree.
+
+**Do not read the ordering between the three columns.** The culture estimates —
+0.220, 0.399, 0.282 — span less than one fold-level SD of each other, so their
+ranking is noise. What the three columns establish is that the step is positive
+and fold-unanimous wherever depth is controlled, not that any one treatment
+gives the right number.
+
+**The defensible statement:** *the cost of culture is +0.2 to +0.4 null-spreads
+and accounts for roughly a third of the total gap between freshly sorted primary
+AT2 and iAEC2; the remaining two thirds is specific to being engineered.* Both
+steps survive matching depth between the arms and matching it to the reference
+as well.
+
+### The floor statistic is saturated for the primary arms at every depth
+
+| share of on-target cells below the control floor | as seq. | 20,000 | 4,308 |
+|---|---|---|---|
+| primary (held out) | 4.2% | 3.3% | 2.5% |
+| primary, fresh | 13.6% | 0.7% | 0.2% |
+| primary, cultured | 37.6% | 3.2% | 1.1% |
+| iAEC2 | 87.4% | 42.9% | 28.0% |
+
+Once depth is controlled, cultured primary cells are indistinguishable from the
+control on this statistic (3.2% against 3.3%) while `n_spreads` still resolves
+the step. The 37.6% in the as-sequenced column was mostly depth. **Quote the
+floor fraction only for the engineered arm; use `n_spreads` for the culture
+step.** This also revises the earlier reading of that column, which treated it
+as the better readout — it is, only when the populations are not depth-matched
+into its ceiling.
+
+### What remains
+
+`n = 2` donors, `n = 1` differentiation. Every ± above is fold-to-fold variation
+in the HLCA draw, not donor variation. Whether both PL1 and PL2 carry the
+culture cost is the `--timepoint-col donor` run, and it is the last open
+question on this dataset.

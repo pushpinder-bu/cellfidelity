@@ -150,7 +150,7 @@ def write_report(outdir, tag, df, paired, meta):
          f"_Generated {_dt.date.today().isoformat()}_\n",
          f"_Reference: {meta['n_ref']:,} primary cells, {meta['n_types']} cell "
          f"types, {meta['n_studies']} studies; target `{meta['target']}`; "
-         f"{meta['n_genes']:,} shared genes_\n",
+         f"{meta['n_genes']:,} shared genes; embedder `{meta['embedder']}`_\n",
          "## Why\n",
          "A whole-culture fidelity score answers two questions at once: are the",
          "target cells good copies, and how many of the cells are the target",
@@ -423,6 +423,11 @@ def main() -> int:
     # instead of inferable.
     df["n_ref_cells"] = int(ref_M.shape[0])
     df["n_ref_types"] = int(len(np.unique(ref_label)))
+    # Which representation produced these numbers. A qsub variable that is unset
+    # at submit time falls back to a default silently, and two runs then differ
+    # only in a directory name. Twice now: GENOTYPE_COL, then EMBEDDER. If the
+    # answer is in the output, no one has to trust the directory.
+    df["embedder"] = args.embedder
     df.to_csv(outdir / f"composition_{args.tag}.csv", index=False)
     folds.to_csv(outdir / f"composition_{args.tag}_folds.csv", index=False)
     if cells is not None:
@@ -457,7 +462,7 @@ def main() -> int:
     write_report(outdir, args.tag, df, paired,
                  {"n_ref": ref_M.shape[0], "n_studies": len(np.unique(ref_study)),
                   "n_types": len(np.unique(ref_label)), "target": target_label,
-                  "n_genes": len(shared),
+                  "n_genes": len(shared), "embedder": args.embedder,
                   "cells_path": (f"composition_{args.tag}_cells.csv"
                                  if cells is not None else None)})
     print(f"\nwrote {outdir}/composition_{args.tag}.md")

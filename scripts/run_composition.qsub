@@ -44,6 +44,16 @@ export MKL_NUM_THREADS=$OMP_NUM_THREADS
 
 mkdir -p logs "$OUTDIR"
 
+# Echo what actually resolved, not what was meant. An unset variable falls back
+# to its default in silence, and the only evidence afterwards is a directory
+# name someone chose by hand. This block is the evidence.
+echo "--- resolved parameters ---"
+for v in H5AD ENG LINEAGE GENOTYPE_COL TIMEPOINT_COL CORRECTED_LABEL \
+         EMBEDDER MAX_TARGET MAX_OTHER EXCLUDE_TYPES N_EVAL N_NULL \
+         N_REPEATS CELL_CALLS TAG OUTDIR; do
+  printf '  %-16s %s\n' "$v" "${!v-<unset, using the script default>}"
+done
+echo "---------------------------"
 echo "host    : $(hostname)"
 echo "slots   : ${NSLOTS:-?}"
 echo "commit  : $(git rev-parse --short HEAD 2>/dev/null || echo 'not a git checkout')"

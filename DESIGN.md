@@ -1144,3 +1144,60 @@ and the run that tests it is `--downsample auto`, not `--embedder rank`.
 `RankPCA` stays in the library as an alternative representation. Its docstring
 claimed depth invariance; that claim is removed. Nothing in this repository may
 cite it as a depth control.
+
+## Measured, 14 Oct: the ladder survives the depth control, and grows
+
+`--downsample auto` thinned every population **and the reference** to a common
+**4,308 UMI** — set by the reference, which is far shallower than any engineered
+arm (fresh 27.4k, cultured 45.0k, iAEC2 47.1k).
+
+| paired, on-target | as sequenced | **depth-matched** |
+|---|---|---|
+| cultured − fresh | +0.220 ± 0.139, 1/8 against | **+0.282 ± 0.145, 0/8** |
+| iAEC2 − cultured | +0.399 ± 0.207, 0/8 | **+0.694 ± 0.231, 0/8** (7 folds) |
+| culture's share | 36% | **29%** |
+
+**Both steps got larger and both became unanimous across folds.** The depth
+confound was *masking* part of the ladder, not creating it — the opposite of the
+failure mode the control was run to catch. The result is stronger than the
+version reported without it.
+
+### The finding underneath: the reference is shallower than everything scored against it
+
+Every arm moved *closer* to the reference once depths were matched:
+
+| | as sequenced → depth-matched |
+|---|---|
+| fresh, on-target | 91.4% → **96.4%** |
+| cultured, on-target | 83.3% → **94.2%** |
+| iAEC2, on-target | 34.4% → **48.6%** |
+| iAEC2, OOD | 64.3% → **38.8%** |
+
+A query sequenced deeper than the reference is pushed away from it for that
+reason alone, and every engineered dataset in this project is 6–11× deeper than
+the HLCA multi-type reference. **So every absolute fidelity number here, back to
+GSE160801, is inflated by a query-versus-reference depth mismatch.** Differences
+between arms largely survive it — they share the mismatch — which is why the
+paired design kept working. Absolute numbers do not.
+
+### Two things to be careful about
+
+**The target is set by the reference, not by the arms.** 4,308 UMI is a 6–11×
+reduction for the engineered data, and the multi-type reference's median is
+dragged down by immune cells carrying 100 cells per study each, while the AT2
+cells that the distance is actually measured against are deeper. The run answers
+"do these differences exist at 4.3k UMI", which is conservative but is not the
+same question as "at the depths actually sequenced".
+
+The intermediate control is `--downsample 20000`: it matches the three arms to
+each other and leaves the reference alone, testing the ladder among the arms
+without paying for the reference's shallowness. Worth running before the numbers
+are quoted, because a result that only appears under extreme thinning would be
+its own artefact.
+
+**The floor statistic has saturated again.** Depth-matched, the primary arms sit
+at 98.4% and 97.8% above the control floor against the control's 94.9%, and the
+share of on-target cells below the floor is 0.2% and 1.1% against 2.5%. It
+cannot resolve the culture step at all now. Only `iAEC2` stands out, at 28.0%.
+Use `n_spreads` for both steps here and quote the floor fraction only for the
+engineered arm.

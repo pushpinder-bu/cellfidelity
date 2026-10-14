@@ -391,6 +391,27 @@ def distance_diagnostics(
     #: scale is degenerate; see the warning above.
     out["null_scale_ratio"] = med_ratio
 
+    # The null-scale guard above watches the DENOMINATOR, and it misses the
+    # failure it was written for whenever the denominator is fine and the
+    # estimate wobbles anyway. Measured on UCE, Oct 2026: null_scale_ratio was
+    # 3.45 -- far from the 0.10 that triggers the warning -- while the ANCHOR
+    # came back at 1.68 +/- 7.19 across folds. Nothing fired.
+    #
+    # The direct test is whether the estimate survives its own spread, so make
+    # it a column and say so. A row with unstable=True is not a small number or
+    # a large one; it is not a measurement, and it must not be ranked, compared
+    # or quoted. Paired within-fold differences are exempt for the usual
+    # reason: both populations share a fold's denominator, so it cancels.
+    out["unstable"] = out["n_spreads_sd"] > out["n_spreads"].abs()
+    if bool(out["unstable"].any()):
+        bad = ", ".join(
+            f"{r.population} ({r.n_spreads:+.2f} +/- {r.n_spreads_sd:.2f})"
+            for r in out[out["unstable"]].itertuples())
+        print("  WARNING: the fold-to-fold SD exceeds the estimate itself for: "
+              + bad + ". Those marginal n_spreads are unmeasured, not high or "
+              "low. Use the paired within-fold differences, or a bounded "
+              "readout.")
+
     # Anchor first, then furthest-to-nearest.
     out["_anchor"] = out["population"] != "primary (held out)"
     out = (out.sort_values(["_anchor", "n_spreads"], ascending=[True, False])

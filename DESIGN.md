@@ -780,3 +780,71 @@ consensus inflates whichever call is dominant: corrected d113 reads 53.1%
 on-target in the map and 49.0% in the composition table. Both are right and they
 are different estimands. Quote the composition table for a fraction; quote the
 map for a per-cell call.
+
+## Measured, 13 Oct 2026: UCE — the control replicates, the ranking saturates
+
+The identity map and the composition decomposition were run on the same cells in
+UCE's 1,280-dimensional frozen space. Four things, in order of how much they
+change.
+
+**1. The control is identical in both representations.** 98.7% on-target, 0.33%
+OOD, **95.05 ± 0.36% inside its own gate**, and 4.3% of its on-target cells
+below the control floor — against 98.3% / 1.1% / 95.0 ± 0.4% / 3.9% in HVG+PCA.
+Two representations with nothing in common put the same held-out primary study
+in the same place. That is what licenses reading anything else.
+
+**2. The d113 contrast replicates.** Paired within fold, on-target:
+**+0.167 ± 0.069, 0/5 folds negative**, against +0.110 ± 0.021, 0/8 in HVG+PCA.
+Same sign, same ordering, comparable magnitude, unrelated spaces.
+
+**3. The band statistic saturates and must not be used to rank.**
+
+| | HVG+PCA | UCE |
+|---|---|---|
+| control, on-target below floor | 3.9% | 4.3% |
+| engineered, share of on-target below floor | 36.7–79.3% | **98.6–100.0%** |
+| engineered, in gate | 4–16% | **0.0–3.0%** |
+
+`mutant_d30` is literally 100.0% and 0.0%. A statistic pinned at its bound has
+no dynamic range left: it still says *that* the engineered populations are
+outside, and it can no longer say which is further. **Quote the UCE band as
+evidence of the gap; rank populations with the HVG+PCA one.** The same caution
+the percentile earned in trap 5, in a new place.
+
+**4. The d30 whole-culture contrast flips sign, confidently, between
+representations.**
+
+| d30: corrected − mutant | mean | folds negative |
+|---|---|---|
+| HVG+PCA, all cells | +0.037 ± 0.046 | 2/8 |
+| UCE, all cells | **−0.472 ± 0.264** | **8/8** |
+| HVG+PCA, on-target only | +0.045 ± 0.066 | 3/8 |
+| UCE, on-target only | −0.040 ± 0.058 | 2/4 |
+
+This **supersedes** the earlier note that "d30 is noise in both, so its sign flip
+is two noisy estimates of zero." On the *on-target* statistic that holds — both
+sit near zero with folds split either way. On the *whole-culture* statistic it
+does not: two unrelated representations give confident and opposite answers.
+
+The explanation is in the composition. At d30 the cultures are 83–89% OOD in
+UCE; the whole-culture median is then dominated by cells that match nothing, and
+where unmatched cells land is exactly what a representation is free to disagree
+about. Restricting to on-target cells removes them and the two representations
+agree again — on nothing, which is the right answer for d30.
+
+**That is the strongest available argument for the on-target restriction**, and
+it arrived by accident: the restriction is not just a composition control, it is
+what makes the comparison representation-independent.
+
+### Trap 6 had a hole, now closed
+
+The null-scale guard watches the *denominator* and fires below 0.10. In this run
+`null_scale_ratio` was **3.45** — nowhere near it — while the dynamic-range
+anchor came back at **1.68 ± 7.19** across folds. Nothing warned.
+
+The direct test is whether the estimate survives its own spread, so
+`distance_diagnostics` now carries `unstable = n_spreads_sd > |n_spreads|` and
+warns by name. A row flagged `unstable` is not a high number or a low one; it is
+not a measurement, and it must not be ranked, compared or quoted. Paired
+within-fold differences stay exempt — both populations share a fold's
+denominator, so it cancels.

@@ -124,12 +124,24 @@ def main() -> int:
               + ("   <-- loses the most" if kept < 0.95 else ""))
         mats.append(sub)
         meta = meta.copy()
+        # Exports disagree about whether they already carry a cell_id:
+        # prepare_gse193716.py writes one, seurat_export.R does not. Keep the
+        # original as provenance under a name that cannot collide, because the
+        # merged id has to be unique across datasets and the original is not.
+        if "cell_id" in meta.columns:
+            meta = meta.rename(columns={"cell_id": "source_cell_id"})
+        else:
+            meta["source_cell_id"] = meta.index.astype(str)
         meta.index = [f"{name}:{i}" for i in meta.index.astype(str)]
         metas.append(meta)
 
     M = sp.vstack(mats).tocsr()
     meta = pd.concat(metas, axis=0, join="outer")
-    meta.insert(0, "cell_id", meta.index)
+    meta.insert(0, "cell_id", meta.index.astype(str))
+    if meta["cell_id"].duplicated().any():
+        dup = meta.loc[meta["cell_id"].duplicated(), "cell_id"].head(3).tolist()
+        raise SystemExit(f"duplicate merged cell ids, e.g. {dup}. Barcodes must "
+                         "be unique within each export before merging.")
 
     out = Path(args.outdir)
     out.mkdir(parents=True, exist_ok=True)

@@ -46,8 +46,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from cellfidelity.composition import ANCHOR, composition_diagnostics  # noqa: E402
 from cellfidelity.embeddings import HVGPCA, RankPCA                            # noqa: E402
-from cellfidelity.io import (LINEAGE_PATTERNS, harmonise,              # noqa: E402
-                             load_engineered, load_multitype_reference)
+from cellfidelity.io import (LINEAGE_PATTERNS, downsample_to_common_depth,  # noqa: E402
+                             harmonise, load_engineered,
+                             load_multitype_reference)
 from cellfidelity.replication import paired_within_fold                # noqa: E402
 
 INK, INK_2, MUTED = "#0b0b0b", "#52514e", "#898781"
@@ -150,7 +151,8 @@ def write_report(outdir, tag, df, paired, meta):
          f"_Generated {_dt.date.today().isoformat()}_\n",
          f"_Reference: {meta['n_ref']:,} primary cells, {meta['n_types']} cell "
          f"types, {meta['n_studies']} studies; target `{meta['target']}`; "
-         f"{meta['n_genes']:,} shared genes; embedder `{meta['embedder']}`_\n",
+         f"{meta['n_genes']:,} shared genes; embedder `{meta['embedder']}`; "
+         f"depth `{meta['downsample']}`_\n",
          "## Why\n",
          "A whole-culture fidelity score answers two questions at once: are the",
          "target cells good copies, and how many of the cells are the target",
@@ -301,6 +303,15 @@ def main() -> int:
                          "drawn as the null or the held-out query. Matches "
                          "analysis/03's --min-cells-per-study. Thin studies stay "
                          "in the reference; they just are not drawn.")
+    ap.add_argument("--downsample", default=None, metavar="UMI|auto",
+                    help="thin every population AND the reference to a common "
+                         "median library size before scoring. 'auto' uses the "
+                         "smallest median present. THIS is the depth control: "
+                         "RankPCA was measured at +3.65 spreads on a simulated "
+                         "pure-depth difference where the truth is zero, worse "
+                         "than HVGPCA's +2.01, while thinning brings both under "
+                         "+0.20. Use it whenever the populations being compared "
+                         "differ in depth.")
     ap.add_argument("--embedder", default="hvgpca", choices=["hvgpca", "rank"],
                     help="hvgpca: CP10K + log1p + HVG + PCA, the default "
                          "everything so far was measured on. rank: RankPCA, "
@@ -373,6 +384,13 @@ def main() -> int:
     print(f"\npopulations: {list(line_data)}")
 
     ref_dense = np.asarray(ref_M.todense(), dtype=np.float64)
+    if args.downsample is not None:
+        tgt = None if args.downsample == "auto" else float(args.downsample)
+        pack = {"reference": ref_dense, **line_data}
+        pack, used = downsample_to_common_depth(pack, target=tgt)
+        ref_dense = pack.pop("reference")
+        line_data = pack
+        args.downsample = f"{used:.0f}"
     if args.embedder == "rank":
         mk = lambda: RankPCA(n_components=args.pca_components,  # noqa: E731
                              n_top_genes=args.n_top_genes, k_top=args.k_top)
@@ -428,6 +446,7 @@ def main() -> int:
     # only in a directory name. Twice now: GENOTYPE_COL, then EMBEDDER. If the
     # answer is in the output, no one has to trust the directory.
     df["embedder"] = args.embedder
+    df["downsampled_to"] = args.downsample if args.downsample else "none"
     df.to_csv(outdir / f"composition_{args.tag}.csv", index=False)
     folds.to_csv(outdir / f"composition_{args.tag}_folds.csv", index=False)
     if cells is not None:
@@ -463,6 +482,7 @@ def main() -> int:
                  {"n_ref": ref_M.shape[0], "n_studies": len(np.unique(ref_study)),
                   "n_types": len(np.unique(ref_label)), "target": target_label,
                   "n_genes": len(shared), "embedder": args.embedder,
+                  "downsample": args.downsample or "as sequenced",
                   "cells_path": (f"composition_{args.tag}_cells.csv"
                                  if cells is not None else None)})
     print(f"\nwrote {outdir}/composition_{args.tag}.md")

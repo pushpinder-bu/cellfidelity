@@ -49,7 +49,7 @@ mkdir -p logs "$OUTDIR"
 # name someone chose by hand. This block is the evidence.
 echo "--- resolved parameters ---"
 for v in H5AD ENG LINEAGE GENOTYPE_COL TIMEPOINT_COL CORRECTED_LABEL \
-         EMBEDDER MAX_TARGET MAX_OTHER EXCLUDE_TYPES N_EVAL N_NULL \
+         EMBEDDER DOWNSAMPLE MAX_TARGET MAX_OTHER EXCLUDE_TYPES N_EVAL N_NULL \
          N_REPEATS CELL_CALLS TAG OUTDIR; do
   printf '  %-16s %s\n' "$v" "${!v-<unset, using the script default>}"
 done
@@ -72,6 +72,7 @@ python analysis/06_composition.py \
   --n-eval "${N_EVAL:-800}" \
   --n-null "${N_NULL:-800}" \
   --embedder "${EMBEDDER:-hvgpca}" \
+  ${DOWNSAMPLE:+--downsample "$DOWNSAMPLE"} \
   ${CELL_CALLS:+--cell-calls} \
   --tag "$TAG" \
   --outdir "$OUTDIR"

@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 
 __all__ = ["load_engineered", "load_reference", "load_multitype_reference",
-           "harmonise", "LINEAGE_PATTERNS"]
+           "harmonise", "downsample_to_common_depth", "LINEAGE_PATTERNS"]
 
 #: Label patterns per lineage. HLCA carries both the CELLxGENE CL vocabulary in
 #: ``cell_type`` and the authors' curated ``ann_level_*`` hierarchy, and the two
@@ -258,3 +258,72 @@ def harmonise(ref_M, ref_var, eng_M, eng_genes, ref_gene_col, min_overlap):
             "not the cells."
         )
     return ref_M[:, ref_i], eng_M[:, eng_i], np.asarray(shared)
+
+
+def downsample_to_common_depth(matrices: dict, target=None, random_state: int = 0):
+    """Binomially thin every matrix to one median library size.
+
+    Why this and not a depth-invariant representation
+    -------------------------------------------------
+    `RankPCA` was built on the premise that a cell's rank ORDER of genes barely
+    moves when the library is sequenced deeper, so a difference surviving rank
+    encoding would not be a depth difference. Measured on simulated data where
+    two halves of ONE population differ only in depth (binomial thinning to 40%,
+    2.5x shallower), with the true gap exactly zero:
+
+        HVGPCA   +2.01 spreads
+        RankPCA  +3.65 spreads
+
+    The premise is wrong for sparse counts. Depth does not merely reorder the
+    detected genes, it changes WHICH genes are detected -- 1,268 against 1,106 in
+    that test -- and a gene that drops out swings from a nonzero rank score to
+    exactly 0, a larger perturbation than its log-CP10K going from small to
+    zero. Averaging ranks within ties helps a little (3.56 -> 3.11) and does not
+    rescue it. **RankPCA is not a depth control and must not be described as
+    one.** It remains an alternative representation, nothing more.
+
+    Thinning is the generative model for sequencing less deeply, so it removes
+    the difference rather than hoping something ignores it. Same simulation,
+    after thinning everything to a common depth:
+
+        HVGPCA   +0.10 spreads
+        RankPCA  +0.18 spreads
+
+    The reference is thinned too
+    ----------------------------
+    Matching the query populations to each other but not to the reference just
+    moves the confound: every query would then share a depth gap against the
+    reference. Pass the reference in with the queries.
+
+    Parameters
+    ----------
+    matrices
+        ``{name: 2-D count array}``. Raw counts -- thinning normalised data is
+        meaningless.
+    target
+        Target median UMI per cell. ``None`` uses the smallest median across the
+        matrices, because thinning up is impossible and pretending otherwise
+        would invent counts.
+
+    Returns
+    -------
+    (dict of thinned arrays, the target used)
+    """
+    rng = np.random.default_rng(random_state)
+    meds = {k: float(np.median(np.asarray(M).sum(axis=1))) for k, M in matrices.items()}
+    if target is None:
+        target = min(meds.values())
+    target = float(target)
+    print(f"  downsampling to a common {target:,.0f} UMI/cell:")
+    out = {}
+    for k, M in matrices.items():
+        M = np.asarray(M, dtype=np.float64)
+        tot = M.sum(axis=1)
+        p = np.clip(target / np.maximum(tot, 1.0), 0.0, 1.0)
+        Y = np.empty_like(M)
+        for i in range(M.shape[0]):
+            Y[i] = M[i] if p[i] >= 1.0 else rng.binomial(M[i].astype(np.int64), p[i])
+        out[k] = Y
+        print(f"    {k:>24}  {meds[k]:>8,.0f} -> {np.median(Y.sum(axis=1)):>8,.0f}"
+              + ("   (already at or below target)" if meds[k] <= target else ""))
+    return out, target

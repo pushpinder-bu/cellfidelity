@@ -1088,3 +1088,59 @@ Depth continues to track the arms (27.4k / 45.0k / 47.1k) and the culture step
 is now **+0.220 ± 0.139 with 1 of 8 folds against it** — roughly half what it
 was and no longer unanimous. `--embedder rank` has still not run, and it is now
 plausible that it removes the culture step entirely.
+
+## Trap 10: RankPCA is not a depth control, and was about to be used as one
+
+`RankPCA` was built on the premise that a cell's rank *order* of genes barely
+moves when the library is sequenced deeper, so a difference surviving rank
+encoding would not be a depth difference. The premise was never tested. It is
+wrong, and in the wrong direction.
+
+Test: take one simulated population, split it in two, thin one half to 40% of
+its counts. Same biology, 2.5× difference in depth, true gap exactly **zero**.
+
+| encoder | reported gap | truth |
+|---|---|---|
+| HVGPCA | +2.01 spreads | 0 |
+| **RankPCA** | **+3.65 spreads** | 0 |
+| RankPCA, ties averaged | +3.11 spreads | 0 |
+
+**The "depth control" is more depth-sensitive than the thing it was controlling.**
+
+Why: depth does not merely reorder the detected genes, it changes *which genes
+are detected at all* — 1,268 against 1,106 in that test. A gene that drops out
+swings from a nonzero rank score to exactly 0, a larger perturbation than its
+log-CP10K going from small to zero. Tie handling is a real but secondary issue
+(a shallow cell has 19.7% of its detected genes at a count of exactly 1 against
+10.5% for a deep one, and `argsort` orders those arbitrarily by gene index);
+fixing it recovers 0.45 spreads of the 3.65 and does not rescue the method.
+
+### What the control actually is
+
+Binomially thin every population **and the reference** to one median library
+size. Thinning is the generative model for sequencing less deeply, so it removes
+the difference instead of hoping a representation ignores it.
+
+| | as sequenced | thinned to a common depth |
+|---|---|---|
+| HVGPCA | +2.01 | **+0.10** |
+| RankPCA | +3.65 | **+0.18** |
+
+The reference is thinned too. Matching the query populations to each other but
+not to the reference only moves the confound: every query would then share a
+depth gap against the reference.
+
+`analysis/06 --downsample auto|<UMI>` does this, and the choice is recorded in
+the composition CSV and the report header alongside the embedder.
+
+### What this does to the GSE193716 rank run
+
+It validates nothing. The rank run agreed with HVG+PCA to four significant
+figures on the paired differences — which read as reassuring and was not: two
+instruments with the same bias, one of them worse, agreeing about a
+depth-contaminated ladder. **The ladder is still unvalidated against depth**,
+and the run that tests it is `--downsample auto`, not `--embedder rank`.
+
+`RankPCA` stays in the library as an alternative representation. Its docstring
+claimed depth invariance; that claim is removed. Nothing in this repository may
+cite it as a depth control.

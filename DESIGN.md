@@ -1296,3 +1296,73 @@ Standing limits, unchanged: the iAEC2 arm is three culture conditions of **one**
 SPC2-ST-B2 differentiation, so `n = 1` line for anything about engineered cells;
 the culture arm is `n = 2` donors; one shared batch makes the differences
 estimable and no single arm's absolute gap estimable.
+
+## GSE160801 depth-controlled (14 Oct): the finding holds, the band statistic does not
+
+Matched pair, both on the current 22-type reference, one variable between them.
+`--downsample auto` landed on **4,144 UMI**, again set by the reference.
+
+### The central finding survives cleanly
+
+| paired, on-target | as sequenced | depth-matched |
+|---|---|---|
+| **d113: corrected − mutant** | +0.118 ± 0.035, 0/7 against | **+0.101 ± 0.022, 0/8 against** |
+| d30 | +0.034 ± 0.048, 2/8 against | **+0.005 ± 0.052, 3/8** |
+
+The d113 contrast is unchanged within noise and fold-unanimous in both. It is now
+controlled for depth, for representation (UCE), and for composition (on-target
+restriction). d30 goes to essentially exactly zero when depth is matched, which
+settles it: **d30 is nothing**, and the earlier +0.034 was depth.
+
+### The OOD headline survives with a modest revision
+
+| | as sequenced | depth-matched |
+|---|---|---|
+| anchor | 1.9% | 2.7% |
+| mutant d30 | 33.0% | **29.8%** |
+| corrected d30 | 40.2% | **34.5%** |
+| corrected d113 | 38.0% | **30.7%** |
+| mutant d113 | 30.0% | **26.0%** |
+
+"A quarter to a third of engineered cells match nothing" becomes **26–35%** —
+still the right sentence. Much smaller a shift than GSE193716's 64% → 39%, and
+the reason is depth: GSE160801's arms are 13.5–24.4k UMI against GSE193716's
+27–47k, so there was less inflation to remove.
+
+### The band statistic was badly inflated — third revision, and it is a correction
+
+Share of on-target cells sitting below the control floor, `corrected_d113`:
+
+| | value |
+|---|---|
+| 23-type reference, as sequenced (first reported) | **79.3%** |
+| 22-type reference, as sequenced | 43.8% |
+| 22-type reference, depth-matched | **14.9%** |
+
+Against a control of 2.2%. The direction holds — about **sevenfold** the control
+— and the magnitude first quoted was five times too large. "Between a quarter
+and a half of every engineered population lives there" is wrong; depth-matched
+it is **5–15% of on-target cells**, or 3–10% of all cells against the control's
+2.1%.
+
+The statistic is real and it is far more sensitive to reference choice and depth
+than the readouts around it. **Quote it only from a depth-matched run, and
+always beside its control.**
+
+### An inconsistency between the two iPSC-AT2 datasets, unexplained
+
+Both depth-matched to ~4.1–4.3k UMI, same pipeline, same reference, nominally
+the same cell type:
+
+| | cells above the control floor |
+|---|---|
+| GSE193716 iAEC2 (d7 post-passage) | **5.2%** |
+| GSE160801 iAT2 (d30 / d113) | **67–78%** |
+
+A fourteenfold difference in the same statistic. Candidate explanations: genuine
+protocol and line differences; the much older cultures here (d30/d113 against d7
+post-passage); different shared gene spaces (19,892 against 17,649); or the
+heavier thinning GSE193716 needed (11× against 3–6×). **No number from one
+dataset should be quoted beside a number from the other until this is explained.**
+It is the obvious next question and it is cheap: score both exports against one
+harmonised gene set in a single run.

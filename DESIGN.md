@@ -1366,3 +1366,53 @@ heavier thinning GSE193716 needed (11× against 3–6×). **No number from one
 dataset should be quoted beside a number from the other until this is explained.**
 It is the obvious next question and it is cheap: score both exports against one
 harmonised gene set in a single run.
+
+## Trap 11: `harmonise` makes the reference depend on which dataset is being scored
+
+Same lab, same differentiation protocol, same pipeline, same reference, matched
+depth — and two iPSC-AT2 datasets came back fourteenfold apart (5.2% against
+67–78% above the control floor). Protocol is eliminated, so the pipeline has to
+be eliminated next, and there is a specific mechanism to eliminate.
+
+`harmonise` restricts the HLCA reference to the genes shared with **whichever
+engineered dataset is being scored**: 19,892 for GSE193716, 17,649 for
+GSE160801. A different gene set means different highly-variable genes, different
+principal components, a different null and a different control floor.
+
+**The two runs never shared a scale.** Nothing in either output said so, and
+both reported a statistic that looks absolute and is not.
+
+This is already visible elsewhere in this file and was not followed through:
+dropping 807 `None` cells from the reference halved every `n_spreads` magnitude
+while leaving the proportions intact, which is the same mechanism at a much
+smaller dose. A 2,243-gene difference is a far larger perturbation than 807
+cells.
+
+### The rule this earns
+
+**A fidelity score is not comparable across datasets unless they were scored
+together.** Within a run — between arms, between populations, against the
+held-out control — everything shares the reference, the embedding, the null and
+the floor, and the comparisons are sound. Across runs they do not, and the
+absolute numbers must not be set side by side.
+
+That belongs in the reporting standard, which is the project's stated
+deliverable. It is a rule about how to report a score, found by the score
+failing, and it is worth more than any single dataset's number.
+
+### The run that settles it
+
+`scripts/merge_exports.py` intersects several engineered exports onto one gene
+set *before* anything touches the reference, so a single `analysis/06` run gives
+one reference, one embedding, one null and one floor for all of them. Whatever
+difference survives is about the cells.
+
+- **If the gap collapses** → it was the method, and the rule above is the
+  finding.
+- **If it survives** → it is about the cells, and culture age is the candidate:
+  GSE193716's iAEC2 are day 7 after passage of a long-established culture,
+  GSE160801's are day 30 and day 113 of differentiation. That is the maturity
+  axis (ROADMAP 2) arriving by a different route.
+
+Either way the next step is the same run, and either answer is worth more than
+the number it replaces.

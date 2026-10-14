@@ -197,7 +197,7 @@ def inside_gate(kde, level: float, df: pd.DataFrame) -> np.ndarray:
 
 
 def make_figure(cells, order, gate, outdir, tag, containment, ood_percentile,
-                spread=None):
+                spread=None, floor=None):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -218,7 +218,16 @@ def make_figure(cells, order, gate, outdir, tag, containment, ood_percentile,
     gy = np.linspace(_logit(EPS * 0.4), _logit(1 - EPS * 0.02), 180)
     GX, GY = np.meshgrid(gx, gy)
     Z = kde(np.vstack([GX.ravel(), GY.ravel()])).reshape(GX.shape)
-    PX, PY = _expit(GX), _expit(GY)
+    # The kernel is fitted on logit-clipped coordinates, so the gate can never
+    # reach x = 1 -- logit(1) is infinite and the data was clipped to 1 - EPS.
+    # Drawn raw, the contour stops a hair short of 1.0 while the points are
+    # plotted at exactly 1.0, and the figure then shows the control's dominant
+    # column of cells sitting OUTSIDE the control's own gate. That is a
+    # drawing artefact, not a result, and it is the most misleading thing a
+    # reader can take from this panel: 94% of control cells are in that column.
+    # Undo the clip for display only, on x, where the pile-up is.
+    PX = np.clip((_expit(GX) - EPS) / (1.0 - 2.0 * EPS), 0.0, 1.0)
+    PY = _expit(GY)
 
     rows = []
     axes = []
@@ -254,6 +263,19 @@ def make_figure(cells, order, gate, outdir, tag, containment, ood_percentile,
             ax.annotate("no-match threshold", xy=(0.015, ood_percentile),
                         xytext=(0, 4), textcoords="offset points", fontsize=7.5,
                         color=MUTED, ha="left", va="bottom", zorder=5)
+        # The control floor, drawn flat. When the control's identity vote is
+        # pinned at 1.0 the gate contour is a tall thin sliver visible only at
+        # its waist, and a reader cannot see from it where the control sits.
+        # This line is the one-dimensional statement of the same thing, and it
+        # is legible: everything below it is further from the primary reference
+        # than 95% of real primary cells.
+        if floor is not None and np.isfinite(floor):
+            ax.axhline(floor, color=ANCHOR_LINE, lw=1.3, zorder=2)
+            if col == 0:
+                ax.annotate(f"95% of control cells above here  ({floor:.0%})",
+                            xy=(0.015, floor), xytext=(0, 4),
+                            textcoords="offset points", fontsize=7.5,
+                            color=ANCHOR_LINE, ha="left", va="bottom", zorder=5)
 
         ax.set_xscale("linear")
         ax.set_yscale("log")
@@ -495,7 +517,7 @@ def main() -> int:
                                      q=args.control_floor_quantile)
     summary = make_figure(cells, order, gate, outdir, args.tag,
                           args.containment, 1.0 - args.ood_quantile,
-                          spread=spread)
+                          spread=spread, floor=floor_thr)
     summary["pct_in_gate_sd"] = [100.0 * spread.get(p, float("nan"))
                                  for p in summary["population"]]
     summary = summary.merge(

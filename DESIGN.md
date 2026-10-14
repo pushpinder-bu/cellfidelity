@@ -848,3 +848,45 @@ warns by name. A row flagged `unstable` is not a high number or a low one; it is
 not a measurement, and it must not be ranked, compared or quoted. Paired
 within-fold differences stay exempt — both populations share a fold's
 denominator, so it cancels.
+
+### The control is a vertical line, and the mock-up that said otherwise was wrong
+
+A layout mock-up made before the first real run drew the control's identity vote
+from a smooth distribution, so the control appeared as a broad cloud. It is not
+one. Measured:
+
+| | at identity vote exactly 1.0 | scattered off the line |
+|---|---|---|
+| control, HVG+PCA | 91.2% | 350 of 4,000 |
+| control, UCE | 94.1% | 236 of 4,000 |
+| engineered | 0.1–6.4% | the rest |
+
+The x axis asks what fraction of a cell's 15 nearest primary neighbours carry
+the target label. A real primary AT2 cell, scored against a primary lung
+reference, has all fifteen. There is nothing for it to be confused with, so the
+answer is 15/15 for nine in ten control cells and they stack into one column.
+
+**This is not a property of the representation.** Both spaces give the same
+answer to within three points. It is the degenerate-x condition the gate's own
+guard warns about: the x axis separates engineered from primary perfectly well
+(0.1–6.4% against 91–94%), and it cannot spread the control out, so the gate has
+no width there and the figure is reading the y axis alone.
+
+Two drawing fixes follow from it, both in `analysis/09`:
+
+1. **The contour is drawn to x = 1.** The kernel is fitted on logit-clipped
+   coordinates and logit(1) is infinite, so the gate stopped a hair short of 1.0
+   while the points were plotted at exactly 1.0 — and the figure showed the
+   control's dominant column sitting *outside the control's own gate*. The clip
+   is undone for display, on x only. Verified numerically first: 99.7% of the
+   cells the gate includes already fell inside the drawn region, so the
+   percentages were right and only the picture was wrong.
+2. **The control floor is drawn as a horizontal line**, labelled. A contour over
+   a degenerate axis is a tall thin sliver visible only at its waist, which is
+   why the UCE gate reads as two small blobs floating above the data. The flat
+   line says the same thing legibly: everything below it is further from the
+   primary reference than 95% of real primary cells.
+
+A mock-up is for arguing about layout. It should never be the thing a result is
+compared against, and one built on a distribution nobody had measured was a
+liability rather than a help.

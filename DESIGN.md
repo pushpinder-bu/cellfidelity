@@ -890,3 +890,36 @@ Two drawing fixes follow from it, both in `analysis/09`:
 A mock-up is for arguing about layout. It should never be the thing a result is
 compared against, and one built on a distribution nobody had measured was a
 liability rather than a help.
+
+### The gate is not drawn when it would enclose nothing
+
+A contour is a claim that the control occupies a *region*. When 91–94% of
+control cells sit at an identity vote of exactly 1.0, it occupies a line, and a
+contour drawn around it adds a shape the data has not got. On UCE it broke into
+two disconnected blobs floating above the points — worse than adding nothing,
+because a reader looks for the cluster it implies.
+
+`analysis/09` now decides from the data. `--gate auto` (the default) draws the
+two-dimensional gate only when the control's identity vote is spread; otherwise
+it draws the flat **control floor** and reports the one-dimensional statistic:
+*cells at least as close to the primary reference as the 95% of real held-out
+primary cells above the floor*. `--gate on` forces it back for a reference where
+the target type genuinely competes with a near neighbour.
+
+The headline numbers change with the statistic, because they are different
+statistics:
+
+| | % in gate (2-D) | % above control floor (1-D) |
+|---|---|---|
+| primary (held out) | 95 ± 0 | 95 ± 0 |
+| corrected d30 | 10 ± 2 | 34 ± 2 |
+| mutant d30 | 10 ± 2 | 44 ± 3 |
+| corrected d113 | 4 ± 1 | 15 ± 2 |
+| mutant d113 | 16 ± 3 | 28 ± 3 |
+
+**Neither bar chart is an inferential comparison.** Both are marginal: they carry
+the fold-to-fold variation that the paired within-fold table removes by sharing
+a denominator. The floor statistic separates the d30 arms by 10 points while the
+paired test calls d30 noise (+0.045 ± 0.066, 3/8 folds negative) — that gap is
+the fold noise, not a finding. Quote the figure for the gap against primary;
+quote the paired table for any comparison between engineered arms.

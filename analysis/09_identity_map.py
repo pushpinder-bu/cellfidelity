@@ -156,6 +156,27 @@ def gate_spread(anchor, df, order, containment=0.95, n_boot=20, seed=1):
             for p, v in out.items()}
 
 
+def floor_spread(anchor, df, order, q=0.05, n_boot=20, seed=2):
+    """Bootstrap the control to put a spread on the floor statistic.
+
+    The floor is the control's q-th percentile, estimated from one sample of
+    control cells. Resampling them says how much every population's percentage
+    moves when a different sample defines the floor. One source of variation,
+    and not a confidence interval for anything biological.
+    """
+    rng = np.random.default_rng(seed)
+    pc = anchor["null_percentile"].to_numpy()
+    out = {p: [] for p in order}
+    for _ in range(max(0, n_boot)):
+        thr = float(np.quantile(pc[rng.integers(0, len(pc), len(pc))], q))
+        for p in order:
+            g = df.loc[df["population"] == p, "null_percentile"]
+            if len(g):
+                out[p].append(float((g.to_numpy() > thr).mean()))
+    return {p: (float(np.std(v, ddof=1)) if len(v) > 1 else float("nan"))
+            for p, v in out.items()}
+
+
 def band_statistic(anchor, df, order, q=0.05):
     """The one-dimensional readout, for when the gate's x axis is degenerate.
 
@@ -197,7 +218,8 @@ def inside_gate(kde, level: float, df: pd.DataFrame) -> np.ndarray:
 
 
 def make_figure(cells, order, gate, outdir, tag, containment, ood_percentile,
-                spread=None, floor=None):
+                spread=None, floor=None, use_gate=True, floor_sd=None,
+                floor_q=0.05):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -239,15 +261,24 @@ def make_figure(cells, order, gate, outdir, tag, containment, ood_percentile,
         frac_in = float(d["in_gate"].mean())
         rows.append({"population": pop, "n_cells": len(d),
                      "pct_in_gate": 100.0 * frac_in,
+                     "pct_above_floor": 100.0 * float(
+                         (d["null_percentile"] > floor).mean())
+                     if floor is not None and np.isfinite(floor) else float("nan"),
                      **{f"pct_{c}": 100.0 * float((d["consensus"] == c).mean())
                         for c in CALLS}})
 
-        # The control's gate, drawn behind every panel: filled where the control
-        # lives, outlined at the containment contour.
-        ax.contourf(PX, PY, Z, levels=[level, Z.max() * 1.01],
-                    colors=[ANCHOR_IN], zorder=1)
-        ax.contour(PX, PY, Z, levels=[level], colors=[ANCHOR_LINE],
-                   linewidths=1.3, zorder=2)
+        # The control's gate, drawn behind every panel -- but only when the
+        # control actually occupies a two-dimensional region. When its identity
+        # vote is pinned at 1.0 the contour is a boundary drawn around a cluster
+        # that does not exist on that axis: it adds a shape the data has not
+        # got, and at worst (UCE, Oct 2026) it breaks into disconnected blobs
+        # floating above the points. The flat control floor says the same thing
+        # without inventing structure.
+        if use_gate:
+            ax.contourf(PX, PY, Z, levels=[level, Z.max() * 1.01],
+                        colors=[ANCHOR_IN], zorder=1)
+            ax.contour(PX, PY, Z, levels=[level], colors=[ANCHOR_LINE],
+                       linewidths=1.3, zorder=2)
 
         for call in CALLS:
             m = (d["consensus"] == call).to_numpy()
@@ -286,9 +317,15 @@ def make_figure(cells, order, gate, outdir, tag, containment, ood_percentile,
         ax.set_yticklabels(["1%", "10%", "100%"])
         ax.set_title(pop, fontsize=10, color=INK, loc="left", pad=16)
         # The headline, in ink -- never in the series colour.
-        sd = (spread or {}).get(pop, float("nan"))
-        head = (f"{100 * frac_in:.0f}% in gate" if not np.isfinite(sd)
-                else f"{100 * frac_in:.0f} \u00b1 {100 * sd:.0f}% in gate")
+        if use_gate:
+            val, sd = frac_in, (spread or {}).get(pop, float("nan"))
+            word = "in gate"
+        else:
+            val = float((d["null_percentile"] > floor).mean())
+            sd = (floor_sd or {}).get(pop, float("nan"))
+            word = "above floor"
+        head = (f"{100 * val:.0f}% {word}" if not np.isfinite(sd)
+                else f"{100 * val:.0f} \u00b1 {100 * sd:.0f}% {word}")
         ax.annotate(head, xy=(0.0, 1.015), xycoords="axes fraction",
                     fontsize=12.5, color=INK, fontweight="bold",
                     ha="left", va="bottom")
@@ -314,22 +351,26 @@ def make_figure(cells, order, gate, outdir, tag, containment, ood_percentile,
     # -- lower panel: the headline number, as a bar ------------------------
     axb = fig.add_subplot(gs[1, :])
     axb.set_facecolor(SURFACE)
+    bar_col = "pct_in_gate" if use_gate else "pct_above_floor"
     s = summary.iloc[::-1].reset_index(drop=True)
     for i, r in s.iterrows():
         colour = ANCHOR_LINE if r["population"] == ANCHOR else ON
-        axb.barh(i, r["pct_in_gate"], height=0.5, color=colour,
+        axb.barh(i, r[bar_col], height=0.5, color=colour,
                  edgecolor=SURFACE, linewidth=1.2, zorder=2)
-        axb.annotate(f"{r['pct_in_gate']:.0f}%",
-                     xy=(r["pct_in_gate"] + 1.4, i), fontsize=9.5, color=INK_2,
-                     va="center", ha="left", zorder=3)
+        axb.annotate(f"{r[bar_col]:.0f}%", xy=(r[bar_col] + 1.4, i),
+                     fontsize=9.5, color=INK_2, va="center", ha="left", zorder=3)
     axb.set_yticks(range(len(s)))
     axb.set_yticklabels(s["population"], fontsize=9, color=INK_2)
     axb.set_xlim(0, 105)
     axb.set_xticks([0, 25, 50, 75, 100])
     axb.set_xticklabels(["0", "25%", "50%", "75%", "100%"])
     axb.set_ylim(-0.7, len(s) - 0.3)
-    axb.set_xlabel(f"cells inside the gate drawn on {containment:.0%} of real "
-                   "held-out primary cells", fontsize=9, color=INK_2, labelpad=7)
+    axb.set_xlabel(
+        (f"cells inside the gate drawn on {containment:.0%} of real held-out "
+         "primary cells") if use_gate else
+        (f"cells as close to the primary reference as the {1 - floor_q:.0%} of "
+         "real held-out primary cells above the floor"),
+        fontsize=9, color=INK_2, labelpad=7)
     for side in ("top", "right", "left"):
         axb.spines[side].set_visible(False)
     axb.spines["bottom"].set_color(BASELINE)
@@ -340,11 +381,15 @@ def make_figure(cells, order, gate, outdir, tag, containment, ood_percentile,
     handles = [plt.Line2D([0], [0], marker="o", linestyle="", markersize=7,
                           color=CALL_COLOUR[c], label=CALL_LABEL[c])
                for c in CALLS]
-    handles.append(plt.Line2D([0], [0], marker="s", linestyle="", markersize=8,
-                              markerfacecolor=ANCHOR_IN,
-                              markeredgecolor=ANCHOR_LINE,
-                              color=ANCHOR_IN,
-                              label=f"primary gate ({containment:.0%} of control)"))
+    if use_gate:
+        handles.append(plt.Line2D([0], [0], marker="s", linestyle="",
+                                  markersize=8, markerfacecolor=ANCHOR_IN,
+                                  markeredgecolor=ANCHOR_LINE, color=ANCHOR_IN,
+                                  label=f"primary gate ({containment:.0%} of control)"))
+    else:
+        handles.append(plt.Line2D([0], [0], color=ANCHOR_LINE, lw=1.6,
+                                  label=f"control floor ({1 - floor_q:.0%} of "
+                                        "control cells above)"))
     fig.legend(handles=handles, frameon=False, fontsize=9, ncol=4,
                loc="lower center", bbox_to_anchor=(0.5, -0.012),
                labelcolor=INK_2)
@@ -395,7 +440,14 @@ def write_report(outdir, tag, summary, containment, n_anchor, meta):  # noqa: C9
               f"{best['pct_in_gate']:.0f}% inside the gate. Worst: "
               f"**{worst['population']}** at {worst['pct_in_gate']:.0f}%.\n"]
     if meta.get("at_ceiling", 0) > 0.80:
-        L += ["## The gate is effectively one-dimensional in this run\n",
+        L += ["## No gate is drawn in this run, and why\n",
+              "A two-dimensional gate is only honest when the control occupies "
+              "a two-dimensional region. It does not here, so the figure shows "
+              "the flat control floor instead. Drawing a contour anyway would "
+              "put a boundary around a cluster that does not exist on the x "
+              "axis \u2014 and on a frozen representation it broke into "
+              "disconnected blobs floating above the points, which is worse "
+              "than adding nothing.\n",
               f"**{meta['at_ceiling']:.0%} of control cells sit at an identity "
               "vote of 1.0.** The gate therefore has almost no width on the x "
               "axis, and the figure \u2014 which looks two-dimensional \u2014 is "
@@ -462,6 +514,13 @@ def main() -> int:
                     help="drop cells whose fold-to-fold call agreed less often "
                          "than this. 0 keeps everything, which is the honest "
                          "default for a picture of the whole culture.")
+    ap.add_argument("--gate", default="auto", choices=["auto", "on", "off"],
+                    help="draw the two-dimensional control gate. 'auto' (the "
+                         "default) draws it only when the control actually "
+                         "occupies a region on BOTH axes; if its identity vote "
+                         "is pinned at 1.0 the contour is a boundary around a "
+                         "cluster that does not exist, so the flat control "
+                         "floor is used instead.")
     ap.add_argument("--gate-bootstrap", type=int, default=20,
                     help="resamples of the control used to put a spread on "
                          "every gate percentage. 0 disables.")
@@ -511,15 +570,26 @@ def main() -> int:
                [p for p in rest if p not in set(args.order)]
     order = [ANCHOR] + rest
 
+    at_ceiling = float((anchor["identity_vote"] >= 0.999).mean())
+    use_gate = (args.gate == "on") or (args.gate == "auto" and at_ceiling <= 0.80)
+    if not use_gate:
+        print(f"  drawing the control floor instead of the gate: "
+              f"{at_ceiling:.0%} of control cells sit at an identity vote of "
+              "1.0, so a contour there encloses no region the data supports.")
     spread = gate_spread(anchor, cells, order, containment=args.containment,
                          n_boot=args.gate_bootstrap)
     band, floor_thr = band_statistic(anchor, cells, order,
                                      q=args.control_floor_quantile)
+    fsd = floor_spread(anchor, cells, order, q=args.control_floor_quantile,
+                       n_boot=args.gate_bootstrap)
     summary = make_figure(cells, order, gate, outdir, args.tag,
                           args.containment, 1.0 - args.ood_quantile,
-                          spread=spread, floor=floor_thr)
+                          spread=spread, floor=floor_thr, use_gate=use_gate,
+                          floor_sd=fsd, floor_q=args.control_floor_quantile)
     summary["pct_in_gate_sd"] = [100.0 * spread.get(p, float("nan"))
                                  for p in summary["population"]]
+    summary["pct_above_floor_sd"] = [100.0 * fsd.get(p, float("nan"))
+                                     for p in summary["population"]]
     summary = summary.merge(
         band.drop(columns=["n_cells", "pct_on_target"]), on="population",
         how="left")

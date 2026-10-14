@@ -1251,3 +1251,48 @@ into its ceiling.
 in the HLCA draw, not donor variation. Whether both PL1 and PL2 carry the
 culture cost is the `--timepoint-col donor` run, and it is the last open
 question on this dataset.
+
+## The culture cost is present in both donors (14 Oct, depth-matched to 20,000)
+
+| contrast | mean ± fold SD | folds against |
+|---|---|---|
+| **PL1**: cultured − fresh | **+0.219 ± 0.097** | **0/8** |
+| **PL2**: cultured − fresh | **+0.406 ± 0.261** | **0/8** |
+
+Both donors carry it, neither is near zero, and both are fold-unanimous. The
+pooled estimate was not one donor's effect averaged with another's absence.
+
+Two donors cannot give a confidence interval and this is not one. What they can
+answer is whether the effect is present in both or carried by one, and with n = 2
+that is the difference between a result worth writing up and a result with a
+caveat attached. It is present in both.
+
+### Culture converges the two donors
+
+| arm | PL1 | PL2 | spread |
+|---|---|---|---|
+| fresh | 0.218 | 0.056 | **0.162** |
+| cultured | 0.436 | 0.461 | **0.025** |
+
+The donor difference lives entirely in the *fresh* baseline. After 21 days in
+CK+DCI with MRC5 feeders the two donors land in the same place, and the
+difference in their culture steps (+0.219 against +0.406) is a difference in
+where they started, not where they ended.
+
+Offered as an observation, not a claim: n = 2, and two points converging is the
+sort of thing two points do. But a noise process does not usually reduce a
+spread sixfold in one direction, and "culture imposes a common state" is a
+testable statement that a third donor would settle.
+
+### GSE193716 is finished
+
+| step | estimate | basis |
+|---|---|---|
+| cost of being in a dish | **+0.2 to +0.4 null-spreads** | 3 depth treatments, 2 donors, 0/8 folds against throughout |
+| cost of being engineered, beyond culture | **+0.6 to +0.7** | 3 depth treatments, 0/8 (7–8 folds) |
+| culture's share of the total | **~30–40%** | |
+
+Standing limits, unchanged: the iAEC2 arm is three culture conditions of **one**
+SPC2-ST-B2 differentiation, so `n = 1` line for anything about engineered cells;
+the culture arm is `n = 2` donors; one shared batch makes the differences
+estimable and no single arm's absolute gap estimable.

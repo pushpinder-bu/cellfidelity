@@ -923,3 +923,64 @@ a denominator. The floor statistic separates the d30 arms by 10 points while the
 paired test calls d30 noise (+0.045 ± 0.066, 3/8 folds negative) — that gap is
 the fold noise, not a finding. Quote the figure for the gap against primary;
 quote the paired table for any comparison between engineered arms.
+
+## Measured, 14 Oct 2026: the ladder — PROVISIONAL, pending the depth control
+
+GSE193716, pooled by arm, HVG+PCA, QC'd export. Reference 22 types, 8/8 folds.
+
+| arm | on-target | OOD | n_spreads (all) | above control floor |
+|---|---|---|---|---|
+| primary (held out) | 95.8% | 1.7% | 0.125 | 95.0 ± 0.5% |
+| **primary, fresh** | 96.3% | 2.4% | 0.208 | **98.0 ± 0.2%** |
+| **primary, cultured** | 91.7% | 8.2% | 0.647 | **93.2 ± 0.7%** |
+| **iAEC2** | 39.7% | 51.2% | 1.582 | **24.4 ± 1.5%** |
+
+Paired within fold, on-target cells only:
+
+| step | difference | folds against |
+|---|---|---|
+| cultured − fresh — **the cost of being in a dish** | **+0.418 ± 0.190** | 0/8 |
+| iAEC2 − cultured — **what is left, about being engineered** | **+0.617 ± 0.204** | 0/8 |
+| fresh → iAEC2, total | 1.035 | |
+
+**Roughly 40% of the total gap is the cost of culture and 60% is specific to
+being engineered.** That is the number this project existed to produce, and it
+is the first time the two have been separated on cells from one batch.
+
+### A second positive control, and it is better than the first
+
+`primary_fresh` scores **above** the held-out HLCA study on every readout — 98.0%
+against 95.0% above the floor, 96.3% against 95.8% on-target. Freshly sorted
+HTII-280+ AT2 from a lab outside the atlas sit at least as centrally in the AT2
+reference as the atlas's own held-out study. That is a stronger positive control
+than the held-out study itself, because it is genuinely external, and it says
+the pipeline is not simply rewarding atlas membership.
+
+The likely reason it *beats* the control: FACS-purified HTII-280+ cells are a
+cleaner AT2 population than atlas AT2 annotated out of whole-lung dissociations.
+
+### The two readouts disagree about the proportion, and both are right
+
+The floor statistic puts culture at 5 points (98 → 93) and engineering at 69
+(93 → 24); `n_spreads` puts them at 40/60. **The floor statistic is near its
+ceiling for both primary arms**, so it cannot resolve a difference between them
+— once a population is almost entirely above the floor, moving closer changes
+nothing. Use `n_spreads` for the culture step and the floor fraction for the
+engineering step, and do not quote a ratio from the saturated one.
+
+### Why this is provisional
+
+1. **Depth tracks the ladder monotonically** — 27.4k, 45.0k, 47.1k median UMI
+   for fresh, cultured, iAEC2 — and fidelity gets worse in exactly that order.
+   The argument that rescued GSE160801 (the depth difference flips sign while
+   the effect does not) is not available: nothing flips. The entire ladder could
+   be a depth ladder. `--embedder rank` is the test and it has not run.
+2. **n = 2 donors and n = 1 differentiation.** The ±0.19 is fold-to-fold
+   variation in the HLCA draw, *not* donor variability — folds are re-draws of
+   one reference, not biological replicates. Whether both donors show the
+   culture cost is the `--timepoint-col donor` run, also not done.
+3. **QC was arm-dependent** and inflated the depth gap (1.72× filtered against
+   1.44× unfiltered). The no-QC export exists and has not been scored.
+
+None of the three is a reason to doubt the direction. All three bear on the
+size, and the first could remove it entirely.

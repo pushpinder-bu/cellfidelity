@@ -1025,3 +1025,66 @@ The general lesson, which the qsub header had already stated and the code did
 not enforce: *a parameter that must match between two scripts cannot live as a
 default in each of them.* Pass it from one place, and make the output carry
 enough to prove it matched.
+
+## Measured, 14 Oct: the ladder on the matched 22-type reference
+
+Re-run with `None` excluded, so the composition and the calibration now share a
+reference (21,594 cells, 22 types — the fingerprint columns confirm it).
+
+| | 23-type (first run) | **22-type (matched)** |
+|---|---|---|
+| anchor on-target / OOD | 95.8% / 1.7% | 95.0% / 1.5% |
+| fresh on-target / OOD | 96.3% / 2.4% | 91.4% / 7.1% |
+| cultured on-target / OOD | 91.7% / 8.2% | 83.3% / 16.5% |
+| iAEC2 on-target / OOD | 39.7% / 51.2% | 34.4% / 64.3% |
+| cultured − fresh, on-target | +0.418 ± 0.190, 0/8 | **+0.220 ± 0.139, 1/8 against** |
+| iAEC2 − cultured, on-target | +0.617 ± 0.204, 0/8 | **+0.399 ± 0.207, 0/8** |
+| culture share of the total | 40% | **36%** |
+
+**The proportion is stable and the magnitudes are not.** Dropping 807
+unannotated reference cells moved every arm further out and roughly halved both
+steps, while the split between them barely moved. Quote the share; treat a
+null-spread magnitude as reference-dependent.
+
+Why the magnitudes move at all, since `n_spreads` is measured against the
+target-type-only reference: `HVGPCA` is fitted on the **whole** multi-type
+reference, so removing a type changes the genes selected and the components, and
+therefore every distance. The reference's composition is an embedding parameter,
+not just a labelling choice.
+
+### The saturation problem is gone, and the 1-D ladder is now the better readout
+
+| | share of on-target cells below the control floor |
+|---|---|
+| primary (held out) | 4.1% |
+| primary, fresh | 13.6% |
+| primary, cultured | 38.0% |
+| iAEC2 | 87.4% |
+
+Monotone, well separated, and nowhere near a bound — unlike the 23-type run
+where fresh and cultured sat at 98% and 93% above the floor and could not be
+told apart. **This is the figure's headline number now.**
+
+### Correction: "a second positive control, better than the first" is withdrawn
+
+On the 23-type reference `primary_fresh` scored *above* the held-out HLCA study
+(98.0% against 95.0% above the floor) and that was reported as a stronger
+external positive control. On the matched reference it scores *below* it (83.7%
+against 95.0%; 13.6% against 4.1% in the band). The claim was reference-
+dependent and does not survive.
+
+What stands: freshly sorted HTII-280+ primary AT2 from a lab outside the atlas
+land much closer to the AT2 reference than anything cultured or engineered, and
+further from it than a held-out atlas study. The second half of that sentence is
+the part that was wrong before.
+
+That is the second claim in two days to flip on a reference change. The standing
+rule earns an addition: **before quoting a comparison, check that it survives
+the reference choices it was not designed to test.**
+
+### Still provisional
+
+Depth continues to track the arms (27.4k / 45.0k / 47.1k) and the culture step
+is now **+0.220 ± 0.139 with 1 of 8 folds against it** — roughly half what it
+was and no longer unanimous. `--embedder rank` has still not run, and it is now
+plausible that it removes the culture step entirely.

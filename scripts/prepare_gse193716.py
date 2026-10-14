@@ -9,6 +9,34 @@ thing that cannot be guessed. The mapping is therefore an explicit TSV that the
 user writes after reading the GSM titles, and this script fails loudly if it is
 incomplete. A silent mis-assignment here would invert the result.
 
+The four columns
+----------------
+``file``    the .h5 file name, as downloaded.
+``arm``     one of ``primary_fresh`` / ``primary_cultured`` / ``iAEC2``. This is
+            the one that cannot be guessed and the script refuses to try.
+``sample``  a short unique label for the library. It prefixes every barcode
+            (``<sample>:AAACCTGAGA...``) so a cell can be traced back to its
+            file, and it becomes the population name in the optional per-sample
+            run. Optional -- the file stem is used when blank -- but worth
+            setting to something readable.
+``donor``   who the cells came from. **Not optional in practice**, though the
+            script tolerates a blank.
+
+Why donor is not decoration
+---------------------------
+The fresh and cultured arms are the *same two donors*, PL1 and PL2. That makes
+the cost of culture a **within-donor paired** contrast -- the strongest
+comparison this dataset contains, and the only one in the whole project measured
+on cells whose identity is not in question. Pooling the arms across donors
+throws it away.
+
+Nothing here uses ``donor`` directly; ``analysis/06`` does, via
+``--timepoint-col donor``, which names the populations ``<arm>_<donor>`` and
+builds pairs within each donor. Give the iAEC2 rows a donor value too (the line
+name, e.g. ``SPC2``). It is not a donor, and that is exactly the point: no pair
+can form between it and a primary arm, so the engineered contrast stays pooled
+where it belongs while the culture contrast is paired.
+
 QC
 --
 Deliberately minimal and stated, not tuned. Cells below ``--min-genes`` or above
@@ -156,10 +184,24 @@ def main() -> int:
     print(meta.groupby(["arm", "sample"]).size().to_string())
     print("\nDepth by arm -- read this before reading any fidelity number:")
     print(meta.groupby("arm")[["n_umi", "n_genes"]].median().to_string())
-    print("\nNext:")
+    print("\nNext -- pooled by arm, which is the headline. --corrected-label is")
+    print("the arm every contrast is taken against, so naming the cultured")
+    print("primary arm gives both differences that matter in one run:")
+    print("  cultured - fresh  = the cost of being in a dish")
+    print("  cultured - iAEC2  = what is left that is about being engineered")
     print(f"  python analysis/06_composition.py --h5ad <HLCA> --engineered {out} \\")
-    print("      --lineage AT2 --genotype-col arm --timepoint-col sample \\")
-    print(f"      --cell-calls --tag gse193716 --outdir results/gse193716")
+    print("      --lineage AT2 --genotype-col arm --corrected-label primary_cultured \\")
+    print("      --cell-calls --tag gse193716 --outdir results/gse193716")
+    if (meta["donor"].astype(str).str.strip() != "").any():
+        print("\nThen the within-donor paired run -- the cost of culture")
+        print("measured on the SAME donors, which is the strongest contrast in")
+        print("this dataset. No pair forms with iAEC2, which is correct: it")
+        print("shares no donor with the primary arms.")
+        print("  ... --timepoint-col donor --tag gse193716_bydonor")
+    print("\nAnd per sample, to see the within-arm spread the pooled run hides")
+    print("(7 populations; the iAEC2 three are culture conditions of one")
+    print("differentiation, not independent replicates):")
+    print(f"  ... --timepoint-col sample --tag gse193716_bysample")
     return 0
 
 

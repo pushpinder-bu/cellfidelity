@@ -32,6 +32,11 @@ OUTDIR=${OUTDIR:-results/v3_$TAG}
 # from, and the map is the figure anyone outside this repo actually reads. Set
 # CELL_CALLS= (empty) to skip it.
 CELL_CALLS=${CELL_CALLS-1}
+# `${VAR-default}`, not `${VAR:-default}`, for TIMEPOINT_COL: the first keeps an
+# explicitly empty value empty, the second substitutes the default for it. A
+# dataset with no timepoint column (GSE193716 splits on `arm` alone) needs
+# TIMEPOINT_COL= to mean "no second factor", and with `:-` it instead asked for
+# a column named `timepoint` that does not exist, and crashed.
 
 export OMP_NUM_THREADS=${NSLOTS:-4}
 export OPENBLAS_NUM_THREADS=$OMP_NUM_THREADS
@@ -49,7 +54,7 @@ python analysis/06_composition.py \
   --engineered "$ENG" \
   --lineage "${LINEAGE:-AT2}" \
   --genotype-col  "${GENOTYPE_COL:-genotype}" \
-  --timepoint-col "${TIMEPOINT_COL:-timepoint}" \
+  --timepoint-col "${TIMEPOINT_COL-timepoint}" \
   --corrected-label "${CORRECTED_LABEL:-corrected}" \
   --max-per-study-target "${MAX_TARGET:-800}" \
   --max-per-study-other  "${MAX_OTHER:-100}" \

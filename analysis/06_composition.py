@@ -266,10 +266,15 @@ def main() -> int:
     ap.add_argument("--max-per-study-other", type=int, default=100,
                     help="cells per study for every other type. Equal across "
                          "them, so the off-target vote is unbiased.")
-    ap.add_argument("--exclude-types", nargs="*", default=["Rare"],
-                    help="labels to drop outright. Defaults to HLCA's 'Rare', "
-                         "a grab-bag of ionocyte/tuft/neuroendocrine that acts "
-                         "as an attractor for anything unusual.")
+    ap.add_argument("--exclude-types", nargs="*", default=["Rare", "None"],
+                    help="labels to drop outright. 'Rare' is HLCA's grab-bag of "
+                         "ionocyte/tuft/neuroendocrine and acts as an attractor "
+                         "for anything unusual; 'None' is ann_level_3's "
+                         "unannotated bucket, which can never vote for the "
+                         "target and whose off-target label names nothing. "
+                         "MUST match the analysis/10 run that calibrates this "
+                         "rule -- a different exclude list is a different "
+                         "reference, and 10's verdict then does not transfer.")
     ap.add_argument("--min-cells-per-type", type=int, default=300)
     ap.add_argument("--min-studies-per-type", type=int, default=3)
     ap.add_argument("--min-overlap", type=int, default=5000)
@@ -410,6 +415,14 @@ def main() -> int:
             print("\npaired within fold, ON-TARGET only:")
             print(paired["on"].to_string(index=False))
 
+    # Fingerprint the reference in the output itself. The OOD rule is
+    # calibrated by analysis/10 against ITS reference, and the two agree only if
+    # the references do. They silently did not, once: `None` was added to 10's
+    # exclude list and not to 06's, so a 22-type calibration was quoted against
+    # a 23-type composition for a day. Carrying the numbers makes that visible
+    # instead of inferable.
+    df["n_ref_cells"] = int(ref_M.shape[0])
+    df["n_ref_types"] = int(len(np.unique(ref_label)))
     df.to_csv(outdir / f"composition_{args.tag}.csv", index=False)
     folds.to_csv(outdir / f"composition_{args.tag}_folds.csv", index=False)
     if cells is not None:

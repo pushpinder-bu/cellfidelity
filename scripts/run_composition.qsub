@@ -58,6 +58,7 @@ python analysis/06_composition.py \
   --corrected-label "${CORRECTED_LABEL:-corrected}" \
   --max-per-study-target "${MAX_TARGET:-800}" \
   --max-per-study-other  "${MAX_OTHER:-100}" \
+  --exclude-types ${EXCLUDE_TYPES:-Rare None} \
   --n-eval "${N_EVAL:-800}" \
   --n-null "${N_NULL:-800}" \
   --embedder "${EMBEDDER:-hvgpca}" \

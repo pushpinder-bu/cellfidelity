@@ -47,6 +47,7 @@ python analysis/10_ood_calibration.py \
   --lineage "$LINEAGE" \
   --max-per-study-target "${MAX_TARGET:-800}" \
   --max-per-study-other  "${MAX_OTHER:-100}" \
+  --exclude-types ${EXCLUDE_TYPES:-Rare None} \
   --ood-quantile "${OOD_QUANTILE:-0.99}" \
   --vote-rule "${VOTE_RULE:-plurality}" \
   --n-repeats "${N_REPEATS:-8}" \

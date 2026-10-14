@@ -984,3 +984,44 @@ engineering step, and do not quote a ratio from the saturated one.
 
 None of the three is a reason to doubt the direction. All three bear on the
 size, and the first could remove it entirely.
+
+### Correction, 14 Oct: the calibration and the composition used different references
+
+On 13 Oct `None` — `ann_level_3`'s unannotated bucket — was added to the exclude
+list of `analysis/10` and **not** to `analysis/06`, and neither qsub passed
+`--exclude-types` at all. So:
+
+| | reference |
+|---|---|
+| `analysis/10`, the OOD calibration | 21,594 cells, **22** types |
+| `analysis/06`, every composition run | 22,401 cells, **23** types |
+
+Two things said at the time are wrong and are corrected here.
+
+1. **"The finding replicates under the changed reference" is false.** The
+   reference `06` used never changed. The 13 Oct re-run of GSE160801 gave
+   +0.110 ± 0.021 against the same 23-type reference as before, which says the
+   fold draws are stable — a much weaker claim than the one made.
+2. **The calibration does not audit the composition as quoted.** The 7.3% floor,
+   `Basal` at 11.0%, and the 9–19% attributable bound were measured on a
+   reference the composition runs never used. The direction of those findings is
+   unaffected; the numbers do not transfer until both are re-run together.
+
+The GSE193716 ladder is **not** invalidated by this. All four of its arms were
+scored in one run against one reference, so the comparison between them is
+internally consistent. What it loses is the audit: the OOD fractions in it have
+not been checked by a calibration on the same reference.
+
+Fixes, so it cannot recur:
+
+- `06`'s `--exclude-types` now defaults to `["Rare", "None"]`, matching `10`.
+- Both qsubs pass `--exclude-types ${EXCLUDE_TYPES:-Rare None}`, so the two can
+  only diverge deliberately.
+- `06` writes `n_ref_cells` and `n_ref_types` into its composition CSV, and
+  `10 --composition` **refuses to run** when they disagree with its own
+  reference rather than quoting a bound across two different ones.
+
+The general lesson, which the qsub header had already stated and the code did
+not enforce: *a parameter that must match between two scripts cannot live as a
+default in each of them.* Pass it from one place, and make the output carry
+enough to prove it matched.

@@ -76,6 +76,10 @@ def read_arms(path: Path) -> pd.DataFrame:
         if not line or line.startswith("#"):
             continue
         parts = [p.strip() for p in line.split("\t")]
+        # A header row pasted from a spreadsheet is the likeliest first line.
+        # Skipping it beats failing with "arm 'arm' is not one of ...".
+        if ln == 1 and len(parts) > 1 and parts[1].lower() == "arm":
+            continue
         if len(parts) < 2:
             raise SystemExit(
                 f"{path}:{ln}: need at least file<TAB>arm, got {raw!r}. "
@@ -184,6 +188,39 @@ def main() -> int:
     print(meta.groupby(["arm", "sample"]).size().to_string())
     print("\nDepth by arm -- read this before reading any fidelity number:")
     print(meta.groupby("arm")[["n_umi", "n_genes"]].median().to_string())
+
+    # --- does the arm mapping agree with the paper? -----------------------
+    # The one thing this script cannot check is whether `arm` is right, and a
+    # swapped fresh/cultured label would inverse the headline -- "the cost of
+    # culture" would come out as its negative. But the paper reports a strong,
+    # published ordering on proliferation: ~66.5% of iAEC2 in S/G2/M against
+    # 18% of cultured primary and 0.1% of pre-culture primary (Alysandratos et
+    # al., JCI Insight 2023). That is a ground truth the authors already
+    # published, so use it.
+    #
+    # This is a detection fraction on two markers, not Seurat's cell-cycle
+    # score, so the absolute values will not match. The ORDERING must.
+    cycle = [g for g in ("MKI67", "TOP2A") if g in set(gene_ref)]
+    if cycle:
+        idx = [int(np.flatnonzero(gene_ref == g)[0]) for g in cycle]
+        det = np.asarray((M[:, idx] > 0).sum(axis=1)).ravel() > 0
+        frac = pd.Series(det).groupby(meta["arm"].to_numpy()).mean()
+        print(f"\nArm-mapping check -- cells detecting {' or '.join(cycle)}:")
+        for arm in ("primary_fresh", "primary_cultured", "iAEC2"):
+            if arm in frac:
+                print(f"  {arm:>18}  {frac[arm]:6.1%}")
+        order = [a for a in ("primary_fresh", "primary_cultured", "iAEC2")
+                 if a in frac]
+        vals = [frac[a] for a in order]
+        if vals == sorted(vals):
+            print("  ordering is fresh < cultured < iAEC2, as the paper "
+                  "reports (0.1% / 18% / 66.5% in S/G2/M). The arm mapping is "
+                  "consistent with the published result.")
+        else:
+            print("  *** ORDERING DISAGREES WITH THE PAPER, which reports "
+                  "fresh < cultured < iAEC2 (0.1% / 18% / 66.5% in S/G2/M). "
+                  "Check `arm` in the TSV before going further -- a swapped "
+                  "fresh/cultured label inverts the cost-of-culture result. ***")
     print("\nNext -- pooled by arm, which is the headline. --corrected-label is")
     print("the arm every contrast is taken against, so naming the cultured")
     print("primary arm gives both differences that matter in one run:")

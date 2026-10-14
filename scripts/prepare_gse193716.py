@@ -128,7 +128,7 @@ def main() -> int:
     print(arms.to_string(index=False))
     print()
 
-    mats, metas, gene_ref = [], [], None
+    mats, metas, qc_rows, gene_ref = [], [], [], None
     for r in arms.itertuples():
         f = src / r.file
         if not f.exists():
@@ -143,9 +143,23 @@ def main() -> int:
         mito = np.array([g.upper().startswith("MT-") for g in genes])
         mito_frac = (np.asarray(X[:, mito].sum(axis=1)).ravel() /
                      np.maximum(total, 1.0)) if mito.any() else np.zeros(X.shape[0])
-        keep = (n_genes >= args.min_genes) & (mito_frac <= args.max_mito)
-        print(f"{r.sample:>24}  {X.shape[0]:>6,} cells -> {int(keep.sum()):>6,} "
-              f"after QC ({args.min_genes}+ genes, mito <= {args.max_mito:.0%})")
+        lowgene = n_genes < args.min_genes
+        highmito = mito_frac > args.max_mito
+        keep = ~lowgene & ~highmito
+        # Which filter did the dropping, per sample. QC is itself a composition
+        # filter, and in a study whose whole point is comparing arms, a filter
+        # that bites one arm harder than another is a confound introduced by
+        # the analyst. Printing only the surviving count hides that.
+        print(f"{r.sample:>24}  {X.shape[0]:>6,} -> {int(keep.sum()):>6,} "
+              f"({keep.mean():5.1%} kept)   dropped: "
+              f"{int(lowgene.sum()):>5,} low-gene, {int(highmito.sum()):>5,} "
+              f"high-mito, {int((lowgene & highmito).sum()):>5,} both")
+        qc_rows.append({"sample": r.sample, "arm": r.arm,
+                        "n_in": int(X.shape[0]), "n_kept": int(keep.sum()),
+                        "frac_kept": float(keep.mean()),
+                        "frac_lowgene": float(lowgene.mean()),
+                        "frac_highmito": float(highmito.mean()),
+                        "median_umi_prefilter": float(np.median(total))})
         if keep.sum() < args.min_cells_per_sample:
             raise SystemExit(
                 f"{r.sample} keeps only {int(keep.sum())} cells. Either the QC "
@@ -186,6 +200,18 @@ def main() -> int:
 
     print(f"\n{M.shape[0]:,} cells x {M.shape[1]:,} genes -> {out}")
     print(meta.groupby(["arm", "sample"]).size().to_string())
+    qc = pd.DataFrame(qc_rows)
+    qc.to_csv(out / "qc_summary.csv", index=False)
+    by_arm = qc.groupby("arm")["frac_kept"].agg(["min", "max"])
+    worst, best = by_arm["min"].min(), by_arm["max"].max()
+    if best - worst > 0.20:
+        print(f"\n  WARNING: QC keeps {worst:.0%} of cells in one sample and "
+              f"{best:.0%} in another, a {100 * (best - worst):.0f}-point "
+              "spread. This comparison is BETWEEN arms, so a filter that bites "
+              "one arm harder is a confound you introduced. Re-run with "
+              "--min-genes 0 --max-mito 1.0 into a second export and check the "
+              "conclusion survives before quoting it.")
+
     print("\nDepth by arm -- read this before reading any fidelity number:")
     print(meta.groupby("arm")[["n_umi", "n_genes"]].median().to_string())
 
@@ -221,6 +247,15 @@ def main() -> int:
                   "fresh < cultured < iAEC2 (0.1% / 18% / 66.5% in S/G2/M). "
                   "Check `arm` in the TSV before going further -- a swapped "
                   "fresh/cultured label inverts the cost-of-culture result. ***")
+    dep = meta.groupby("arm")["n_umi"].median()
+    if len(dep) > 1 and dep.max() / max(dep.min(), 1) > 1.3:
+        print(f"\n  WARNING: median depth differs {dep.max() / dep.min():.1f}-fold "
+              "between arms, and the arms are what this dataset compares. "
+              "Distance to a reference depends on depth, so the depth control "
+              "(RankPCA, --embedder rank) is REQUIRED here, not optional: a "
+              "difference between arms that disappears under a depth-invariant "
+              "encoding was depth.")
+
     print("\nNext -- pooled by arm, which is the headline. --corrected-label is")
     print("the arm every contrast is taken against, so naming the cultured")
     print("primary arm gives both differences that matter in one run:")

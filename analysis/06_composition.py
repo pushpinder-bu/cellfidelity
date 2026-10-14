@@ -45,7 +45,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from cellfidelity.composition import ANCHOR, composition_diagnostics  # noqa: E402
-from cellfidelity.embeddings import HVGPCA                            # noqa: E402
+from cellfidelity.embeddings import HVGPCA, RankPCA                            # noqa: E402
 from cellfidelity.io import (LINEAGE_PATTERNS, harmonise,              # noqa: E402
                              load_engineered, load_multitype_reference)
 from cellfidelity.replication import paired_within_fold                # noqa: E402
@@ -278,6 +278,13 @@ def main() -> int:
                     help="query cells scored per population. Must be large "
                          "enough that the on-target subset clears "
                          "--min-on-target even at a low on-target fraction.")
+    ap.add_argument("--n-null", type=int, default=800,
+                    help="null cells used to estimate the OOD quantile. The "
+                         "0.99 quantile of 500 points sits on about the fifth "
+                         "largest, which is why its fold-to-fold SD can exceed "
+                         "the estimate (DESIGN trap 9). Raised to the per-study "
+                         "cap by default; the cells are already loaded. MUST "
+                         "match the analysis/10 run that calibrates this rule.")
     ap.add_argument("--min-on-target", type=int, default=20)
     ap.add_argument("--cell-calls", action="store_true",
                     help="also write a per-cell table with a consensus call "
@@ -289,6 +296,16 @@ def main() -> int:
                          "drawn as the null or the held-out query. Matches "
                          "analysis/03's --min-cells-per-study. Thin studies stay "
                          "in the reference; they just are not drawn.")
+    ap.add_argument("--embedder", default="hvgpca", choices=["hvgpca", "rank"],
+                    help="hvgpca: CP10K + log1p + HVG + PCA, the default "
+                         "everything so far was measured on. rank: RankPCA, "
+                         "which encodes each cell by its gene RANK order and is "
+                         "largely depth-invariant. Use it as a control whenever "
+                         "the populations being compared differ in sequencing "
+                         "depth -- a difference that disappears under rank "
+                         "encoding was depth.")
+    ap.add_argument("--k-top", type=int, default=1000,
+                    help="RankPCA only: how many ranks are kept per cell")
     ap.add_argument("--pca-components", type=int, default=30)
     ap.add_argument("--n-top-genes", type=int, default=2000)
     ap.add_argument("--vote-threshold", type=float, default=0.5,
@@ -351,14 +368,19 @@ def main() -> int:
     print(f"\npopulations: {list(line_data)}")
 
     ref_dense = np.asarray(ref_M.todense(), dtype=np.float64)
-    mk = lambda: HVGPCA(n_components=args.pca_components,  # noqa: E731
-                        n_top_genes=args.n_top_genes)
+    if args.embedder == "rank":
+        mk = lambda: RankPCA(n_components=args.pca_components,  # noqa: E731
+                             n_top_genes=args.n_top_genes, k_top=args.k_top)
+    else:
+        mk = lambda: HVGPCA(n_components=args.pca_components,  # noqa: E731
+                            n_top_genes=args.n_top_genes)
+    print(f"embedder: {args.embedder}")
 
     res = composition_diagnostics(
         ref_dense, ref_study, ref_label, target_label, line_data,
         embedder_factory=mk, n_repeats=args.n_repeats, n_eval=args.n_eval,
         vote_threshold=args.vote_threshold, vote_rule=args.vote_rule,
-        min_on_target=args.min_on_target,
+        n_null=args.n_null, min_on_target=args.min_on_target,
         min_target_per_study=args.min_target_per_study, return_folds=True,
         return_cells=args.cell_calls)
     df, folds = res[0], res[1]

@@ -50,7 +50,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from cellfidelity.embeddings import HVGPCA           # noqa: E402
+from cellfidelity.embeddings import HVGPCA, RankPCA           # noqa: E402
 from cellfidelity.io import LINEAGE_PATTERNS, harmonise, load_engineered, load_reference  # noqa: E402
 from cellfidelity.replication import distance_diagnostics, paired_within_fold  # noqa: E402
 
@@ -218,6 +218,16 @@ def main() -> int:
     ap.add_argument("--min-overlap", type=int, default=5000)
     ap.add_argument("--n-repeats", type=int, default=8)
     ap.add_argument("--n-eval", type=int, default=300)
+    ap.add_argument("--embedder", default="hvgpca", choices=["hvgpca", "rank"],
+                    help="hvgpca: CP10K + log1p + HVG + PCA, the default "
+                         "everything so far was measured on. rank: RankPCA, "
+                         "which encodes each cell by its gene RANK order and is "
+                         "largely depth-invariant. Use it as a control whenever "
+                         "the populations being compared differ in sequencing "
+                         "depth -- a difference that disappears under rank "
+                         "encoding was depth.")
+    ap.add_argument("--k-top", type=int, default=1000,
+                    help="RankPCA only: how many ranks are kept per cell")
     ap.add_argument("--pca-components", type=int, default=30)
     ap.add_argument("--n-top-genes", type=int, default=2000)
     ap.add_argument("--tag", default="dynamic_range")
@@ -260,8 +270,13 @@ def main() -> int:
     print(f"\npopulations: {list(line_data)}")
 
     ref_dense = np.asarray(ref_M.todense(), dtype=np.float64)
-    mk = lambda: HVGPCA(n_components=args.pca_components,  # noqa: E731
-                        n_top_genes=args.n_top_genes)
+    if args.embedder == "rank":
+        mk = lambda: RankPCA(n_components=args.pca_components,  # noqa: E731
+                             n_top_genes=args.n_top_genes, k_top=args.k_top)
+    else:
+        mk = lambda: HVGPCA(n_components=args.pca_components,  # noqa: E731
+                            n_top_genes=args.n_top_genes)
+    print(f"embedder: {args.embedder}")
 
     df, folds = distance_diagnostics(ref_dense, ref_study, line_data,
                                      embedder_factory=mk, n_repeats=args.n_repeats,

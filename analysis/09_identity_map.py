@@ -85,7 +85,8 @@ def _expit(z: np.ndarray) -> np.ndarray:
     return 1.0 / (1.0 + np.exp(-np.asarray(z, dtype=np.float64)))
 
 
-def build_gate(anchor: pd.DataFrame, containment: float = 0.95, seed: int = 0):
+def build_gate(anchor: pd.DataFrame, containment: float = 0.95, seed: int = 0,
+               quiet: bool = False):
     """Density gate containing ``containment`` of the control cells.
 
     Both axes are bounded fractions and both pile up against a bound -- the
@@ -112,7 +113,7 @@ def build_gate(anchor: pd.DataFrame, containment: float = 0.95, seed: int = 0):
     # appears to make, so say so rather than let the reader infer a 2-D gate
     # from a 1-D one.
     at_ceiling = float((anchor["identity_vote"] >= 0.999).mean())
-    if at_ceiling > 0.80:
+    if at_ceiling > 0.80 and not quiet:
         print(f"  WARNING: {at_ceiling:.0%} of control cells sit at an identity "
               "vote of 1.0, so the gate has essentially no width on x and the "
               "figure is reading the percentile axis alone. Expected with a "
@@ -124,13 +125,79 @@ def build_gate(anchor: pd.DataFrame, containment: float = 0.95, seed: int = 0):
     return kde, level
 
 
+def gate_spread(anchor, df, order, containment=0.95, n_boot=20, seed=1):
+    """Bootstrap the control to put an error bar on every gate percentage.
+
+    The gate is a density estimate fitted to one particular sample of control
+    cells, and the percentage read off it is a single number with nothing
+    attached. This repository has already been bitten once by a tail statistic
+    reported without its spread, so the control is resampled with replacement,
+    the gate refitted, and the percentages recomputed.
+
+    This measures ONE source of variation -- which control cells happened to be
+    drawn. It does not capture the fold-to-fold variation in the embedding, and
+    it is not a confidence interval for anything biological.
+    """
+    rng = np.random.default_rng(seed)
+    cols = ["identity_vote", "null_percentile"]
+    out = {p: [] for p in order}
+    for _ in range(max(0, n_boot)):
+        boot = anchor.iloc[rng.integers(0, len(anchor), len(anchor))]
+        try:
+            g = build_gate(boot[cols], containment=containment, quiet=True)
+        except Exception:
+            continue
+        inside = inside_gate(*g, df)
+        for p in order:
+            m = (df["population"] == p).to_numpy()
+            if m.any():
+                out[p].append(float(inside[m].mean()))
+    return {p: (float(np.std(v, ddof=1)) if len(v) > 1 else float("nan"))
+            for p, v in out.items()}
+
+
+def band_statistic(anchor, df, order, q=0.05):
+    """The one-dimensional readout, for when the gate's x axis is degenerate.
+
+    When nearly every control cell sits at an identity vote of 1.0 the gate has
+    no width on x and the figure, which looks two-dimensional, is reading the
+    percentile axis alone. This states that axis on its own: the fraction of a
+    population at least as close to the primary reference as the control's
+    ``q``-th percentile cell.
+
+    It also isolates the population this project had no name for -- cells whose
+    neighbours vote them on-target and which are still further from the
+    reference than almost every real primary cell. Not unmatched, not
+    acceptable: in between.
+    """
+    thr = float(anchor["null_percentile"].quantile(q))
+    rows = []
+    for p in order:
+        g = df[df["population"] == p]
+        if not len(g):
+            continue
+        on = (g["consensus"] == "on_target").to_numpy()
+        below = (g["null_percentile"].to_numpy() <= thr)
+        rows.append({
+            "population": p,
+            "n_cells": len(g),
+            "pct_above_control_floor": 100.0 * float((~below).mean()),
+            "pct_on_target": 100.0 * float(on.mean()),
+            "pct_on_target_but_below_floor": 100.0 * float((on & below).mean()),
+            "share_of_on_target_below_floor":
+                100.0 * float((on & below).sum() / max(on.sum(), 1)),
+        })
+    return pd.DataFrame(rows), thr
+
+
 def inside_gate(kde, level: float, df: pd.DataFrame) -> np.ndarray:
     xy = np.vstack([_logit(df["identity_vote"].to_numpy()),
                     _logit(df["null_percentile"].to_numpy())])
     return kde(xy) >= level
 
 
-def make_figure(cells, order, gate, outdir, tag, containment, ood_percentile):
+def make_figure(cells, order, gate, outdir, tag, containment, ood_percentile,
+                spread=None):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -197,9 +264,12 @@ def make_figure(cells, order, gate, outdir, tag, containment, ood_percentile):
         ax.set_yticklabels(["1%", "10%", "100%"])
         ax.set_title(pop, fontsize=10, color=INK, loc="left", pad=16)
         # The headline, in ink -- never in the series colour.
-        ax.annotate(f"{100 * frac_in:.0f}% in gate", xy=(0.0, 1.015),
-                    xycoords="axes fraction", fontsize=12.5, color=INK,
-                    fontweight="bold", ha="left", va="bottom")
+        sd = (spread or {}).get(pop, float("nan"))
+        head = (f"{100 * frac_in:.0f}% in gate" if not np.isfinite(sd)
+                else f"{100 * frac_in:.0f} \u00b1 {100 * sd:.0f}% in gate")
+        ax.annotate(head, xy=(0.0, 1.015), xycoords="axes fraction",
+                    fontsize=12.5, color=INK, fontweight="bold",
+                    ha="left", va="bottom")
         if col == 0:
             ax.set_ylabel("match to primary\n(percentile of the cross-study null)",
                           fontsize=9, color=INK_2, labelpad=6)
@@ -267,7 +337,7 @@ def make_figure(cells, order, gate, outdir, tag, containment, ood_percentile):
     return summary
 
 
-def write_report(outdir, tag, summary, containment, n_anchor, meta):
+def write_report(outdir, tag, summary, containment, n_anchor, meta):  # noqa: C901
     anchor = summary[summary["population"] == ANCHOR]
     eng = summary[summary["population"] != ANCHOR]
     a_in = float(anchor["pct_in_gate"].iloc[0]) if len(anchor) else float("nan")
@@ -302,6 +372,31 @@ def write_report(outdir, tag, summary, containment, n_anchor, meta):
         L += [f"Best engineered population: **{best['population']}** at "
               f"{best['pct_in_gate']:.0f}% inside the gate. Worst: "
               f"**{worst['population']}** at {worst['pct_in_gate']:.0f}%.\n"]
+    if meta.get("at_ceiling", 0) > 0.80:
+        L += ["## The gate is effectively one-dimensional in this run\n",
+              f"**{meta['at_ceiling']:.0%} of control cells sit at an identity "
+              "vote of 1.0.** The gate therefore has almost no width on the x "
+              "axis, and the figure \u2014 which looks two-dimensional \u2014 is "
+              "reading the percentile axis alone. That is not wrong, but it is "
+              "a different claim from the one the picture appears to make, and "
+              "the one-dimensional readout below is the honest version of it.\n"]
+
+    if meta.get("band") is not None and len(meta["band"]):
+        b = meta["band"]
+        L += ["## The one-dimensional readout, and the band nobody had named\n",
+              f"The control's {meta['floor_q']:.0%}-th percentile cell sits at "
+              f"**{meta['floor_thr']:.1%}** of the cross-study null. Read that "
+              "as the floor: 95% of real held-out primary cells are at least "
+              "that close to the reference.\n",
+              b.to_markdown(index=False, floatfmt=".1f"), "\n",
+              "The last two columns are the point. A cell can be called "
+              "**on-target** \u2014 its nearest primary neighbours vote for the "
+              "target type \u2014 and still sit further from the reference than "
+              "almost every real primary cell of that type. Not unmatched, and "
+              "not acceptable either: in between. The on-target fraction cannot "
+              "see this population, and the OOD fraction cannot either, because "
+              "it sits above the no-match threshold.\n"]
+
     L += ["## What this cannot show\n",
           "The gate is two-dimensional. Two cells at the same identity vote and "
           "the same percentile can differ in everything else, so a cell inside "
@@ -311,7 +406,11 @@ def write_report(outdir, tag, summary, containment, n_anchor, meta):
           "and nothing here is a p-value. The error bars for this comparison "
           "are in the paired within-fold table in the composition report, and "
           "that table remains the thing to argue from -- this figure is how to "
-          "show it.\n",
+          "show it. The spread on each gate percentage, where shown, is "
+          + f"{meta.get('n_boot', 0)} bootstrap resamples **of the control "
+          "cells only** -- it says how much the gate moves when a different "
+          "sample of primary cells defines it, and nothing about fold-to-fold "
+          "variation or about biology.\n",
           "Control cells are scored in the folds where their study is held out, "
           "engineered cells in every fold. The control's coordinates are "
           "therefore averaged over fewer folds and its cloud is, if anything, "
@@ -341,6 +440,12 @@ def main() -> int:
                     help="drop cells whose fold-to-fold call agreed less often "
                          "than this. 0 keeps everything, which is the honest "
                          "default for a picture of the whole culture.")
+    ap.add_argument("--gate-bootstrap", type=int, default=20,
+                    help="resamples of the control used to put a spread on "
+                         "every gate percentage. 0 disables.")
+    ap.add_argument("--control-floor-quantile", type=float, default=0.05,
+                    help="the control percentile that defines the "
+                         "one-dimensional readout reported beside the gate")
     ap.add_argument("--order", nargs="*", default=None,
                     help="population order, left to right. The control is "
                          "always placed first.")
@@ -384,13 +489,30 @@ def main() -> int:
                [p for p in rest if p not in set(args.order)]
     order = [ANCHOR] + rest
 
+    spread = gate_spread(anchor, cells, order, containment=args.containment,
+                         n_boot=args.gate_bootstrap)
+    band, floor_thr = band_statistic(anchor, cells, order,
+                                     q=args.control_floor_quantile)
     summary = make_figure(cells, order, gate, outdir, args.tag,
-                          args.containment, 1.0 - args.ood_quantile)
+                          args.containment, 1.0 - args.ood_quantile,
+                          spread=spread)
+    summary["pct_in_gate_sd"] = [100.0 * spread.get(p, float("nan"))
+                                 for p in summary["population"]]
+    summary = summary.merge(
+        band.drop(columns=["n_cells", "pct_on_target"]), on="population",
+        how="left")
+    band.to_csv(outdir / f"identity_band_{args.tag}.csv", index=False)
+    print("\n" + band.to_string(index=False))
     summary.to_csv(outdir / f"identity_map_{args.tag}.csv", index=False)
     cells.to_csv(outdir / f"identity_map_{args.tag}_cells.csv", index=False)
     print(summary.to_string(index=False))
     write_report(outdir, args.tag, summary, args.containment, len(anchor),
-                 {"source": Path(args.cells).name})
+                 {"source": Path(args.cells).name, "band": band,
+                  "floor_thr": floor_thr,
+                  "floor_q": args.control_floor_quantile,
+                  "at_ceiling": float(
+                      (anchor["identity_vote"] >= 0.999).mean()),
+                  "n_boot": args.gate_bootstrap})
     print(f"\nwrote {outdir}/fig_identity_map_{args.tag}.png")
     return 0
 

@@ -723,3 +723,60 @@ that mattered for the headline — **`Basal`, at 0.113 ± 0.089** — is *not*
 reliably above the line. The attributable-fraction bound computed earlier used
 Basal's point estimate of 11%, so that bound (9–19%) is an upper one in two
 senses now, not one.
+
+## Measured, 13 Oct 2026: the band between "no match" and "indistinguishable"
+
+The identity map ran on GSE160801 with `None` excluded. Two things came out of
+it, and the second is the more important.
+
+**First, the finding replicates under the changed reference.** Paired within
+fold, on-target: d113 **+0.110 ± 0.021, 0/8 negative** (was +0.111 ± 0.019);
+d30 +0.045 ± 0.066, 3/8 negative. Dropping `None` from the reference moved
+nothing. The anchor is 98.3% on-target, 1.1% OOD.
+
+**Second, the gate is effectively one-dimensional, and saying so leads somewhere
+better.** The degenerate-gate guard fired: **91% of control cells sit at an
+identity vote of 1.0**. The picture looks two-dimensional and is reading the
+percentile axis alone, because against a 22-type HLCA reference the target type
+is not competing with anything for a real primary AT2 cell's neighbours.
+
+So the honest readout is the one-dimensional one, and it exposes a population
+neither existing number can see. The control's 5th-percentile cell sits at
+**9.8%** of the cross-study null — 95% of real held-out primary cells are at
+least that close to the reference. Then:
+
+| population | called on-target | of those, below the control floor | = share of all cells |
+|---|---|---|---|
+| primary (held out) | 98.3% | 3.9% | 3.8% |
+| mutant d30 | 48.8% | 36.7% | 17.9% |
+| corrected d30 | 51.3% | 49.9% | 25.6% |
+| mutant d113 | 74.2% | 64.3% | 47.7% |
+| corrected d113 | 53.1% | **79.3%** | **42.1%** |
+
+A cell in that band has nearest primary neighbours that vote for AT2 **and** sits
+further from the reference than 95% of real primary AT2 cells. It is not
+unmatched — it is above the no-match threshold, so `frac_ood` cannot see it —
+and it is not acceptable either, so `frac_on_target` counting it as a success is
+misleading. Between a quarter and a half of every engineered population lives
+there, against 3.8% of the control.
+
+That is the sharpest sentence this project has produced, and it costs nothing
+new: it is the same per-cell table, read on one axis instead of two.
+
+### Gate percentages now carry a spread
+
+`--gate-bootstrap` (default 20) resamples the control, refits the gate, and
+recomputes every percentage: control 95 ± 0%, engineered 4 ± 1% to 16 ± 3%. It
+measures one source of variation — which control cells defined the gate — and
+nothing about folds or biology. Added because trap 9 was a tail statistic
+reported without its spread, and this was the next one.
+
+### A discrepancy to expect between the two tables
+
+`analysis/09` reports a **consensus** call per cell (the modal call across
+folds); `analysis/06`'s summary reports the **mean per-fold fraction**. A cell
+on-target in 5 of 8 folds counts as 1.0 in the first and 0.625 in the second, so
+consensus inflates whichever call is dominant: corrected d113 reads 53.1%
+on-target in the map and 49.0% in the composition table. Both are right and they
+are different estimands. Quote the composition table for a fraction; quote the
+map for a per-cell call.

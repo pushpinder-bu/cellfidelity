@@ -51,3 +51,7 @@ logs/*
 # publish, and a results table is still derived data. Write those under
 # results/private/, which is ignored here and stays on the SCC.
 results/private/
+
+# Files delivered into the chat land here. They are copies, sometimes of
+# illustrative mock-ups, and they are not results.
+Claude outputs/

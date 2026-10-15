@@ -245,10 +245,17 @@ def make_figure(df, panel_of, path):
         d = df[df["is_primary"] == prim]
         ax.scatter(d["pct_MKI67_pos"], 100 * d["frac_ood"], s=110, zorder=3,
                    color=col, label=lab, edgecolors=V.SURFACE, linewidths=1.2)
-    for _, r in df.iterrows():
+    # Points crowd at 19-21% MKI67 and right-hand labels ran off the axis, so
+    # alternate the vertical offset and flip the anchor past the midpoint.
+    dl = df.sort_values("pct_MKI67_pos").reset_index(drop=True)
+    xmid = dl["pct_MKI67_pos"].median()
+    for i, r in dl.iterrows():
+        right = r["pct_MKI67_pos"] > xmid
         ax.annotate(r["population"].replace("_all", "").replace("GSE", ""),
                     (r["pct_MKI67_pos"], 100 * r["frac_ood"]),
-                    textcoords="offset points", xytext=(7, 4),
+                    textcoords="offset points",
+                    xytext=(-10 if right else 10, 10 if i % 2 else -15),
+                    ha="right" if right else "left",
                     fontsize=8.4, color=V.INK2)
     d = df[["pct_MKI67_pos", "frac_ood"]].dropna()
     rho, _ = stats.spearmanr(d["pct_MKI67_pos"], d["frac_ood"])
@@ -258,7 +265,11 @@ def make_figure(df, panel_of, path):
     ax.text(0.03, 0.95, f"Spearman ρ = {rho:+.2f}  (n = {len(d)}, nested — "
             "descriptive only)", transform=ax.transAxes, va="top",
             color=V.MUTED, fontsize=9)
-    ax.legend(loc="lower right")
+    ax.text(0.03, 0.88, "cultured primary cycles like the engineered arms\n"
+            "and is still matched \u2014 a correlate, not the cause",
+            transform=ax.transAxes, va="top", color=V.MUTED, fontsize=8.6)
+    ax.legend(loc="upper left", bbox_to_anchor=(0.02, 0.76))
+    ax.margins(x=0.18, y=0.14)
 
     ax = axes[1]; V.clean(ax, grid="none")
     names = [k for k in panel_of if k in df.columns]
@@ -268,7 +279,8 @@ def make_figure(df, panel_of, path):
     im = ax.imshow(z.T, aspect="auto", cmap="RdBu_r", vmin=-2, vmax=2)
     ax.set_xticks(range(len(d)))
     ax.set_xticklabels([p.replace("_all", "").replace("GSE", "")
-                        for p in d["population"]], rotation=35, ha="right")
+                        for p in d["population"]], rotation=30, ha="right",
+                       fontsize=8.5)
     ax.set_yticks(range(len(names))); ax.set_yticklabels(names)
     for i in range(len(d)):
         for j, n in enumerate(names):
@@ -277,10 +289,14 @@ def make_figure(df, panel_of, path):
     ax.set_title("panel scores, depth-matched (colour = z across populations)")
     fig.colorbar(im, ax=ax, fraction=0.025, pad=0.02)
 
-    V.caption(fig, "Cultured primary is the control that separates “being in a "
-                   "dish” from “being engineered”. Numbers are mean "
-                   "log1p(CP10K) over each panel after thinning every cell to one "
-                   "depth.", y=-0.04)
+    fig.subplots_adjust(bottom=0.34)
+    V.caption(fig, "Cultured primary is the control: it cycles like the "
+                   "engineered arms yet keeps its AT2, glycolysis and EMT "
+                   "scores at the fresh-primary level.\nNumbers are mean "
+                   "log1p(CP10K) per panel after thinning every cell to one "
+                   "depth. \u201cEngineered\u201d is confounded with 3-D here "
+                   "\u2014 the cultured primary arm is 2-D on feeders.",
+              y=-0.19)
     fig.savefig(path); plt.close(fig)
     print(f"wrote {path}")
 

@@ -1620,3 +1620,86 @@ directions: a continuum, not a fourth state.
 is trap 1 at gene level: 483 against 1,581 cells from **one differentiation of
 one line**. Read effect sizes and ranking; the p-values mean nothing. Anything
 taken from here into a manuscript needs a sample-level framing.
+
+## Measured, 15 Oct: the universal-signature test — and a correction above
+
+The section above closed with "**`frac_ood` conflates aberrant with absent from
+the reference**", and offered as mechanism that HLCA core holds no proliferating
+alveolar cell, so a cycling engineered cell has no counterpart by construction.
+Then `analysis/11` run on `GSE160801_corrected_d113_all` replicated the
+proliferation half and **not** the SOX9 half, and `analysis/12` — panel scores
+per population, depth-matched to a common 13,086 UMI — falsified the mechanism
+as stated. Both corrections are recorded here rather than by editing above.
+
+| population | %MKI67+ | prolif | glycolysis | EMT | AT2 | stress | frac_ood |
+|---|---|---|---|---|---|---|---|
+| primary_fresh | **0.26** | 0.03 | 0.70 | 0.13 | 3.88 | **1.01** | 0.019 |
+| primary_cultured | **16.07** | 0.22 | 0.69 | 0.03 | 3.20 | 0.70 | 0.027 |
+| mutant d30 | 19.28 | 0.25 | 1.51 | 0.68 | 0.95 | 0.70 | 0.159 |
+| mutant d113 | 20.55 | 0.28 | 1.41 | 0.64 | 1.85 | 0.66 | 0.162 |
+| corrected d30 | 27.30 | 0.33 | 1.44 | 0.61 | 1.13 | 0.68 | 0.223 |
+| corrected d113 | 34.07 | 0.46 | 1.43 | 0.39 | 1.34 | 0.56 | 0.180 |
+| iAEC2 | **43.99** | 0.59 | 1.02 | 0.33 | 1.11 | 0.55 | 0.315 |
+
+### Correction 1: cycling is mostly the dish, not the engineering
+
+Fresh primary **0.26%** MKI67+ against cultured primary **16.07%** — a 62-fold
+rise from putting *the same two donors' cells* in a dish for 21 days. Engineering
+adds more (16 → 19–44%) but culture takes the big step. Proliferation is a
+**culture** program with an engineered increment, not a signature of being
+engineered, and it mirrors the fidelity ladder's own split (+0.19 culture,
++0.70 engineering).
+
+### Correction 2: cycling cannot be the cause of "no match"
+
+`frac_ood` against %MKI67+ across the seven populations gives Spearman **+0.96**,
+which looks decisive and is not. Two rows kill it:
+
+    cultured primary   16.07% cycling  ->   2.7% no match
+    mutant d30         19.28% cycling  ->  15.9% no match
+
+The same cycling rate, six times the OOD. The correlation is carried entirely by
+primary cells being both the least cycling and the least unmatched; there is no
+dose-response across that boundary. **A cycling cell that keeps its type-defining
+program still matches** — cultured primary is 16% MKI67+, AT2 panel 3.20, and
+97% on-target.
+
+So the claim above is **too strong and is withdrawn**. Cycling coincides with no
+match only when the identity program is *also* damped. The AT2 level is the
+dominant term (3.88 / 3.20 primary against 0.95–1.85 engineered); cycling
+modulates within the engineered arms.
+
+### What does separate primary from engineered with no overlap
+
+- **AT2 program** 3.88 / 3.20 vs 0.95–1.85 — the dominant term.
+- **glycolysis / hypoxia** 0.70 / 0.69 vs 1.02–1.51 — and **cultured primary is
+  identical to fresh**, so unlike proliferation this is not a dish effect. On
+  this data it is the cleanest candidate for a genuine engineered program.
+- **EMT / mesenchymal** 0.13 / 0.03 vs 0.33–0.68, cultured *below* fresh.
+
+Proliferation separates by a hair (0.22 against 0.25) and culture does the work.
+
+### Two things that were not expected
+
+**Stress runs backwards.** Fresh primary carries the highest ISR score in the
+table (1.01); every engineered arm sits at 0.55–0.70. Vértesy 2022's
+brain-organoid stress program does **not** appear as an engineered signature
+here — the most ISR-stressed population is freshly dissociated tissue, which is
+a dissociation artifact. A published expectation that does not transfer to this
+system, and worth saying so.
+
+**The confound this data cannot resolve.** Cultured primary is 2-D on MRC5
+feeders; iAEC2 are 3-D alveolospheres. "Engineered" is confounded with "3-D",
+and hypoxic cores in 3-D culture are exactly what would raise a glycolysis
+score. Call it a **culture-format** signature until something separates them.
+
+### The durable methodological point
+
+**Being engineered cannot be distinguished from being in a dish without a
+cultured-primary arm**, and almost no study has one. GSE193716 does — primary
+cells before culture and the cultured P0 progeny of the same two donors — which
+is the only reason any of the above is answerable. That is a requirement for the
+reporting standard, not a nicety.
+
+Seven populations, nested within two studies and shared batches. No p-values are
+reported on purpose.

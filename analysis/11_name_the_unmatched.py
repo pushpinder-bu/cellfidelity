@@ -54,7 +54,8 @@ from scipy import stats
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from cellfidelity.io import load_engineered  # noqa: E402
+from cellfidelity.io import (  # noqa: E402
+    downsample_to_common_depth, load_engineered)
 
 #: Panels are deliberately small and specific. A long panel scores everything.
 PANELS = {
@@ -300,6 +301,8 @@ def main() -> int:
     ap.add_argument("--min-group", type=int, default=50)
     ap.add_argument("--top", type=int, default=30)
     ap.add_argument("--include-control", action="store_true")
+    ap.add_argument("--no-downsample", action="store_true",
+                    help="skip the depth control -- trap 10 says do not")
     ap.add_argument("--outdir", required=True)
     args = ap.parse_args()
 
@@ -344,6 +347,21 @@ def main() -> int:
     print("\n=== QC first: are they simply bad cells? ===")
     print(qc.groupby("group").median(numeric_only=True).round(1).to_string())
     qc.groupby("group").describe().to_csv(out / "qc_by_group.csv")
+
+    # Depth control, as everywhere else (trap 10). The group labels came from
+    # thinned data; running the DE on raw counts would describe them with the
+    # one control the rest of the pipeline insists on. Matters here: in
+    # GSE160801 d113 the unstable group sits 19% deeper than the on-target
+    # group, and "more genes detected" alone manufactures a high-expression
+    # signature. QC above is deliberately computed BEFORE this, on real depths.
+    if not args.no_downsample:
+        gm = g["group"].to_numpy()
+        mats = {k: Msub[gm == k] for k in pd.unique(gm)}
+        thinned, _tgt = downsample_to_common_depth(mats)
+        Z = np.empty_like(Msub)
+        for k, v in thinned.items():
+            Z[gm == k] = v
+        Msub = Z
 
     X = _log_cp10k(Msub)
     print("\n=== signature panels (mean centred within cell) ===")

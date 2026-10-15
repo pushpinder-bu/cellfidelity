@@ -1416,3 +1416,92 @@ difference survives is about the cells.
 
 Either way the next step is the same run, and either answer is worth more than
 the number it replaces.
+
+## Trap 12: a score depended on which other populations shared the run (15 Oct)
+
+Trap 11 said a score is not comparable across runs because `harmonise` rebuilds
+the reference around whichever dataset is being scored. The merged export fixed
+the gene set — and two runs over **the same cells, the same reference and the
+same gene set** still disagreed.
+
+| `GSE160801_corrected_d113`, 2,853 cells | 7 populations in the run | 5 populations |
+|---|---|---|
+| band (on-target below the control floor) | **21.5%** | **0.5%** |
+| above the control floor | 69.1% | 78.4% |
+| called on-target | 64.4% | 54.9% |
+| `null_scale_ratio` | 0.4354 | 0.3925 |
+
+A re-run of the first configuration, byte-identical, reproduced itself to within
+one point on every statistic (band 21.49 → 20.83, `null_scale_ratio` 0.4354 →
+0.4343). So this was not noise. It was deterministic, and the only thing that
+had changed was the company the population kept.
+
+### Two bugs, and the second was the serious one
+
+`downsample_to_common_depth` created **one** `default_rng` and consumed it in
+dict order, so a matrix's thinning depended on how many matrices preceded it.
+That was the one predicted from the outputs.
+
+`composition_diagnostics` was worse: a **single** rng served both the fold study
+pairs and every population subsample. The number of entries in `line_data`
+therefore decided how much of the stream each fold had eaten, so fold *f+1* drew
+a **different pair of held-out studies** — a different null, a different spread,
+a different control floor. `null_scale_ratio` moving 0.4354 → 0.3925 while two
+identical runs held 0.4354 → 0.4343 is the tell, and it is why the floor moved
+nine points rather than one.
+
+### The rule
+
+**Seed by name, never by position.** `io.stable_seed` derives a seed from a
+population or matrix name with blake2b — *not* `hash()`, which is salted per
+process and would stop a run reproducing itself tomorrow. Fold *f*'s study pair
+is a function of `(random_state, f)` alone. Each subsample draws from
+`(random_state, fold, key)`.
+
+Regression tests: `tests/test_io.py` (a matrix thinned second in one call and
+third in another must come out identical) and
+`test_a_score_does_not_depend_on_which_other_populations_are_scored`.
+
+### After the fix
+
+Same two configurations, `results/fix_a` (7 populations, dataset-prefixed names)
+and `results/fix_b` (4 populations + the pooled GSE193716 blob, bare names):
+
+| `corrected_d113` | fix_a | fix_b | Δ | Δ before the fix |
+|---|---|---|---|---|
+| above the control floor | 72.836% | 72.871% | **0.035** | 9.3 |
+| band | 23.35% | 22.19% | 1.16 | 21.0 |
+| called on-target | 66.95% | 66.35% | 0.60 | 9.5 |
+| `n_spreads_on_target` | 0.951 | 0.949 | 0.002 | — |
+| `null_scale_ratio` | 0.438 | 0.439 | **0.001** | 0.043 |
+
+The null is now the same null. Held-out primary lands at `n_spreads` −0.002 and
+−0.000, a better zero than before the fix.
+
+### Why the residual is not zero, and why that is correct
+
+The seed is the population **name**, and the two runs name the same cells
+differently (`GSE160801_corrected_d113_all` against `corrected_d113`). Different
+name → different thinning realization → ~1 point. That is the irreducible noise
+of simulating a shallower library, and it matches the ~1 point seen between two
+byte-identical pre-fix runs. It is not the pathology.
+
+Two consequences:
+
+- **Do not rename a population between runs you intend to compare.** The name is
+  part of the seed.
+- **~1–2 points is the run-to-run uncertainty on the band and floor statistics**,
+  and about 0.01 `n_spreads` against a fold SD near 0.35. Quote them no finer.
+
+A stronger version would seed from a digest of the matrix contents rather than
+its name, making renames inert. Cheap, not yet done.
+
+### What this costs retrospectively
+
+`n_spreads` was largely robust throughout (0.976 against 1.025 across the two
+pre-fix configurations). The gate, floor and band statistics were not.
+
+**Every band and floor number produced before commit `1e3e5f4` is conditional on
+that run's population set and must not be quoted.** That includes the
+fourteenfold cross-dataset gap that motivated the merged run: it was measured on
+the broken machinery, and part of it was this.

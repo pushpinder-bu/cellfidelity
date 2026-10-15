@@ -72,6 +72,10 @@ PANELS = {
 
 PRIMARY_HINT = "primary"
 
+#: label offsets, cycled so neighbouring points never share a side AND a
+#: direction -- the two `corrected` arms collided with a 2-way alternation.
+OFFSETS = [(10, 11), (10, -16), (-10, 11), (-10, -16)]
+
 
 def thin_columns(M, cols, target: float, random_state: int = 0):
     """Binomially thin only `cols`, with p set from each cell's FULL library.
@@ -237,7 +241,7 @@ def make_figure(df, panel_of, path):
                            / "results" / "presentation_2026-10-12" / "figure_scripts"))
     import vizstyle as V
 
-    fig, axes = plt.subplots(1, 2, figsize=(13.4, 5.6),
+    fig, axes = plt.subplots(1, 2, figsize=(13.4, 5.9),
                              gridspec_kw={"width_ratios": [1.0, 1.25]})
 
     ax = axes[0]; V.clean(ax, grid="both")
@@ -248,14 +252,12 @@ def make_figure(df, panel_of, path):
     # Points crowd at 19-21% MKI67 and right-hand labels ran off the axis, so
     # alternate the vertical offset and flip the anchor past the midpoint.
     dl = df.sort_values("pct_MKI67_pos").reset_index(drop=True)
-    xmid = dl["pct_MKI67_pos"].median()
     for i, r in dl.iterrows():
-        right = r["pct_MKI67_pos"] > xmid
         ax.annotate(r["population"].replace("_all", "").replace("GSE", ""),
                     (r["pct_MKI67_pos"], 100 * r["frac_ood"]),
                     textcoords="offset points",
-                    xytext=(-10 if right else 10, 10 if i % 2 else -15),
-                    ha="right" if right else "left",
+                    xytext=OFFSETS[i % 4],
+                    ha="right" if OFFSETS[i % 4][0] < 0 else "left",
                     fontsize=8.4, color=V.INK2)
     d = df[["pct_MKI67_pos", "frac_ood"]].dropna()
     rho, _ = stats.spearmanr(d["pct_MKI67_pos"], d["frac_ood"])
@@ -289,14 +291,13 @@ def make_figure(df, panel_of, path):
     ax.set_title("panel scores, depth-matched (colour = z across populations)")
     fig.colorbar(im, ax=ax, fraction=0.025, pad=0.02)
 
-    fig.subplots_adjust(bottom=0.34)
     V.caption(fig, "Cultured primary is the control: it cycles like the "
                    "engineered arms yet keeps its AT2, glycolysis and EMT "
                    "scores at the fresh-primary level.\nNumbers are mean "
                    "log1p(CP10K) per panel after thinning every cell to one "
                    "depth. \u201cEngineered\u201d is confounded with 3-D here "
                    "\u2014 the cultured primary arm is 2-D on feeders.",
-              y=-0.19)
+              y=-0.13)
     fig.savefig(path); plt.close(fig)
     print(f"wrote {path}")
 

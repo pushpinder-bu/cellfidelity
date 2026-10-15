@@ -279,3 +279,41 @@ def test_per_cell_consensus_tracks_the_right_cells():
         X, study, label, "AT2", {"mixed": mixed}, metric="euclidean",
         n_repeats=4, n_eval=200)
     assert np.allclose(plain["frac_on_target"], summary["frac_on_target"])
+
+
+def test_a_score_does_not_depend_on_which_other_populations_are_scored():
+    """Scoring two populations together must not change either one's number.
+
+    This is trap 11 one level down. The fold study pairs and every subsample
+    were drawn from a single rng consumed in population order, so the size of
+    `line_data` decided how much of the stream each fold had eaten -- and with
+    it which studies formed the next fold's null, hence the spread, hence the
+    control floor. Two runs over the same cells disagreed by a factor of forty
+    on the band statistic while two identical runs agreed to within a point.
+    """
+    import pytest
+
+    rng = np.random.default_rng(13)
+    X, study, label = _reference(rng)
+    dim = X.shape[1]
+    # larger than n_eval, so the subsampling path is actually exercised
+    q = rng.normal(size=(500, dim))
+    other = rng.normal(size=(500, dim)) + np.r_[0.0, 0.0, 3.0, np.zeros(dim - 3)]
+
+    alone = composition_diagnostics(
+        X, study, label, "AT2", {"q": q},
+        metric="euclidean", n_repeats=5, n_eval=200)
+    with_company = composition_diagnostics(
+        X, study, label, "AT2", {"q": q, "other": other},
+        metric="euclidean", n_repeats=5, n_eval=200)
+
+    a = alone.set_index("population").loc["q"]
+    b = with_company.set_index("population").loc["q"]
+    for col in ("frac_on_target", "frac_off_target", "frac_ood",
+                "n_spreads_all", "n_spreads_on_target", "null_scale_ratio"):
+        assert a[col] == pytest.approx(b[col]), (col, a[col], b[col])
+
+    # the control is scored in both and must also be untouched
+    ca = alone.set_index("population").loc[ANCHOR]
+    cb = with_company.set_index("population").loc[ANCHOR]
+    assert ca["n_spreads_on_target"] == pytest.approx(cb["n_spreads_on_target"])

@@ -61,6 +61,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from cellfidelity.io import stable_seed
 from cellfidelity.metrics import empirical_fidelity, knn_distance
 from cellfidelity.offtarget import off_target_report
 
@@ -151,8 +152,6 @@ def composition_diagnostics(
             f"present: {sorted(set(label))[:10]}"
         )
 
-    rng = np.random.default_rng(random_state)
-
     # Only studies with a usable number of target cells may be drawn as the
     # null or the held-out query. A study contributing eight AT2 cells is still
     # worth having in the reference -- its other cell types inform the vote --
@@ -180,8 +179,17 @@ def composition_diagnostics(
         )
     print(f"  {len(studies)} studies usable for folds")
 
-    def _sub(M: np.ndarray, n: int) -> np.ndarray:
-        return M if len(M) <= n else M[rng.choice(len(M), size=n, replace=False)]
+    def _sub(M: np.ndarray, n: int, key: str) -> np.ndarray:
+        # Seeded by (fold, key), never by position in a shared stream. With one
+        # shared rng the number of entries in `line_data` decided how many
+        # draws were consumed per fold, so the NEXT fold's study pair -- and
+        # with it the null, the spread and the control floor -- moved when a
+        # population was added or removed. That is how the same cells scored a
+        # 21.5% band in one run and 0.5% in another.
+        if len(M) <= n:
+            return M
+        r = np.random.default_rng([random_state, 22, fold, stable_seed(key)])
+        return M[r.choice(len(M), size=n, replace=False)]
 
     rows: list[dict] = []
     cell_rows: list[pd.DataFrame] = []
@@ -192,7 +200,10 @@ def composition_diagnostics(
         skipped[reason] = skipped.get(reason, 0) + 1
 
     for fold in range(n_repeats):
-        i, j = rng.choice(studies, size=2, replace=False)
+        # Fold f's study pair is a function of (random_state, f) alone, so it
+        # cannot shift when the set of query populations changes.
+        fold_rng = np.random.default_rng([random_state, 11, fold])
+        i, j = fold_rng.choice(studies, size=2, replace=False)
         ref_mask = (study != i) & (study != j)
         if ref_mask.sum() < k:
             _skip("reference too small")
@@ -234,8 +245,8 @@ def composition_diagnostics(
             _skip("target reference below k")
             continue
 
-        d_null_multi = knn_distance(_sub(X_null, n_null), X_ref, k=k, metric=m)
-        null_t = _sub(X_null, n_null)
+        d_null_multi = knn_distance(_sub(X_null, n_null, "null/multi"), X_ref, k=k, metric=m)
+        null_t = _sub(X_null, n_null, "null/target")
         d_null_t = knn_distance(null_t, X_ref_t, k=k, metric=m)
         spread = float(np.percentile(d_null_t, 90) - np.percentile(d_null_t, 10))
         if spread <= 0:
@@ -247,9 +258,9 @@ def composition_diagnostics(
         # median, where marginal n_spreads SDs exceeded the estimates.
         scale_ratios.append(spread / null_med if null_med > 0 else float("inf"))
 
-        queries = {ANCHOR: _sub(X_held, n_eval)}
+        queries = {ANCHOR: _sub(X_held, n_eval, ANCHOR)}
         for name, Q in line_data.items():
-            queries[name] = _sub(tf(np.asarray(Q)), n_eval)
+            queries[name] = _sub(tf(np.asarray(Q)), n_eval, name)
 
         if return_cells:
             # Whole population, every fold -- see the return_cells docstring.

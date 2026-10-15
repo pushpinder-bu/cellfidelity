@@ -7,13 +7,15 @@ therefore not importable; shared code belongs here.
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
 __all__ = ["load_engineered", "load_reference", "load_multitype_reference",
-           "harmonise", "downsample_to_common_depth", "LINEAGE_PATTERNS"]
+           "harmonise", "downsample_to_common_depth", "stable_seed",
+           "LINEAGE_PATTERNS"]
 
 #: Label patterns per lineage. HLCA carries both the CELLxGENE CL vocabulary in
 #: ``cell_type`` and the authors' curated ``ann_level_*`` hierarchy, and the two
@@ -260,6 +262,16 @@ def harmonise(ref_M, ref_var, eng_M, eng_genes, ref_gene_col, min_overlap):
     return ref_M[:, ref_i], eng_M[:, eng_i], np.asarray(shared)
 
 
+def stable_seed(name) -> int:
+    """A seed derived from a NAME, so it cannot move with call order.
+
+    Python's ``hash()`` is salted per process and must never be used here: a
+    run would not reproduce itself tomorrow.
+    """
+    return int.from_bytes(
+        hashlib.blake2b(str(name).encode("utf-8"), digest_size=8).digest(), "big")
+
+
 def downsample_to_common_depth(matrices: dict, target=None, random_state: int = 0):
     """Binomially thin every matrix to one median library size.
 
@@ -309,7 +321,6 @@ def downsample_to_common_depth(matrices: dict, target=None, random_state: int = 
     -------
     (dict of thinned arrays, the target used)
     """
-    rng = np.random.default_rng(random_state)
     meds = {k: float(np.median(np.asarray(M).sum(axis=1))) for k, M in matrices.items()}
     if target is None:
         target = min(meds.values())
@@ -317,6 +328,14 @@ def downsample_to_common_depth(matrices: dict, target=None, random_state: int = 
     print(f"  downsampling to a common {target:,.0f} UMI/cell:")
     out = {}
     for k, M in matrices.items():
+        # One rng PER MATRIX, seeded by name rather than by position in this
+        # loop. A single shared rng made every matrix after the first depend on
+        # how many preceded it, so adding or removing a population silently
+        # re-thinned all the others. Measured 15 Oct 2026: the same 2,853
+        # GSE160801 corrected-d113 cells scored a 21.5% band in a run holding
+        # seven populations and 0.5% in a run holding five, while two identical
+        # runs agreed to within one point. Trap 11, one level down.
+        rng = np.random.default_rng([random_state, stable_seed(k)])
         M = np.asarray(M, dtype=np.float64)
         tot = M.sum(axis=1)
         p = np.clip(target / np.maximum(tot, 1.0), 0.0, 1.0)

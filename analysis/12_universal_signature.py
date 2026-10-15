@@ -111,11 +111,25 @@ def main() -> int:
     gi = {g: i for i, g in enumerate(genes)}
     meta = meta.set_index("cell_id")
 
-    pops = [p for p in cells["population"].unique() if p in meta["population"].values]
-    cells = cells[cells["population"].isin(pops)].copy()
+    # Join on cell_id, never on the population NAME. `analysis/06` appends
+    # "_all" to a population label when there is no timepoint column, so the
+    # cells table says GSE193716_iAEC2_all where the export's metadata says
+    # GSE193716_iAEC2. Matching on names produced an empty intersection and a
+    # table of NaN rather than an error. cell_id is the only stable key, and it
+    # also drops the held-out control for free -- those rows are reference
+    # cells (`primary_ref:*`), which are not in the engineered export at all.
+    n_before = len(cells)
+    cells = cells[cells["cell_id"].isin(meta.index)].copy()
+    dropped = n_before - len(cells)
+    if dropped:
+        print(f"  {dropped:,} cells not in the export (the held-out reference "
+              "control), excluded")
+    if cells.empty:
+        raise SystemExit(
+            "no cell_id in the cells table matches the export. The two must "
+            "come from the same merge.")
+    pops = sorted(cells["population"].unique())
     pos = meta.index.get_indexer(cells["cell_id"])
-    if (pos < 0).any():
-        raise SystemExit("cells table and export disagree on cell_id")
 
     panel_cols, panel_of = [], {}
     for name, panel in PANELS.items():
@@ -160,7 +174,12 @@ def main() -> int:
             r["n_spreads_on_target"] = float(comp.loc[p, "n_spreads_on_target"])
         rows.append(r)
 
-    df = pd.DataFrame(rows).sort_values("proliferating")
+    df = pd.DataFrame(rows)
+    if "proliferating" not in df:
+        raise SystemExit(
+            "the proliferating panel has no genes in this export; cannot "
+            f"proceed. Panel genes sought: {PANELS['proliferating']}")
+    df = df.sort_values("proliferating")
     df.to_csv(out / "population_signatures.csv", index=False)
 
     show = ["population", "n_cells", "is_primary", "pct_MKI67_pos", "proliferating",

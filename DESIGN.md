@@ -1505,3 +1505,118 @@ pre-fix configurations). The gate, floor and band statistics were not.
 that run's population set and must not be quoted.** That includes the
 fourteenfold cross-dataset gap that motivated the merged run: it was measured on
 the broken machinery, and part of it was this.
+
+## Measured, 15 Oct: call stability — a readout with no gate, no floor, no control
+
+`frac_ood` is a mean over folds. A cell unmatched in five folds of eight and
+on-target in three contributes 0.625, and the population number cannot tell that
+apart from five cells always unmatched and three never. Asking instead how often
+a cell receives the **same** call across folds (agreement in ≥ 75% of 8):
+
+| population | % stable | folds scored |
+|---|---|---|
+| GSE193716 primary_fresh | **99.1** | 8 |
+| GSE193716 primary_cultured | **97.9** | 8 |
+| GSE160801 mutant d30 | 79.4 | 8 |
+| GSE160801 corrected d30 | 75.3 | 8 |
+| GSE160801 mutant d113 | 74.6 | 8 |
+| GSE160801 corrected d113 | 64.0 | 8 |
+| GSE193716 iAEC2 | **53.9** | 8 |
+
+Primary and engineered separate with **no overlap**, and the engineered ordering
+is the `n_spreads` ordering. What it measures is whether a cell's identity
+survives changing which labs the reference is built from — the project's thesis
+stated as a per-cell property.
+
+It needs **no gate, no control floor and no control population**, so none of
+trap 12's machinery can reach it. That makes it the most robust composition-side
+statistic in the repo, and the one to lead with while the band is under
+suspicion.
+
+**The held-out primary control is not comparable and must be excluded.** It is
+scored only in the folds where its own study is held out — 1 to 3 of 8 here —
+and a cell scored once is stable by construction (it reads 99.5%, which means
+nothing). `analysis/11` drops any population not scored in every fold and says
+so. The comparison rests on `primary_fresh` and `primary_cultured`, which are
+query populations scored in all 8.
+
+## Measured, 15 Oct: what the unmatched iAEC2 cells are
+
+At ≥ 75% fold agreement, GSE193716 iAEC2 (4,640 cells) is
+
+| group | n | % | identity vote | null percentile |
+|---|---|---|---|---|
+| stably on-target | 1,581 | 34.1 | 0.93 | 0.083 |
+| stably off-target | 438 | 9.4 | 0.12 | 0.047 |
+| stably unmatched | 483 | 10.4 | 0.43 | 0.007 |
+| no stable call | 2,138 | 46.1 | 0.63 | 0.024 |
+
+So "31.5% OOD" is 10.4% consistently unmatched plus a large boundary mass. Note
+also that even the **confidently on-target** iAEC2 cells sit at the 8th
+percentile of the null, against the control's 55th — being called the right type
+and being close to a real one are separate facts.
+
+### The boring explanation is dead
+
+| group | median UMI | median genes detected |
+|---|---|---|
+| on-target | 45,206 | 5,655 |
+| off-target | 43,280 | 5,996 |
+| unmatched | 44,753 | **6,272** |
+| no stable call | 47,529 | 6,100 |
+
+No depth difference, and the unmatched cells detect *more* genes. Not dying, not
+empty droplets. (`percent.mito` arrives all-NaN through `merge_exports.py` —
+worth fixing, but UMI and gene counts already settle it.)
+
+### They are proliferative NKX2-1+ / SOX9+ distal-progenitor-like lung epithelium
+
+Not off-target endoderm: hepatic, intestinal and neuronal panels are flat to
+negative, and **NKX2-1 is retained in 95%** of them (97% on-target).
+
+| gene | log2FC | % expressing, unmatched → on-target |
+|---|---|---|
+| SFTPC | **−4.22** | 86 → 99 |
+| SFTPB | −2.57 | 83 → 99 |
+| SFTPA1 | −1.42 | 24 → 66 |
+| NAPSA | −0.83 | 56 → 91 |
+| LAMP3 | −0.52 | 35 → 79 |
+| NKX2-1 | −0.20 | 95 → 97 |
+| **SOX9** | **+0.36** | **13 → 52** |
+| MKI67 | +0.62 | 44 → 74 |
+| TOP2A | +0.73 | 63 → 80 |
+| CCNB1 | +0.81 | 68 → 86 |
+
+Panels: proliferation 0.77 against 0.31, AT2 0.48 against 1.51. Top up-genes are
+the cycle and cytoskeletal set (TUBA1A/1B/1C, TUBB, STMN1, CENPF, H2AFZ, HMGB2,
+UBE2C) with VIM, FN1, SOX4, AREG.
+
+### Why this reframes the readout
+
+HLCA core is an **adult healthy** atlas. It contains no fetal distal tip
+progenitor. An NKX2-1+/SOX9+ cycling cell has no counterpart there *by
+construction*, so it scores "matches nothing" whether or not anything is wrong
+with it.
+
+**`frac_ood` conflates `aberrant` with `absent from the reference`.** That
+distinction belongs in the reporting standard. It also reframes the merged
+result: iAEC2's unmatched fraction is not a junk fraction, it is a population
+with a large proliferative progenitor component being scored against an atlas
+with nowhere to put it.
+
+### The off-target cells are a different phenomenon
+
+Top up-genes: **NOTUM +0.98, NKD1 +1.28, SP5 +0.91** — canonical WNT/β-catenin
+targets — with VIM +1.71, KRT8, KRT19, DSP, IGFBP5, TGFB2. EMT panel 0.48
+against 0.07. iAEC2 maintenance runs on CHIR99021, so a WNT-target-high
+subpopulation has an obvious experiment attached. **Hypothesis, not a finding.**
+
+The unstable cells carry the same genes at roughly half the magnitude in both
+directions: a continuum, not a fourth state.
+
+### The statistics are not inferential
+
+8,150 of 11,449 genes return FDR < 0.05 — 71% of the tested transcriptome. That
+is trap 1 at gene level: 483 against 1,581 cells from **one differentiation of
+one line**. Read effect sizes and ranking; the p-values mean nothing. Anything
+taken from here into a manuscript needs a sample-level framing.

@@ -217,8 +217,9 @@ def make_figure(st, cells, X, genes, population, path):
         ax.text(v + 1.0, yi, f"{v:.1f}%", va="center", color=V.INK2, fontsize=9.5)
     ax.set_xlim(0, 108); ax.set_xlabel("cells whose call agrees in \u2265 75% of folds")
     ax.set_title("Does a cell keep its identity when the reference changes?")
-    ax.text(0.99, 0.06, "blue = primary   orange = engineered   grey = scored in too few folds to compare",
-            transform=ax.transAxes, ha="right", color=V.MUTED, fontsize=9)
+    ax.text(0.5, -0.30, "blue = primary    orange = engineered    "
+            "grey = scored in too few folds to be comparable",
+            transform=ax.transAxes, ha="center", color=V.MUTED, fontsize=9)
 
     g = cells[cells["population"] == population]
     gx = cells["population"].to_numpy() == population
@@ -265,9 +266,13 @@ def make_figure(st, cells, X, genes, population, path):
     ax.set_xticklabels([GROUP_LABEL[k] for k in GROUP_ORDER], rotation=20, ha="right")
     ax.set_yticks(range(len(flat))); ax.set_yticklabels(flat, fontsize=9)
     ax.set_ylim(-0.8, len(flat) - 0.2); ax.invert_yaxis()
+    ax.set_xlim(-0.6, len(GROUP_ORDER) - 0.4)
     for band, start, n in bands:
-        ax.text(-1.25, start + (n - 1) / 2, band, rotation=90, va="center",
-                ha="center", color=V.MUTED, fontsize=8.6)
+        ax.text(1.03, start + (n - 1) / 2, band,
+                transform=ax.get_yaxis_transform(), va="center", ha="left",
+                color=V.MUTED, fontsize=8.8)
+        if start:
+            ax.axhline(start - 0.5, color=V.GRID, lw=0.9, zorder=1)
     ax.set_title("dot size = % expressing, colour = mean (scaled per gene)")
 
     V.caption(fig, "Call stability needs no gate, no floor and no control "

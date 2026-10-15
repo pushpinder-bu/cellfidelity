@@ -169,6 +169,122 @@ def panel_scores(X: np.ndarray, genes: np.ndarray, grp: pd.Series) -> pd.DataFra
     return pd.DataFrame(out).T
 
 
+
+#: Dot-plot panel. Small and specific -- a long gene list scores everything.
+FIG_GENES = [
+    ("AT2 program", ["SFTPC", "SFTPB", "SFTPA1", "NAPSA", "LAMP3"]),
+    ("lung lineage", ["NKX2-1"]),
+    ("distal progenitor", ["SOX9", "SOX4"]),
+    ("cell cycle", ["MKI67", "TOP2A", "CCNB1", "UBE2C"]),
+    ("mesenchymal", ["VIM", "FN1"]),
+    ("WNT targets", ["NOTUM", "NKD1", "SP5"]),
+]
+
+GROUP_ORDER = ["stable_on_target", "unstable", "stable_off_target", "stable_ood"]
+#: blue / grey / yellow / red. Validated: CVD dE 15.3 worst adjacent pair, and
+#: the yellow sits under 3:1 against the surface so every mark is labelled.
+GROUP_COLOUR = {"stable_on_target": "#2a78d6", "unstable": "#898781",
+                "stable_off_target": "#eda100", "stable_ood": "#e34948"}
+GROUP_LABEL = {"stable_on_target": "on-target", "unstable": "no stable call",
+               "stable_off_target": "off-target", "stable_ood": "no match"}
+
+
+def make_figure(st, cells, X, genes, population, path):
+    """Three panels: the stability readout, where the groups sit, what they are."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib import colors as mcolors
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]
+                          / "results" / "presentation_2026-10-12" / "figure_scripts"))
+    import vizstyle as V
+
+    fig = plt.figure(figsize=(12.6, 9.4))
+    gs = fig.add_gridspec(2, 2, height_ratios=[1.0, 1.25], hspace=0.42, wspace=0.26)
+
+    # -- A: call stability -------------------------------------------------
+    ax = fig.add_subplot(gs[0, :]); V.clean(ax, grid="x")
+    s = st.sort_values("pct_stable")
+    primary = s["population"].str.contains("primary", case=False)
+    colours = [V.MUTED if not c else (V.C1 if p else V.C2)
+               for c, p in zip(s["comparable"], primary)]
+    y = np.arange(len(s))
+    ax.barh(y, s["pct_stable"], color=colours, height=0.62, zorder=3)
+    ax.set_yticks(y); ax.set_yticklabels(
+        [p + ("  (not comparable)" if not c else "")
+         for p, c in zip(s["population"], s["comparable"])])
+    for yi, v in zip(y, s["pct_stable"]):
+        ax.text(v + 1.0, yi, f"{v:.1f}%", va="center", color=V.INK2, fontsize=9.5)
+    ax.set_xlim(0, 108); ax.set_xlabel("cells whose call agrees in \u2265 75% of folds")
+    ax.set_title("Does a cell keep its identity when the reference changes?")
+    ax.text(0.99, 0.06, "blue = primary   orange = engineered   grey = scored in too few folds to compare",
+            transform=ax.transAxes, ha="right", color=V.MUTED, fontsize=9)
+
+    g = cells[cells["population"] == population]
+    gx = cells["population"].to_numpy() == population
+
+    # -- B: where the groups sit -------------------------------------------
+    ax = fig.add_subplot(gs[1, 0]); V.clean(ax, grid="both")
+    for k in GROUP_ORDER:
+        m = (g["group"] == k).to_numpy()
+        if not m.any():
+            continue
+        ax.scatter(g["identity_vote"].to_numpy()[m],
+                   np.clip(g["null_percentile"].to_numpy()[m], 1e-4, 1),
+                   s=7, alpha=0.45, linewidths=0, color=GROUP_COLOUR[k],
+                   label=f"{GROUP_LABEL[k]}  ({m.sum():,})", zorder=3)
+    ax.set_yscale("log"); ax.set_xlim(-0.03, 1.03)
+    ax.set_xlabel("identity vote (fraction of 15 nearest primary neighbours)")
+    ax.set_ylabel("null percentile  (log)")
+    ax.set_title(f"{population}")
+    ax.legend(loc="lower left", markerscale=2.2)
+
+    # -- C: what they are ---------------------------------------------------
+    ax = fig.add_subplot(gs[1, 1]); V.clean(ax, grid="none",
+                                            bottom=True, left=True)
+    idx = {gn: i for i, gn in enumerate(genes)}
+    flat, bands = [], []
+    for band, gl in FIG_GENES:
+        present = [gn for gn in gl if gn in idx]
+        if present:
+            bands.append((band, len(flat), len(present)))
+            flat += present
+    grp = g["group"].to_numpy()
+    cmap = mcolors.LinearSegmentedColormap.from_list("seq", V.SEQ)
+    for xi, k in enumerate(GROUP_ORDER):
+        m = grp == k
+        if not m.any():
+            continue
+        for yi, gn in enumerate(flat):
+            col = X[np.flatnonzero(gx)[m], idx[gn]]
+            pct = float((col > 0).mean())
+            ax.scatter([xi], [yi], s=18 + 150 * pct, linewidths=0.4,
+                       edgecolors="#ffffff", zorder=3,
+                       color=cmap(_row_scaled(X, gx, grp, idx[gn], k)))
+    ax.set_xticks(range(len(GROUP_ORDER)))
+    ax.set_xticklabels([GROUP_LABEL[k] for k in GROUP_ORDER], rotation=20, ha="right")
+    ax.set_yticks(range(len(flat))); ax.set_yticklabels(flat, fontsize=9)
+    ax.set_ylim(-0.8, len(flat) - 0.2); ax.invert_yaxis()
+    for band, start, n in bands:
+        ax.text(-1.25, start + (n - 1) / 2, band, rotation=90, va="center",
+                ha="center", color=V.MUTED, fontsize=8.6)
+    ax.set_title("dot size = % expressing, colour = mean (scaled per gene)")
+
+    V.caption(fig, "Call stability needs no gate, no floor and no control "
+                   "population, so trap 12's machinery cannot reach it. "
+                   "Panel C colour is scaled within each gene.", y=0.005)
+    fig.savefig(path)
+    plt.close(fig)
+    print(f"wrote {path}")
+
+
+def _row_scaled(X, gx, grp, gi, k):
+    vals = {kk: X[np.flatnonzero(gx)[grp == kk], gi].mean()
+            for kk in GROUP_ORDER if (grp == kk).any()}
+    lo, hi = min(vals.values()), max(vals.values())
+    return 0.5 if hi <= lo else (vals[k] - lo) / (hi - lo)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -247,6 +363,12 @@ def main() -> int:
         print(f"  {len(sig):,} genes at FDR < 0.05")
         print("  UP:   " + ", ".join(de.head(args.top)["gene"]))
         print("  DOWN: " + ", ".join(de.tail(args.top)["gene"][::-1]))
+
+    try:
+        make_figure(st, g.assign(group=g["group"]), X, genes, args.population,
+                    out / f"fig_unmatched_{args.population}.png")
+    except Exception as e:                                   # noqa: BLE001
+        print(f"  figure skipped: {type(e).__name__}: {e}")
 
     print(f"\nwrote {out}/")
     return 0

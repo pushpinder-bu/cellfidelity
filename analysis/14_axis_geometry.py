@@ -35,8 +35,9 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from importlib import import_module
 _d13 = import_module("13_direction_test")
-load_centroids, cosine, build_axes, gene_spaces = (
-    _d13.load_centroids, _d13.cosine, _d13.build_axes, _d13.gene_spaces)
+load_centroids, cosine, build_axes, gene_spaces, resolve_status = (
+    _d13.load_centroids, _d13.cosine, _d13.build_axes, _d13.gene_spaces,
+    _d13.resolve_status)
 
 
 def donor_status(names, control_prefixes=("THD", "VUHD")) -> dict:
@@ -77,6 +78,7 @@ def main() -> int:
     ap.add_argument("--origin-engineered", required=True)
     ap.add_argument("--donor-col", default="Sample_Name")
     ap.add_argument("--type-col", default="celltype")
+    ap.add_argument("--control-prefixes", nargs="*", default=["THD", "VUHD"])
     ap.add_argument("--outdir", required=True)
     args = ap.parse_args()
 
@@ -87,10 +89,10 @@ def main() -> int:
     P, E = P.loc[shared], E.loc[shared]
     print(f"shared genes: {len(shared):,}")
 
-    status = donor_status(Pg[args.donor_col].unique())
-    ild = {d for d, s in status.items() if s == "ILD"}
-    print(f"donors: {len(status)} total, {len(ild)} ILD, "
-          f"{len(status) - len(ild)} control")
+    # prefer a real Status column; fall back to the donor-id prefixes
+    ild = resolve_status(Pg, args.donor_col, "ILD", args.control_prefixes)
+    n_all = Pg[args.donor_col].nunique()
+    print(f"donors: {n_all} total, {len(ild)} ILD, {n_all - len(ild)} control")
 
     cohorts = {"all_donors": Pg,
                "ILD_only": Pg[Pg[args.donor_col].isin(ild)]}

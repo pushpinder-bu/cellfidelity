@@ -76,6 +76,38 @@ def cosine(a: np.ndarray, b: np.ndarray) -> float:
     return float(a @ b / (na * nb)) if na > 0 and nb > 0 else np.nan
 
 
+def donor_status(names, control_prefixes) -> dict:
+    """Habermann donor ids carry the cohort in the name: THD*/VUHD* healthy,
+    TILD*/VUILD* ILD. Verified against groups_celltype_Status.csv, where
+    KRT5-/KRT17+ has 472 ILD cells and zero control cells -- a split that only
+    holds under this mapping."""
+    return {n: ("Control" if any(str(n).startswith(p) for p in control_prefixes)
+                else "ILD") for n in names}
+
+
+def resolve_status(grp: pd.DataFrame, donor_col: str, want: str,
+                   control_prefixes) -> set:
+    """Donors in the requested cohort. Raises rather than returning everyone:
+    an earlier version of this function fell through to a silent no-op and the
+    axes were built across both cohorts while the log said nothing."""
+    if "Status" in grp.columns:
+        ok = set(grp.loc[grp["Status"] == want, donor_col])
+        if ok:
+            return ok
+        raise SystemExit(f"no donor has Status == {want!r}")
+    status = donor_status(grp[donor_col].unique(), control_prefixes)
+    ok = {d for d, s in status.items() if s == want}
+    if not ok:
+        raise SystemExit(
+            f"--restrict-status {want!r} could not be resolved: the group table "
+            f"has no Status column and no donor id matched. Re-export with "
+            f"--groups \"celltype+Status+{donor_col}\", or pass "
+            f"--control-prefixes.")
+    print(f"  status from donor-id prefixes {tuple(control_prefixes)}: "
+          f"{len(ok)}/{len(status)} donors are {want}")
+    return ok
+
+
 def build_axes(cent: pd.DataFrame, grp: pd.DataFrame, origin: str,
                donor_col: str, type_col: str, min_donors: int = 3):
     """Per-donor paired differences, averaged. Donor effects cancel inside each
@@ -131,6 +163,9 @@ def main() -> int:
                          "so a disease-vs-control donor effect cannot ride "
                          "along inside the axis")
     ap.add_argument("--status-slug", default="celltype_Status")
+    ap.add_argument("--control-prefixes", nargs="*", default=["THD", "VUHD"],
+                    help="donor-id prefixes that mark the control cohort, used "
+                         "only when the group table carries no Status column")
     ap.add_argument("--n-perm", type=int, default=1000)
     ap.add_argument("--n-boot", type=int, default=500)
     ap.add_argument("--outdir", required=True)
@@ -141,19 +176,12 @@ def main() -> int:
     E, Eg = load_centroids(Path(args.engineered), args.engineered_slug)
 
     if args.restrict_status:
-        meta = pd.read_csv(Path(args.primary) / f"groups_{args.status_slug}.csv")
-        donors_ok = None
-        if "Status" in Pg.columns:
-            donors_ok = set(Pg.loc[Pg["Status"] == args.restrict_status, args.donor_col])
-        if not donors_ok:
-            # Status is not on the donor-level table; derive donor -> status
-            # from the per-donor group names where possible.
-            donors_ok = None
-        if donors_ok:
-            keep = Pg[Pg[args.donor_col].isin(donors_ok)]["group"]
-            P = P[[c for c in P.columns if c in set(keep)]]
-            print(f"  restricted to {args.restrict_status}: {len(donors_ok)} donors, "
-                  f"{P.shape[1]} groups")
+        donors_ok = resolve_status(Pg, args.donor_col, args.restrict_status,
+                                   args.control_prefixes)
+        keep = set(Pg[Pg[args.donor_col].isin(donors_ok)]["group"])
+        P = P[[c for c in P.columns if c in keep]]
+        print(f"  restricted to {args.restrict_status}: {len(donors_ok)} donors, "
+              f"{P.shape[1]} groups")
 
     shared = P.index.intersection(E.index)
     print(f"\ngenes: primary {P.shape[0]:,}  engineered {E.shape[0]:,}  "

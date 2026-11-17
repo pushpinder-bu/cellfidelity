@@ -1,0 +1,66 @@
+#!/bin/bash -l
+# Study-count calibration on the BU SCC (SGE scheduler).
+#
+#   mkdir -p logs
+#   H5AD=/restricted/projectnb/crem-bioinfo/reference_data/HLCA/hlca_core_healthy_584944.h5ad
+#   for L in ciliated AT1 AT2; do
+#     H5AD=$H5AD LINEAGE=$L N_REPS=25 qsub scripts/run_study_count.qsub
+#   done
+#
+# This wrapper exists because analysis/03 was the one entry point without one,
+# and running it bare on a login node picks up the system `python` -- Python 2,
+# which fails on `from __future__ import annotations` with the unhelpful
+# "future feature annotations is not defined" (17 Nov). Every other analysis
+# reaches the cluster through a qsub that activates the env; this one now does
+# too. A 25-repetition sweep is also not login-node work.
+
+#$ -P crem-bioinfo
+#$ -N v3_study_count
+#$ -cwd
+#$ -V
+#$ -l h_rt=12:00:00
+#$ -l mem_per_core=16G
+#$ -pe omp 4
+#$ -j y
+#$ -o logs/v3_study_count_$JOB_ID.log
+
+set -euo pipefail
+
+module load miniconda
+conda activate /restricted/projectnb/crem-bioinfo/tools/condaenv/envs/cellfidelity
+
+H5AD=${H5AD:?set H5AD to the HLCA .h5ad path}
+LINEAGE=${LINEAGE:?set LINEAGE to one of AT1 AT2 basal ciliated endothelial}
+N_REPS=${N_REPS:-25}
+OUTDIR=${OUTDIR:-results/study_count_${LINEAGE}_n${N_REPS}}
+
+export OMP_NUM_THREADS=${NSLOTS:-4}
+export OPENBLAS_NUM_THREADS=$OMP_NUM_THREADS
+export MKL_NUM_THREADS=$OMP_NUM_THREADS
+
+mkdir -p logs "$OUTDIR"
+
+echo "--- resolved parameters ---"
+for v in H5AD LINEAGE N_REPS N_LINES N_EVAL PAIR_CAP MAX_CELLS EXCLUDE OUTDIR; do
+  printf '  %-14s %s\n' "$v" "${!v-<unset, using the script default>}"
+done
+echo "---------------------------"
+echo "python  : $(python -c 'import sys; print(sys.version.split()[0])')"
+echo "host    : $(hostname)"
+echo "slots   : ${NSLOTS:-?}"
+echo "commit  : $(git rev-parse --short HEAD 2>/dev/null || echo 'not a git checkout')"
+echo
+
+python analysis/03_study_count_calibration.py \
+  --h5ad "$H5AD" \
+  --lineage "$LINEAGE" \
+  --n-reps "$N_REPS" \
+  --n-lines "${N_LINES:-5}" \
+  --n-eval "${N_EVAL:-300}" \
+  --pair-cap "${PAIR_CAP:-40}" \
+  --max-cells-per-study "${MAX_CELLS:-1500}" \
+  ${EXCLUDE:+--exclude "$EXCLUDE"} \
+  --outdir "$OUTDIR"
+
+echo
+echo "report: $OUTDIR/study_count_calibration_$LINEAGE.md"

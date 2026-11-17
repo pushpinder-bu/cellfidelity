@@ -366,6 +366,16 @@ def main() -> int:
     tp = (meta[args.timepoint_col].astype(str).values if args.timepoint_col
           else np.full(len(meta), "all"))
 
+    # Validate here, not after the scoring run. This check used to sit beside
+    # the paired contrast ~40 lines below every CSV write, so a mistyped label
+    # threw away the whole run: four jobs scored, printed their tables and
+    # exited without writing a file (17 Nov). An argument that cannot be
+    # satisfied must fail before the expensive part, not after it.
+    if args.corrected_label is not None and args.corrected_label not in set(geno):
+        raise SystemExit(
+            f"--corrected-label {args.corrected_label!r} is not a value of "
+            f"{args.genotype_col!r}. Present: {sorted(set(geno))}")
+
     line_data, barcodes = {}, {}
     all_ids = np.asarray(meta.index).astype(str)
     for g in pd.unique(geno):
@@ -412,10 +422,6 @@ def main() -> int:
 
     paired = None
     if args.corrected_label is not None:
-        if args.corrected_label not in set(geno):
-            raise SystemExit(
-                f"--corrected-label {args.corrected_label!r} is not a value of "
-                f"{args.genotype_col!r}. Present: {sorted(set(geno))}")
         others = [g for g in pd.unique(geno) if g != args.corrected_label]
         pairs = {}
         for t in pd.unique(tp):

@@ -72,7 +72,15 @@ class HVGPCA:
         std = sub.std(axis=0)
         std[std == 0] = 1.0
         self._std = std
-        self._pca = PCA(n_components=min(self.n_components, *sub.shape)).fit(
+        # random_state is not optional here. sklearn's svd_solver='auto'
+        # chooses the RANDOMIZED solver on matrices this size, and without a
+        # seed it draws from the global numpy RNG -- so two runs with identical
+        # inputs, identical population names and identical fold seeds still
+        # produced different embeddings. Measured: 0.003 on n_spreads between
+        # two otherwise identical runs (17 Nov). Small against a fold SD near
+        # 0.2, but it is the same failure as trap 12 -- a draw nobody pinned.
+        self._pca = PCA(n_components=min(self.n_components, *sub.shape),
+                        random_state=0).fit(
             (sub - self._mean) / self._std
         )
         return self
@@ -167,7 +175,15 @@ class RankPCA:
         std = sub.std(axis=0)
         std[std == 0] = 1.0
         self._std = std
-        self._pca = PCA(n_components=min(self.n_components, *sub.shape)).fit(
+        # random_state is not optional here. sklearn's svd_solver='auto'
+        # chooses the RANDOMIZED solver on matrices this size, and without a
+        # seed it draws from the global numpy RNG -- so two runs with identical
+        # inputs, identical population names and identical fold seeds still
+        # produced different embeddings. Measured: 0.003 on n_spreads between
+        # two otherwise identical runs (17 Nov). Small against a fold SD near
+        # 0.2, but it is the same failure as trap 12 -- a draw nobody pinned.
+        self._pca = PCA(n_components=min(self.n_components, *sub.shape),
+                        random_state=0).fit(
             (sub - self._mean) / self._std
         )
         return self

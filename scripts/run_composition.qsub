@@ -32,6 +32,11 @@ OUTDIR=${OUTDIR:-results/v3_$TAG}
 # from, and the map is the figure anyone outside this repo actually reads. Set
 # CELL_CALLS= (empty) to skip it.
 CELL_CALLS=${CELL_CALLS-1}
+# `${VAR-default}` again, not `${VAR:-default}`: a run whose --genotype-col is
+# `population` (the merged export) has no "corrected" value, so CORRECTED_LABEL=
+# must mean "no genotype contrast". With `:-` the empty value was replaced by
+# the default and four runs died at the last line (17 Nov).
+CORRECTED_LABEL=${CORRECTED_LABEL-corrected}
 # `${VAR-default}`, not `${VAR:-default}`, for TIMEPOINT_COL: the first keeps an
 # explicitly empty value empty, the second substitutes the default for it. A
 # dataset with no timepoint column (GSE193716 splits on `arm` alone) needs
@@ -65,7 +70,7 @@ python analysis/06_composition.py \
   --lineage "${LINEAGE:-AT2}" \
   --genotype-col  "${GENOTYPE_COL:-genotype}" \
   --timepoint-col "${TIMEPOINT_COL-timepoint}" \
-  --corrected-label "${CORRECTED_LABEL:-corrected}" \
+  ${CORRECTED_LABEL:+--corrected-label "$CORRECTED_LABEL"} \
   --max-per-study-target "${MAX_TARGET:-800}" \
   --max-per-study-other  "${MAX_OTHER:-100}" \
   --exclude-types ${EXCLUDE_TYPES:-Rare None} \

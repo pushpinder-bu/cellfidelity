@@ -1,0 +1,54 @@
+# Committed results
+
+Everything here derives from **public data only**: GSE193716 and GSE160801 from
+GEO, scored against the Human Lung Cell Atlas core. It is committed so that the
+numbers in the README, `DESIGN.md` and any abstract can be checked without
+re-running the pipeline, which needs the atlas and several CPU-hours.
+
+```bash
+python analysis/16_abstract_numbers.py results/     # every headline number
+python analysis/18_power_figure.py results/ results/fig_power_calibration.png
+```
+
+Per-cell tables (`composition_*_cells.csv.gz`) are gzipped — 2.6 MB each
+uncompressed. `analysis/16` reads either form.
+
+## Scoring runs
+
+All four score both datasets together on one 20,538-gene set against a
+21,594-cell / 22-type HLCA core reference, HVG+PCA, post-`1e3e5f4` (the trap-12
+fix; **anything from before that commit is superseded and not here**).
+
+| directory | grouping | depth |
+|---|---|---|
+| `merged_fix_a` | pooled arms | thinned to 4,140 UMI/cell — **the canonical run** |
+| `merged_pooled_20k` | pooled arms | thinned to 20,000 |
+| `merged_donor_auto` | per donor (PL1, PL2) | thinned to 4,140 |
+| `merged_donor_20k` | per donor | thinned to 20,000 |
+
+The per-donor runs append the donor to every population name. GSE160801 has no
+donor column, so its populations become `*_nan` — harmless, since both ladder
+contrasts are inside GSE193716, but it means **the per-donor runs are not
+name-comparable to `merged_fix_a`** and must be read within themselves
+(see trap 12).
+
+## Study-count calibration
+
+HLCA only; no engineered data involved.
+
+| directory | lineage | reps | notes |
+|---|---|---|---|
+| `study_count_AT1_n25`, `study_count_AT2_n25` | AT1, AT2 | 25 | |
+| `study_count_ciliated_n25` | ciliated | 25 | null pairs capped at 40 |
+| `study_count_ciliated_cap200` | ciliated | 25 | cap lifted to 200 — the plateau is unchanged, so it is heterogeneity, not sampling |
+| `study_count_ciliated_nonose` | ciliated, airway only | 25 | `--exclude tissue=nose`; **recovered from the job log** after a 12-hour wall-clock kill, so it carries k=10/9/7 only and no figure |
+
+`study_count_AT1`, `study_count_AT2` are the superseded 5-repetition runs, kept
+because `DESIGN.md` quotes them.
+
+## What is not here
+
+`results/private/` is gitignored and stays on the SCC. It holds everything
+derived from the unpublished in-house TGF-beta dataset, including the direction
+test. A pseudobulk centroid is still derived data; none of it belongs in a
+public repository.

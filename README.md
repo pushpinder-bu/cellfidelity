@@ -100,12 +100,20 @@ is the field's working consensus rather than an insight of ours.
 | [PACNet, Stem Cell Reports 2023](https://doi.org/10.1016/j.stemcr.2023.06.008) | cross-study-comparable fidelity scoring for cell engineering |
 | [kBET / scIB, Nat Methods 2022](https://doi.org/10.1038/s41592-021-01336-8) | null-based test for whether a difference exceeds batch variation |
 | [Conformal scRNA-seq annotation, Bioinformatics 2025](https://doi.org/10.1093/bioinformatics/btaf521) | calibrated per-cell p-values with abstention on unseen types |
+| [MIOR, Cell Organoid 2025](https://doi.org/10.26599/CO.2025.9410020) | **minimum-information reporting standard for organoid research** — provenance, QC, culture and data deposition; required by that journal from 2026 |
 
 **The claim here is narrow, and narrower than it was.** The percentile
 calibration is *not* novel — Werner & Gillis published the same construction
 (per-cell-type percentile against a leave-one-study-out primary distribution)
 for neural organoids in 2024. Calibrated per-cell scores also exist in better
 founded form as conformal prediction (Bioinformatics 2025).
+
+A reporting standard for organoid research now exists — MIOR (2025) covers
+provenance, characterisation, QC, culture and data deposition, and is mandated
+by its journal from 2026. It does **not** address how fidelity to a primary
+reference should be scored, replicated or tested, nor what the unit of inference
+is. What this repository offers sits alongside it rather than competing with it:
+lines as replicates, the reference stated, and a cultured-primary arm.
 
 What appears to be unoccupied is the **inferential design**: treating the
 calibrated per-population fidelity score as the *response variable* in a crossed
@@ -136,10 +144,14 @@ cell-level training manifest, and HLCA is in CELLxGENE, so UCE and SCimilarity
 may have been trained on the reference they are being scored against. The PCA,
 scVI and scTOP paths are immune.
 
-## Four traps found by simulation
+## Sixteen traps, and where each was found
 
-Each of these was found before touching real data, which is the argument for
-having a simulator with a known answer.
+The first nine were found in simulation, before touching real data — which is
+the argument for having a simulator with a known answer. Traps 10-16 were found
+only once real data was in the pipeline, which is the argument for not stopping
+at simulation. `DESIGN.md` carries all sixteen with the evidence; the four that
+change how you *use* this code are below, and three more are summarised after
+them.
 
 1. **Pseudoreplication** — the cell-level test manufactures significance (above).
 2. **Embedding-fit asymmetry** — fitting a learned representation once on the
@@ -156,12 +168,94 @@ having a simulator with a known answer.
    enough to invent or erase a gap, and invisible from within a single analysis.
    Characterise the density curve per target lineage before interpreting a score.
 
+And from real data:
+
+5. **A fidelity score is not comparable across datasets unless they were scored
+   together** (trap 11). `harmonise` restricts the reference to the genes shared
+   with whichever engineered dataset is being scored — 19,892 genes for one run,
+   17,649 for another. Different gene sets mean different highly-variable genes,
+   components, null and control floor. Two datasets from the same lab and
+   protocol came back fourteenfold apart on the floor statistic; scored together
+   on one gene set, 47.2% against 70.5-79.8%. **Use
+   `scripts/merge_exports.py` and score everything in one run.**
+6. **Ranks are not a depth control** (trap 10). RankPCA was about to be used as
+   one. Binomial thinning (`io.downsample_to_common_depth`) is the control;
+   report `downsampled_to` with every number.
+7. **Seed every draw by name, never by position** (trap 12). A score once
+   depended on which *other* populations shared the run — the same 2,853 cells
+   gave a 21.5% band in one run and 0.5% in another, because one RNG was
+   consumed in dict order. `io.stable_seed` derives seeds from names.
+   Consequence: **do not rename a population between runs you intend to
+   compare.** `tests/test_io.py` is the regression.
+
 ## Status
 
-**v0, synthetic data only.** Implemented and validated against simulations with
-known ground truth; not yet run on real data. Target first application is iAT2
-vs primary AT2, extending to a crossed design across lineages; see
-`data/README.md` for accessions.
+**v0.2 — validated on simulations, applied to public data.** The inferential
+design was developed and checked against simulations with known ground truth,
+then run on two public iPSC-derived lung datasets scored together against the
+HLCA core: GSE193716 (fresh primary AT2, their cultured progeny from the same
+two donors, and iAEC2, sequenced in one batch) and GSE160801 (*SFTPC* I73T
+mutant and gene-corrected iAT2 at day 30 and day 113). See `data/README.md` for
+accessions and `DESIGN.md` for the full record.
+
+The crossed line x lineage design remains **unexercised on real data** — no
+public dataset differentiates one line to several lung lineages with a primary
+comparator for each. That is the design's main claim and it is still a
+simulation result.
+
+## What it found on real data
+
+All four numbers below come from one run — `results/merged_fix_a`, both datasets
+on a common 20,538-gene set, thinned to 4,140 UMI/cell, HLCA core reference of
+21,594 cells and 22 types — and `analysis/16` recomputes every one of them from
+the CSVs with the source directory printed beside it.
+
+**The ladder: culture costs less than engineering, and both are positive.**
+Within GSE193716's single batch, `cultured - fresh` is **+0.19 null-spreads**
+and `iAEC2 - cultured` is **+0.70**, both 0/8 folds against. Culture accounts
+for 22-34% of the total depending on the depth treatment; the engineering step
+is stable to 0.06 across every run we have. Reproduced in both donors
+separately, though they differ threefold (+0.11 and +0.30) because their *fresh*
+baselines differ by more than the effect — one donor's fresh sample is
+indistinguishable from a held-out primary and the other's is not.
+
+**Call stability separates primary from engineered with no overlap, and needs no
+threshold.** The fraction of cells whose identity call agrees in at least 6 of 8
+folds: fresh primary 99.1%, cultured primary 97.9%, engineered 53.9-79.4%. It
+uses no gate, no control floor and no reference to a control population, so the
+seeding bug of trap 12 cannot reach it — which is why it is the readout we lead
+with on the composition side.
+
+**Cross-dataset comparability is a method artefact, mostly.** Scored
+separately, two same-lab datasets sat at 5.2% and 67-78% of cells above the
+control floor. Scored together on one gene set: 47.2% and 70.5-79.8%. A
+69-point gap became 26 — about two thirds measurement, one third real.
+
+**Being engineered cannot be distinguished from being in a dish without a
+cultured-primary arm.** Cycling rises 62-fold with culture alone (0.26% to 16.1%
+MKI67+ in the same two donors), so proliferation is largely a dish effect and
+*cannot* explain unmatched cells: cultured primary cycles at 16% and is still
+97% matched. A damped AT2 program and a culture-format glycolysis signature are
+what separate engineered from primary. Almost no published study has a
+cultured-primary arm; GSE193716 does, and that is the single control this
+reporting standard asks for.
+
+## Reproducing the numbers
+
+```bash
+# every number above, recomputed from the result CSVs, with provenance
+python analysis/16_abstract_numbers.py results/
+
+# the power curves: reference studies plateau, lines do not
+python analysis/18_power_figure.py results/ results/fig_power_calibration.png
+```
+
+`analysis/16` prints the run directory beside each figure it reports, so any
+number can be traced to a CSV and a commit in one step. Scoring runs themselves
+go through the SGE wrappers in `scripts/` (`run_composition.qsub`,
+`run_study_count.qsub`), each of which echoes its resolved parameters, the
+interpreter version and the commit into its log — an unset variable falling back
+to a default in silence has cost this project three runs.
 
 ## Install and run
 
@@ -170,7 +264,7 @@ conda env create -f env/environment.yml
 conda activate cellfidelity
 pip install -e .
 
-make test                                  # 13 tests, CPU, ~30s
+make test                                  # 37 tests, CPU, ~60s
 python analysis/01_pseudoreplication.py    # the problem
 python analysis/02_crossed_design.py       # the fix
 ```
@@ -206,18 +300,34 @@ authors' curated `ann_level_1..5` hierarchy, and they are not interchangeable.
 
 ## Honest limitations
 
-- Everything is demonstrated on simulations, not real tissue.
+- The crossed line x lineage design is demonstrated on simulations only; no
+  public dataset exercises it (see Status).
+- **The engineered arm is n = 1 line** (one SPC2-ST-B2 differentiation) and the
+  culture arm is n = 2 donors. Nothing here establishes a population-level
+  estimate for either; the contrasts are estimable, the absolute gaps are not.
+- The *SFTPC* genotype contrast reproduces as an estimator (+0.094 +/- 0.027,
+  0/8 folds) but is **not identified** — one clone per genotype, one 10x channel
+  each, so genotype is perfectly confounded with capture. Reported descriptively
+  with the confound named, never with an interval.
 - **Power is the binding constraint, and lines matter more than studies.**
-  Measured on HLCA across ciliated, AT2 and AT1: the smallest detectable shift
-  is 0.26-0.32 score units with 5 lines and 0.20-0.23 with 10, while increasing
-  the reference beyond 7 studies buys nothing. See the measured table in `DESIGN.md`. The power model
-  assumes line-to-line variance equals study-to-study variance, so treat those
-  numbers as an optimistic bound.
+  Measured on HLCA across AT1, AT2 and ciliated, 25 repetitions per point: the
+  smallest detectable shift is **0.28-0.33 score units with five lines** and
+  0.15-0.20 with twenty, while increasing the reference past about seven studies
+  buys nothing — the plateau survives lifting the null-pair cap from 40 to 200,
+  so it is between-study heterogeneity, not an artefact of sampling.
+  `analysis/18` draws both curves. The power model assumes line-to-line variance
+  equals study-to-study variance, so treat the numbers as an optimistic bound.
 - The reference-density bias (trap 4) is characterised but not yet corrected.
 - The line-level false-positive rate is estimated from a handful of replicate
   experiments and needs proper characterisation.
 - The study-level null is bimodal when the reference has few studies.
-- scVI and scTOP adapters are specified but not yet implemented.
+- The scTOP adapter is implemented (`embeddings.SCTOPAdapter`); scVI is
+  specified and not yet implemented, so every real-data number here is HVG+PCA
+  unless it says otherwise.
+- Culture's share of the gap is **not resolvable to better than 22-34%**: it
+  moves ~11 points between depth treatments because thinning compresses a small
+  difference more than a large one. The engineering step is stable to 0.06
+  across every run. Quote engineering as a value and culture as a range.
 - No perturbation prediction, by deliberate choice — see `ROADMAP.md`.
 
 ## License

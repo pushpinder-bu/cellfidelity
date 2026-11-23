@@ -131,8 +131,11 @@ def main(root: Path) -> int:
     print("excluded -- it is scored in too few folds to be stable honestly)")
     print("=" * 78)
     for d in runs:
-        cp = next(d.glob("composition_*_cells.csv"), None)
+        # per-cell tables are committed gzipped -- 2.6 MB each uncompressed
+        cp = next(d.glob("composition_*_cells.csv"), None) or \
+             next(d.glob("composition_*_cells.csv.gz"), None)
         if cp is None:
+            print(f"\n  --- {d.name}: no per-cell table, skipping stability ---")
             continue
         c = pd.read_csv(cp)
         c = c[c["population"] != ANCHOR]

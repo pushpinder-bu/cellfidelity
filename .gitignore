@@ -55,3 +55,7 @@ results/private/
 # Files delivered into the chat land here. They are copies, sometimes of
 # illustrative mock-ups, and they are not results.
 Claude outputs/
+
+# A sweep run without --outdir writes its report to the repo root.
+study_count_calibration_*.md
+study_count_*_partial.csv

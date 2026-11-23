@@ -92,7 +92,31 @@ def load_lineage(h5ad, lineage, cell_type_col, study_col, excludes,
     obs = adata.obs
     for col in (cell_type_col, study_col):
         if col not in obs.columns:
-            raise SystemExit(f"column {col!r} not in obs")
+            raise SystemExit(f"column {col!r} not in obs. Present: "
+                             f"{sorted(obs.columns)}")
+    # --exclude is checked here, before any loading, and both halves of it are
+    # checked. A missing column used to raise with no list of what was there;
+    # worse, a value that matched nothing excluded nothing and still printed
+    # "--exclude col=val" as though it had worked -- a silent no-op of exactly
+    # the shape as trap 16. Both now fail with the candidates in the message.
+    for spec in excludes:
+        if "=" not in spec:
+            raise SystemExit(f"--exclude {spec!r} must be COL=VALUE")
+        col, val = spec.split("=", 1)
+        if col not in obs.columns:
+            cand = [c for c in obs.columns
+                    if any(w in c.lower()
+                           for w in ("tissue", "region", "anatom", "sample",
+                                     "organ", "site"))]
+            raise SystemExit(
+                f"--exclude names column {col!r}, which is not in obs.\n"
+                f"  columns that look like a location: {cand}\n"
+                f"  all columns: {sorted(obs.columns)}")
+        present = set(obs[col].astype(str).unique())
+        if val not in present:
+            raise SystemExit(
+                f"--exclude {col}={val!r} matches no value, so it would "
+                f"exclude nothing.\n  values of {col!r}: {sorted(present)[:40]}")
 
     pats = TARGET_LINEAGES[lineage]
     labels = [c for c in obs[cell_type_col].unique()

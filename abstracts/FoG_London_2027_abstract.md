@@ -66,3 +66,67 @@ Every item below either confirms or replaces a number in Version A. Target: numb
 - [ ] Repo shareable: README no longer says "v0, synthetic data only"; push from a real terminal.
 - [ ] Final pass: swap in confirmed numbers, re-count words (≤250 in the form's counter), one colleague read.
 - [ ] Submit by Wed 2 Dec. Form also asks "Who would you like to hear speak?" — answer drafted in chat.
+
+---
+
+## Revised abstract — Version B (23 Nov, 250 words): leads with comparability
+
+**Title:** Fidelity scores are not comparable across studies: replicate-aware,
+calibrated scoring of iPSC-derived alveolar cells
+
+**Abstract (250 words):**
+
+Fidelity scores for iPSC-derived cells are published as though they were comparable between studies. They are not. Two datasets from one lab, one differentiation protocol and one cell type, scored separately against the Human Lung Cell Atlas, disagreed fourteenfold on the same statistic: 5% against 67-78% of cells indistinguishable from primary. Scored together on a common gene set, 47% against 71-80%. Two-thirds of that gap was measurement.
+
+We present cellfidelity, an open-source framework that scores engineered cells as percentiles against a null built from primary studies held out of the reference, with paired within-fold contrasts, binomial-thinning depth controls, and a gate-free call-stability readout.
+
+Applied to GSE193716, where fresh primary AT2 cells, their cultured progeny from the same donors, and iPSC-derived AT2 cells were sequenced in one batch, it separates two costs. Being in a dish: +0.19 null-spreads. Being engineered, beyond that: +0.70, stable to 0.06 across every depth treatment and grouping. 99% of primary cells received a stable identity call against 54% of iPSC-derived cells, with no overlap. Proliferation rose 62-fold with culture alone (0.26% to 16% MKI67+), so cycling is largely a dish effect.
+
+Power is limited by lines, not atlas size: five lines detect only shifts of 0.28-0.33, while reference studies beyond seven buy nothing. The best public dataset for this question, and the only one with a cultured-primary arm, still has one engineered line. That is why the field's inferences outrun its data.
+
+Without a cultured-primary arm, being engineered cannot be distinguished from being in a dish.
+
+### Why this differs from Version A
+
+1. **The hook is the comparability result, not pseudoreplication.** The
+   p = 3.7e-263 / 0.60 contrast is arresting but it is simulated, and the
+   batch-confound framing is the field's working consensus (README). The
+   fourteenfold disagreement between two same-lab datasets is measured, is new,
+   and invalidates a comparison readers make routinely. The simulation belongs
+   on the poster, where there is room for a figure.
+2. **The title no longer promises a decomposition.** Culture's share is the
+   least stable quantity in the analysis -- 22-34% depending on thinning, a
+   threefold difference between the two donors, one fold against -- so a title
+   built on it commits to defending the weakest number at the poster. The
+   engineering step (0.633-0.696 across every run) is what holds, and the two
+   costs are now given as values rather than as a ratio.
+3. **n = 1 is stated as the argument.** A paper arguing for lines as the unit of
+   replication demonstrating on one engineered line looks like an oversight if
+   unmentioned and like the motivation if named.
+4. **The calibration sentence is cut.** "97-99% on-target in both HVG-PCA and
+   UCE" cost ~30 words, told the reader nothing actionable, and was wrong:
+   the merged HVG-PCA runs give 96.0-97.5% (`analysis/16`).
+
+### Every number, and where it comes from
+
+Reproduce with `python analysis/16_abstract_numbers.py results/`.
+
+| claim | value | source |
+|---|---|---|
+| separate-run floor statistic | 5.2% vs 67-78% | pre-merge single-dataset runs, `DESIGN.md` -- superseded as a fidelity estimate, correct as "the number you would have published" |
+| merged floor statistic | 47.2% vs 70.5-79.8% | `results/merged_fix_a/identity_band_merged_fix_a.csv` |
+| culture step | +0.192, 0/8 folds against | `results/merged_fix_a`, `analysis/16` |
+| engineering step | +0.696, 0/8; 0.633-0.696 across four runs | all four merged runs, `analysis/16` |
+| call stability | 99.1 / 97.9 / 53.9%, engineered 53.9-79.4% | `composition_merged_fix_a_cells.csv.gz` |
+| proliferation | 0.26% -> 16.07% MKI67+ | `analysis/12`, depth-matched |
+| power, five lines | 0.28-0.33 | `study_count_{AT1,AT2}_n25`, `study_count_ciliated_nonose` |
+| reference plateau | no gain past ~7 studies | `study_count_ciliated_cap200` (cap 40 -> 200 unchanged) |
+
+### Still open before 4 December
+
+- Courtesy note to the GSE193716 / GSE160801 authors; author list.
+- Confirm the form's word counter agrees at 250, and whether it counts the title.
+- One colleague read.
+- Ciliated power is quoted airway-only (`--exclude tissue=nose`); that run was
+  recovered from a job log after a wall-clock kill and covers k=10/9/7 only. The
+  claim does not depend on the missing low end, but say so if asked.

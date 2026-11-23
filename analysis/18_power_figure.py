@@ -33,21 +33,33 @@ SERIES = [
     ("AT1", "study_count_AT1_n25", "study_count_AT1.csv", C1, "-"),
     ("AT2", "study_count_AT2_n25", "study_count_AT2.csv", C2, "-"),
     ("Ciliated", "study_count_ciliated_cap200", "study_count_ciliated.csv", C3, "-"),
-    ("Ciliated, airway only", None,
+    ("Ciliated, airway only", "study_count_ciliated_nonose",
      "study_count_ciliated_nonose_recovered.csv", C3, "--"),
 ]
 LINE_COUNTS = [3, 5, 10, 20]
 
 
 def load(root: Path, d, name) -> pd.DataFrame:
-    p = (root / d / name) if d else (root / name)
-    return pd.read_csv(p) if p.exists() else pd.DataFrame()
+    """Look in the series' own directory, then at the root of the results tree.
+
+    A clean-clone test caught this dropping a series without failing: the file
+    had moved into a subdirectory and the figure simply rendered one line
+    short, which looks complete."""
+    for p in ([root / d / name] if d else []) + [root / name]:
+        if p.exists():
+            return pd.read_csv(p)
+    return pd.DataFrame()
 
 
 def main(root: Path, out: Path) -> int:
     data = {lab: load(root, d, n) for lab, d, n, _, _ in SERIES}
+    missing = [lab for lab, df in data.items() if df.empty]
     for lab, df in data.items():
         print(f"{lab:24s} {'MISSING' if df.empty else str(len(df)) + ' rows'}")
+    if missing:
+        print(f"\n!! {len(missing)} series missing: {missing}\n"
+              f"!! the figure will render without them and look complete.\n",
+              file=sys.stderr)
 
     fig, (axA, axB) = plt.subplots(1, 2, figsize=(12.6, 5.9))
     fig.subplots_adjust(left=0.085, right=0.985, top=0.755, bottom=0.145,

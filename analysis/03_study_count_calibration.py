@@ -261,7 +261,15 @@ def min_detectable_shift(null, n_lines, alpha=0.05, power=0.8,
 
 
 def run_ladder(counts, study, k_values, n_reps, pair_cap, n_eval,
-               n_lines, pca_components, n_top_genes, random_state=0):
+               n_lines, pca_components, n_top_genes, random_state=0,
+               checkpoint=None):
+    """One row per (study count, repetition).
+
+    ``checkpoint`` is a path rewritten after every row. A 25-repetition sweep
+    of the best-covered lineage does not finish inside a 12-hour wall clock,
+    and before this the whole run was written once at the end -- so a kill at
+    85% left an empty directory and the only copy of the numbers was the job
+    log (23 Nov). Each row now reaches disk as it is produced."""
     rng = np.random.default_rng(random_state)
     mk = lambda: HVGPCA(n_components=pca_components, n_top_genes=n_top_genes)  # noqa: E731
     all_studies = np.unique(study)
@@ -308,6 +316,10 @@ def run_ladder(counts, study, k_values, n_reps, pair_cap, n_eval,
                   f"null_mean={np.mean(null):.3f}  pairs={len(null):>3}  "
                   f"bimodal={rows[-1]['study_null_bimodality']:.2f}  "
                   f"min_shift={mds:.3f}", flush=True)
+            if checkpoint is not None:
+                tmp = Path(checkpoint).with_suffix(".partial.tmp")
+                pd.DataFrame(rows).to_csv(tmp, index=False)
+                tmp.replace(checkpoint)
     return pd.DataFrame(rows)
 
 
@@ -488,10 +500,13 @@ def main() -> int:
 
     k_values = sorted({available} | set(range(3, available, 2)), reverse=True)
     print(f"\nladder: {k_values}  ({args.n_reps} reps each)\n")
+    partial = outdir / f"study_count_{args.lineage}_partial.csv"
     df = run_ladder(counts, study, k_values, args.n_reps, args.pair_cap,
-                    args.n_eval, args.n_lines, args.pca_components, args.n_top_genes)
+                    args.n_eval, args.n_lines, args.pca_components,
+                    args.n_top_genes, checkpoint=partial)
 
     df.to_csv(outdir / f"study_count_{args.lineage}.csv", index=False)
+    partial.unlink(missing_ok=True)   # the complete table supersedes it
     print("\n" + df.groupby("n_studies").mean(numeric_only=True).round(3).to_string())
 
     try:

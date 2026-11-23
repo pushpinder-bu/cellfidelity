@@ -18,7 +18,7 @@
 #$ -N v3_study_count
 #$ -cwd
 #$ -V
-#$ -l h_rt=12:00:00
+#$ -l h_rt=24:00:00
 #$ -l mem_per_core=16G
 #$ -pe omp 4
 #$ -j y

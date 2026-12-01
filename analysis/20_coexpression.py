@@ -147,6 +147,26 @@ def main() -> int:
     ap.add_argument("--n-genes", type=int, default=1500)
     ap.add_argument("--k-partners", type=int, default=10)
     ap.add_argument("--downsample", default="auto")
+    ap.add_argument("--primary-arms", nargs="*", default=[],
+                    help="populations in the engineered export that are "
+                         "genuinely primary. They join the null as sources "
+                         "rather than being scored as queries -- without at "
+                         "least one, the null is built entirely from studies "
+                         "that share a processing pipeline and the percentile "
+                         "measures atlas membership as much as primary-ness.")
+    ap.add_argument("--split-primary-by", default=None, metavar="COL",
+                    help="split each --primary-arms population on this "
+                         "metadata column (e.g. donor), so one external "
+                         "primary dataset contributes several null sources "
+                         "instead of one. The lower tail of the null is "
+                         "otherwise a single point.")
+    ap.add_argument("--min-source-cells", type=int, default=400,
+                    help="a split that leaves a source below this is not "
+                         "taken; a null point from too few cells is noise")
+    ap.add_argument("--drop-below", type=int, default=None,
+                    help="drop populations with fewer cells than this before "
+                         "equalising, instead of dragging every population "
+                         "down to the smallest one")
     ap.add_argument("--min-cells", type=int, default=None,
                     help="floor for equalise(); defaults to the measured knee")
     ap.add_argument("--random-state", type=int, default=0)
@@ -164,13 +184,52 @@ def main() -> int:
                                      a.ref_gene_col, a.min_overlap)
     print(f"\nshared genes: {len(shared):,}")
 
-    pops = {str(p): dense(eng_M[(meta[a.population_col].astype(str) == p).values])
-            for p in pd.unique(meta[a.population_col].astype(str))}
+    popcol = meta[a.population_col].astype(str)
+    pops, primary_expanded = {}, set()
+    for p in pd.unique(popcol):
+        m = (popcol == p).values
+        if p in a.primary_arms and a.split_primary_by:
+            if a.split_primary_by not in meta.columns:
+                raise SystemExit(f"--split-primary-by {a.split_primary_by!r} "
+                                 f"is not a column of the export. Present: "
+                                 f"{sorted(meta.columns)}")
+            sub = meta.loc[m, a.split_primary_by].astype(str)
+            parts = {f"{p}|{v}": dense(eng_M[m][(sub == v).values])
+                     for v in pd.unique(sub)}
+            small = {k: len(v) for k, v in parts.items()
+                     if len(v) < a.min_source_cells}
+            if small:
+                print(f"  not splitting {p}: {small} would be below "
+                      f"--min-source-cells {a.min_source_cells}")
+                pops[p] = dense(eng_M[m]); primary_expanded.add(p)
+            else:
+                print(f"  {p} splits into {len(parts)} null source(s): "
+                      + ", ".join(f"{k.split('|')[1]}={len(v)}"
+                                  for k, v in parts.items()))
+                pops.update(parts); primary_expanded |= set(parts)
+        else:
+            pops[p] = dense(eng_M[m])
+            if p in a.primary_arms:
+                primary_expanded.add(p)
     studies = {s: dense(ref_M[ref_study == s]) for s in pd.unique(ref_study)}
     print(f"primary studies: {len(studies)}  "
           f"({', '.join(f'{k}={len(v)}' for k, v in studies.items())})")
     print(f"engineered populations: "
           f"{', '.join(f'{k}={len(v)}' for k, v in pops.items())}")
+
+    if a.drop_below:
+        # Queries only. Designated primary sources have their own floor
+        # (--min-source-cells); dropping them here would delete the null's
+        # external tail immediately after building it, which is how the first
+        # dry run of this path failed.
+        small = {k: len(v) for k, v in pops.items()
+                 if len(v) < a.drop_below and k not in primary_expanded}
+        for k in small:
+            pops.pop(k)
+        if small:
+            print(f"dropped below {a.drop_below} cells: {small}")
+        if not set(pops) - primary_expanded:
+            raise SystemExit("--drop-below removed every query population")
 
     # --- depth first, on everything, before any correlation ----------------
     thinned, depth = downsample_to_common_depth(
@@ -194,6 +253,24 @@ def main() -> int:
     print(f"gene universe: {len(genes):,}  "
           + "  ".join(f"{n}={len(v)}/{len(PANELS[n])}" for n, v in found.items()))
 
+    # --- who defines "a primary dataset" -----------------------------------
+    named = {p for p in a.primary_arms}
+    missing = named - {q.split("|")[0] for q in pops} - named.intersection(pops)
+    if missing:
+        raise SystemExit(f"--primary-arms names {sorted(missing)}, which is "
+                         f"not among {sorted(pops)}")
+    sources = {f"atlas::{k}": v for k, v in studies.items()}
+    for nm in sorted(primary_expanded):
+        if nm in pops:
+            sources[f"extern::{nm}"] = pops.pop(nm)
+    n_ext = len(sources) - len(studies)
+    print(f"null sources: {len(studies)} atlas studies"
+          + (f" + {n_ext} external primary source(s): "
+             f"{', '.join(k[8:] for k in sources if k.startswith('extern::'))}"
+             if n_ext else
+             "  !! no external primary source -- the null cannot separate "
+             "'unlike a primary dataset' from 'unlike an atlas study'"))
+
     # --- where is the knee, on this reference ------------------------------
     full = consensus([coexpression_network(v) for v in studies.values()])
     ladder = [100, 250, 500, 1000, 2000, 4000]
@@ -216,58 +293,108 @@ def main() -> int:
     # wrong as a default, because the honest output is the comparison *plus*
     # the warning, not no output at all.
     floor = a.min_cells
-    everything, n_common = equalise({**{f"ref::{k}": v for k, v in studies.items()},
-                                     **pops},
+    everything, n_common = equalise({**sources, **pops},
                                     random_state=a.random_state,
                                     seed_by_name=stable_seed, min_cells=floor)
-    studies = {k[5:]: v for k, v in everything.items() if k.startswith("ref::")}
-    pops = {k: v for k, v in everything.items() if not k.startswith("ref::")}
+    sources = {k: v for k, v in everything.items() if "::" in k}
+    pops = {k: v for k, v in everything.items() if "::" not in k}
     above = bool(saturated and n_common >= knee)
     print(f"every population equalised to {n_common} cells — "
           + ("above the knee" if above else
              "**not established to be above the knee**; see the warning above"))
 
-    # --- networks, the leave-one-study-out null, and the scores ------------
-    nets = {k: coexpression_network(v) for k, v in studies.items()}
+    # --- networks, two leave-one-source-out nulls, and the scores ----------
+    nets = {k: coexpression_network(v) for k, v in sources.items()}
+    atlas_keys = [k for k in nets if k.startswith("atlas::")]
+    all_keys = list(nets)
+    ref_net = consensus(list(nets.values()))
+
+    def loo(keys, s, idx):
+        """Score source `s` against the consensus of the others. Leaving it out
+        is not optional: a source scored against a consensus it helped build is
+        scoring itself."""
+        return preserved_auroc(nets[s], consensus([nets[k] for k in keys
+                                                   if k != s]),
+                               idx, a.k_partners)
+
+    def pct(v, null):
+        if not len(null) or np.isnan(v):
+            return float("nan")
+        return float(((null < v).sum() + 0.5 * (null == v).sum()) / len(null))
+
     rows = []
     for name, idx in [("all_genes", None)] + [(n, np.array(v))
                                               for n, v in found.items() if v]:
-        null = []
-        for s in nets:
-            others = consensus([n_ for k, n_ in nets.items() if k != s])
-            null.append(preserved_auroc(nets[s], others, idx, a.k_partners))
-        null = np.array(null, dtype=float)
-        ref_net = consensus(list(nets.values()))
+        null_atlas = np.array([loo(atlas_keys, s, idx) for s in atlas_keys])
+        null_all = np.array([loo(all_keys, s, idx) for s in all_keys])
+        base = dict(gene_set=name, n_genes=len(genes) if idx is None else len(idx),
+                    null_atlas_min=float(np.nanmin(null_atlas)),
+                    null_atlas_max=float(np.nanmax(null_atlas)),
+                    null_atlas_median=float(np.nanmedian(null_atlas)),
+                    null_all_min=float(np.nanmin(null_all)),
+                    null_all_max=float(np.nanmax(null_all)),
+                    n_null_atlas=len(null_atlas), n_null_all=len(null_all),
+                    n_cells=n_common, depth=depth, knee=knee,
+                    knee_reached=saturated, above_knee=above)
+
+        # every null source as its own row, so the control is visible. For an
+        # external primary arm the percentile against the ATLAS-only null is
+        # the diagnostic this rebuild exists for: a genuine primary dataset
+        # from outside the atlas should land inside it.
+        for sname in all_keys:
+            kind, short = sname.split("::", 1)
+            v = loo(all_keys, sname, idx)
+            rows.append(dict(base, population=short,
+                             role=f"{kind}_source", auroc=v,
+                             auroc_sd_across_genes=float("nan"),
+                             percentile_atlas=(pct(v, null_atlas)
+                                               if kind == "extern" else float("nan")),
+                             percentile_all=float("nan")))
+
         for p, X in pops.items():
             per = preserved_auroc(coexpression_network(X), ref_net, idx,
                                   a.k_partners, per_gene=True)
             auroc = float(np.mean(per)) if len(per) else float("nan")
-            # Ties take the midpoint, as everywhere else in this repository: a
-            # score equal to a null point is neither above nor below it.
-            pct = float(((null < auroc).sum()
-                         + 0.5 * (null == auroc).sum()) / len(null))
-            rows.append(dict(gene_set=name, population=p, auroc=auroc,
+            rows.append(dict(base, population=p, role="query", auroc=auroc,
                              auroc_sd_across_genes=float(np.std(per, ddof=1))
                              if len(per) > 1 else float("nan"),
-                             percentile=pct,
-                             null_median=float(np.nanmedian(null)),
-                             null_min=float(np.nanmin(null)),
-                             null_max=float(np.nanmax(null)),
-                             n_genes=len(genes) if idx is None else len(idx),
-                             n_null_studies=len(null), n_cells=n_common,
-                             depth=depth, knee=knee, knee_reached=saturated,
-                             above_knee=above))
+                             percentile_atlas=pct(auroc, null_atlas),
+                             percentile_all=pct(auroc, null_all)))
     df = pd.DataFrame(rows)
     df.to_csv(out / "coexpression_preservation.csv", index=False)
 
     for gs in df.gene_set.unique():
         sub = df[df.gene_set == gs]
-        print(f"\n=== {gs} ({int(sub.n_genes.iloc[0])} genes; primary null "
-              f"{sub.null_min.iloc[0]:.3f}-{sub.null_max.iloc[0]:.3f}, "
-              f"median {sub.null_median.iloc[0]:.3f}) ===")
-        print(sub[["population", "auroc", "auroc_sd_across_genes", "percentile"]]
-              .rename(columns={"auroc_sd_across_genes": "sd_genes"})
-              .sort_values("auroc", ascending=False).round(3).to_string(index=False))
+        print(f"\n=== {gs} ({int(sub.n_genes.iloc[0])} genes) ===")
+        print(f"  atlas-only null : {sub.null_atlas_min.iloc[0]:.3f}"
+              f"-{sub.null_atlas_max.iloc[0]:.3f}  (n={int(sub.n_null_atlas.iloc[0])})")
+        print(f"  all-source null : {sub.null_all_min.iloc[0]:.3f}"
+              f"-{sub.null_all_max.iloc[0]:.3f}  (n={int(sub.n_null_all.iloc[0])})")
+        for _, r in sub[sub.role == "extern_source"].iterrows():
+            lo, hi = sub.null_atlas_min.iloc[0], sub.null_atlas_max.iloc[0]
+            if r.auroc < lo:
+                # The failure that matters: a genuine primary dataset from
+                # outside the atlas cannot clear the atlas's own floor, so the
+                # atlas-only null is scoring provenance, not biology, and every
+                # pct_atlas below it is uninterpretable.
+                verdict = ("**BELOW** the atlas-only null  <- that null is "
+                           "measuring pipeline, not primary-ness; read "
+                           "pct_all, not pct_atlas")
+            elif r.auroc > hi:
+                verdict = ("above the atlas-only null — better preserved than "
+                           "every atlas study, which is not a failure")
+            else:
+                verdict = "inside the atlas-only null"
+            print(f"  CONTROL {r['population']}: {r.auroc:.3f} — {verdict}")
+        q = sub[sub.role == "query"]
+        if len(q):
+            print(q[["population", "auroc", "auroc_sd_across_genes",
+                     "percentile_atlas", "percentile_all"]]
+                  .rename(columns={"auroc_sd_across_genes": "sd",
+                                   "percentile_atlas": "pct_atlas",
+                                   "percentile_all": "pct_all"})
+                  .sort_values("auroc", ascending=False).round(3)
+                  .to_string(index=False))
 
     print(f"\nwrote {out/'coexpression_preservation.csv'} and "
           f"{out/'saturation_sweep.csv'}")

@@ -270,6 +270,13 @@ cautioned on question 1 for the same reason. Two of the cautions are gaps in
 studies supplying the null are printed to the job log and never reach a table.
 A standard whose author exempts himself is not a standard.
 
+**Run the same command with no declarations at all** — the position of a reader
+with only the deposited files — and the same run scores **five pass, one
+caution, six not reported**. Five of the twelve questions cannot be answered
+from outputs alone, however good the analysis was. That gap between 7/4/1 and
+5/1/6 is the whole argument for a reporting standard: it is not a measure of
+whether the work was done well, it is a measure of whether anyone else can tell.
+
 ## Reproducing the numbers
 
 ```bash

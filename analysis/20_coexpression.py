@@ -44,6 +44,7 @@ Usage
 from __future__ import annotations
 
 import argparse
+import itertools
 import sys
 import warnings
 from pathlib import Path
@@ -147,6 +148,15 @@ def main() -> int:
     ap.add_argument("--n-genes", type=int, default=1500)
     ap.add_argument("--k-partners", type=int, default=10)
     ap.add_argument("--downsample", default="auto")
+    ap.add_argument("--ladder", nargs="*", default=[],
+                    help="populations in order, e.g. fresh cultured iAEC2. "
+                         "Each consecutive pair is a step, and each step is "
+                         "referenced to how much two genuine primary sources "
+                         "differ from each other on the same statistic. "
+                         "Without that reference a step has no scale: two "
+                         "arbitrary primary lung studies disagree on about "
+                         "64% of genes, so a step at 56% is less than the "
+                         "background and a step at 65% is the background.")
     ap.add_argument("--primary-arms", nargs="*", default=[],
                     help="populations in the engineered export that are "
                          "genuinely primary. They join the null as sources "
@@ -372,7 +382,70 @@ def main() -> int:
     df.to_csv(out / "coexpression_preservation.csv", index=False)
     # Per-gene AUROCs, so a difference between two populations can be tested
     # gene by gene rather than as a difference of means over a correlated set.
-    pd.DataFrame(per_gene_tab).to_csv(out / "per_gene_auroc.csv.gz")
+    PG = pd.DataFrame(per_gene_tab)
+    PG.to_csv(out / "per_gene_auroc.csv.gz")
+
+    # --- what does a step have to beat? -------------------------------------
+    # The mean AUROC of two populations can differ while almost no gene agrees
+    # that they do, and 1,500 genes sharing one co-expression network are not
+    # 1,500 independent observations -- a sign test over them returns p ~ 1e-7
+    # for a step that is inside the noise. The only honest reference is how
+    # much two genuine primary sources differ from each other on exactly this
+    # statistic, which costs nothing because those sources are already here.
+    def step_stats(x, y):
+        d = (PG[x] - PG[y]).dropna()
+        if not len(d):
+            return None
+        f = float((d > 0).mean())
+        # Concentration on |d|, not on the signed difference: a pair of
+        # sources has no direction, so the signed total can sit near zero and
+        # make the ratio meaningless. The question is how few genes carry the
+        # disagreement, whichever way each one points.
+        mag = np.sort(np.abs(d.values))[::-1]
+        k = max(1, int(0.1 * len(d)))
+        tot = float(mag.sum())
+        return dict(n_genes=len(d), sign_fraction=f, deviation=abs(f - 0.5),
+                    mean_diff=float(d.mean()), median_diff=float(d.median()),
+                    top10_share=float(mag[:k].sum() / tot) if tot > 0 else float("nan"))
+
+    src_short = [k.split("::", 1)[1] for k in all_keys]
+    null_rows = [dict(step_stats(i, j), pair=f"{i} vs {j}")
+                 for i, j in itertools.combinations(src_short, 2)
+                 if step_stats(i, j) is not None]
+    null_dev = np.array([r["deviation"] for r in null_rows])
+    pd.DataFrame(null_rows).to_csv(out / "source_pair_null.csv", index=False)
+    print(f"\n=== how much do two genuine primary sources differ? "
+          f"({len(null_rows)} pairs) ===")
+    print(f"  sign fraction away from 50%: median {np.median(null_dev)*100:.1f} "
+          f"points, range {null_dev.min()*100:.1f}-{null_dev.max()*100:.1f}")
+    print(f"  concentration: top 10% of genes carry a median "
+          f"{np.median([r['top10_share'] for r in null_rows]):.0%} of the "
+          f"difference")
+
+    if a.ladder:
+        bad = [q for q in a.ladder if q not in PG.columns]
+        if bad:
+            raise SystemExit(f"--ladder names {bad}; available: "
+                             f"{sorted(PG.columns)}")
+        print(f"\n=== ladder, each step against that reference ===")
+        lad = []
+        for x, y in zip(a.ladder, a.ladder[1:]):
+            st = step_stats(x, y)
+            pctl = float((null_dev < st["deviation"]).mean())
+            st.update(step=f"{x} -> {y}", percentile_vs_source_pairs=pctl)
+            lad.append(st)
+            verdict = ("INSIDE the between-source spread -- not separable "
+                       "from two primary datasets differing"
+                       if pctl < 0.9 else "beyond it")
+            print(f"  {x} -> {y}")
+            print(f"    mean drop {st['mean_diff']:+.4f}   median per gene "
+                  f"{st['median_diff']:+.4f}")
+            print(f"    {st['sign_fraction']:.1%} of genes agree "
+                  f"({st['deviation']*100:.1f} points from 50, against a "
+                  f"between-source median of {np.median(null_dev)*100:.1f})")
+            print(f"    top 10% of genes carry {st['top10_share']:.0%} of it")
+            print(f"    -> {verdict}  (percentile {pctl:.2f})")
+        pd.DataFrame(lad).to_csv(out / "ladder_steps.csv", index=False)
 
     for gs in df.gene_set.unique():
         sub = df[df.gene_set == gs]
@@ -396,7 +469,7 @@ def main() -> int:
                            "every atlas study, which is not a failure")
             else:
                 verdict = "inside the atlas-only null"
-            print(f"  CONTROL {r['population']}: {r.auroc:.3f} — {verdict}")
+            print(f"  CONTROL {r['population']}: {r.auroc:.4f} — {verdict}")
         q = sub[sub.role == "query"]
         if len(q):
             print(q[["population", "auroc", "auroc_sd_across_genes",

@@ -240,6 +240,36 @@ what separate engineered from primary. Almost no published study has a
 cultured-primary arm; GSE193716 does, and that is the single control this
 reporting standard asks for.
 
+## The reporting standard
+
+[`REPORTING.md`](REPORTING.md) is the deliverable this project is actually for:
+**twelve questions to ask of any paper reporting a fidelity score**, written for
+the reader rather than the author, each with a stated threshold and each one a
+mistake made here first. It is narrow by design —
+[MIOR](https://doi.org/10.26599/CO.2025.9410020) (*Cell Organoid* 2025) already
+covers provenance, QC and deposition for organoid research. MIOR says what the
+cells were; this says whether the number attached to them means anything.
+
+`analysis/19_report_card.py` grades a run against all twelve, automatically
+where the outputs allow and NOT REPORTED otherwise — which counts as a failure,
+because that is the reader's position.
+
+```bash
+python analysis/19_report_card.py results/merged_fix_a \
+  --reference "HLCA core, healthy only (584,944 cells), ann_level_3" \
+  --unit fold --n-lines 1 --n-null-studies 7 --detectable-shift "0.28-0.33" \
+  --code-url github.com/pushpinder-bu/cellfidelity --seeds-pinned \
+  --out results/report_card_merged_fix_a.md
+```
+
+The worked example — [`results/report_card_merged_fix_a.md`](results/report_card_merged_fix_a.md)
+— grades this repository's own canonical run: **seven pass, four caution, one
+fail.** It fails question 2 because the engineered arm is one line, and it is
+cautioned on question 1 for the same reason. Two of the cautions are gaps in
+*this pipeline's own output*: the per-study reference density and the number of
+studies supplying the null are printed to the job log and never reach a table.
+A standard whose author exempts himself is not a standard.
+
 ## Reproducing the numbers
 
 ```bash

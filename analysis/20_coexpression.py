@@ -322,7 +322,7 @@ def main() -> int:
             return float("nan")
         return float(((null < v).sum() + 0.5 * (null == v).sum()) / len(null))
 
-    rows = []
+    rows, per_gene_tab = [], {}
     for name, idx in [("all_genes", None)] + [(n, np.array(v))
                                               for n, v in found.items() if v]:
         null_atlas = np.array([loo(atlas_keys, s, idx) for s in atlas_keys])
@@ -343,6 +343,12 @@ def main() -> int:
         # from outside the atlas should land inside it.
         for sname in all_keys:
             kind, short = sname.split("::", 1)
+            if name == "all_genes":
+                pv, pw = preserved_auroc(
+                    nets[sname],
+                    consensus([nets[k] for k in all_keys if k != sname]),
+                    idx, a.k_partners, per_gene=True)
+                per_gene_tab[short] = pd.Series(pv, index=genes[pw])
             v = loo(all_keys, sname, idx)
             rows.append(dict(base, population=short,
                              role=f"{kind}_source", auroc=v,
@@ -352,8 +358,10 @@ def main() -> int:
                              percentile_all=float("nan")))
 
         for p, X in pops.items():
-            per = preserved_auroc(coexpression_network(X), ref_net, idx,
-                                  a.k_partners, per_gene=True)
+            per, which = preserved_auroc(coexpression_network(X), ref_net, idx,
+                                         a.k_partners, per_gene=True)
+            if name == "all_genes":
+                per_gene_tab[p] = pd.Series(per, index=genes[which])
             auroc = float(np.mean(per)) if len(per) else float("nan")
             rows.append(dict(base, population=p, role="query", auroc=auroc,
                              auroc_sd_across_genes=float(np.std(per, ddof=1))
@@ -362,6 +370,9 @@ def main() -> int:
                              percentile_all=pct(auroc, null_all)))
     df = pd.DataFrame(rows)
     df.to_csv(out / "coexpression_preservation.csv", index=False)
+    # Per-gene AUROCs, so a difference between two populations can be tested
+    # gene by gene rather than as a difference of means over a correlated set.
+    pd.DataFrame(per_gene_tab).to_csv(out / "per_gene_auroc.csv.gz")
 
     for gs in df.gene_set.unique():
         sub = df[df.gene_set == gs]
@@ -396,8 +407,8 @@ def main() -> int:
                   .sort_values("auroc", ascending=False).round(3)
                   .to_string(index=False))
 
-    print(f"\nwrote {out/'coexpression_preservation.csv'} and "
-          f"{out/'saturation_sweep.csv'}")
+    print(f"\nwrote {out/'coexpression_preservation.csv'}, "
+          f"{out/'saturation_sweep.csv'} and {out/'per_gene_auroc.csv.gz'}")
     print(f"\nNOT inferential: one line per engineered arm. The null is over "
           f"{len(nets)} primary studies, so a percentile has granularity "
           f"1/{len(nets)} = {1/len(nets):.3f} and cannot be read more finely "

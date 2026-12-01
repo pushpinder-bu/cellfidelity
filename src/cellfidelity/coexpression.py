@@ -121,14 +121,20 @@ def preserved_auroc(query: np.ndarray, reference: np.ndarray,
     the reverse: a query that simply has noisier correlations must not be able
     to score well by defining its own easy targets.
 
-    ``per_gene`` returns the per-gene AUROCs instead of their mean. Use it for
-    any small gene set: a mean over five or seven genes carries a standard
-    deviation large enough that quoting it to three decimals is a fiction, and
-    the spread belongs beside the number.
+    ``per_gene`` returns ``(aurocs, gene_indices)`` instead of the mean. The
+    indices matter: genes with too few valid partners are skipped, so the
+    arrays from two populations are not aligned by position and a paired
+    comparison across populations needs the gene identity, not the order.
+
+    Use it for any small gene set -- a mean over five or seven genes carries a
+    standard deviation large enough that quoting it to three decimals is a
+    fiction -- and for any claim about a *difference* between populations,
+    where the paired per-gene comparison is the honest test and a difference
+    of two means with a pooled spread is not.
     """
     G = reference.shape[0]
     idx = np.arange(G) if gene_idx is None else np.asarray(gene_idx)
-    aurocs = []
+    aurocs, used = [], []
     for g in idx:
         ref_row, q_row = reference[g], query[g]
         ok = ~(np.isnan(ref_row) | np.isnan(q_row))
@@ -145,8 +151,9 @@ def preserved_auroc(query: np.ndarray, reference: np.ndarray,
         r = _avg_rank(q_row[cand])
         n1, n0 = pos.sum(), (~pos).sum()
         aurocs.append((r[pos].sum() - n1 * (n1 + 1) / 2.0) / (n1 * n0))
+        used.append(int(g))
     if per_gene:
-        return np.asarray(aurocs, dtype=float)
+        return np.asarray(aurocs, dtype=float), np.asarray(used, dtype=int)
     return float(np.mean(aurocs)) if aurocs else float("nan")
 
 
@@ -179,6 +186,9 @@ def equalise(pops: dict[str, np.ndarray], n_cells: int | None = None,
     """
     if n_cells is None:
         n_cells = min(len(M) for M in pops.values())
+    binding = sorted(pops, key=lambda k: len(pops[k]))[0]
+    print(f"  equalising to {n_cells} cells; floor set by {binding!r} "
+          f"({len(pops[binding])} cells)")
     if min_cells is not None and n_cells < min_cells:
         small = {k: len(v) for k, v in pops.items() if len(v) < min_cells}
         raise ValueError(

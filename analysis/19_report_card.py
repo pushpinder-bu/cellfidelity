@@ -102,32 +102,55 @@ def grade(run: Path, tab: pd.DataFrame, cells, a) -> list[Check]:
 
     # 3 -- reference named and sized
     nc, nt = col("n_ref_cells"), col("n_ref_types")
+    dmin, dmed, dmax = (col("target_per_study_min"),
+                        col("target_per_study_median"),
+                        col("target_per_study_max"))
+    ntc = col("n_target_cells")
     if a.reference is None:
         C.append(Check(3, "Reference named and sized", NR,
                        f"Size is in the output ({nc:,} cells, {nt} types) but "
                        "the atlas and release are not. Pass --reference."
                        if nc else "Neither named nor sized."))
-    else:
+    elif dmin is None:
         C.append(Check(3, "Reference named and sized", CAUTION,
                        f"{a.reference}; {nc:,} cells, {nt} types. "
-                       "**Per-study density for the target type is not carried "
-                       "in the output** — a gap in this pipeline, not in the "
-                       "run. Reference density can flip the score's sign "
-                       "(trap 3), so it belongs in the table."))
+                       "**Per-study density for the target type is absent from "
+                       "this run's output.** Runs after `b924a72` carry it; "
+                       "re-run to clear this. Reference density can flip the "
+                       "score's sign (trap 3), so it belongs in the table."))
+    else:
+        C.append(Check(3, "Reference named and sized", PASS,
+                       f"{a.reference}; {nc:,} cells, {nt} types, "
+                       f"{int(ntc):,} of the target type. Per contributing "
+                       f"study: min {int(dmin)}, median {dmed:.0f}, "
+                       f"max {int(dmax)} target cells.",
+                       extra=["Density matters, not just total size: the same "
+                              "gap-free lines score +0.51 at 30 target cells "
+                              "per study and −0.17 at 200 (trap 3)."]))
 
     # 4 -- studies supplying the null
-    if a.n_null_studies is None:
+    n_null = col("n_null_studies")
+    from_table = n_null is not None
+    if not from_table:
+        n_null = a.n_null_studies
+    if n_null is None:
         C.append(Check(4, "Studies supplying the null", NR,
-                       "Not carried in the output — it is printed to the job "
-                       "log and lost. Pass --n-null-studies. **Second gap in "
-                       "this pipeline's own reporting.**"))
+                       "Absent from this run's output. Runs after `b924a72` "
+                       "carry it; until then pass --n-null-studies."))
     else:
-        v = FAIL if a.n_null_studies < 3 else (
-            CAUTION if a.n_null_studies < 7 else PASS)
+        n_null = int(n_null)
+        v = FAIL if n_null < 3 else (CAUTION if n_null < 7 else PASS)
+        where = ("read from the result table" if from_table else
+                 "**declared on the command line — this run's output does not "
+                 "carry it**")
+        thin = col("n_studies_too_thin")
+        extra = ([f"{int(thin)} further study(ies) are in the reference but too "
+                  f"thin in the target type to be drawn — they inform the vote "
+                  f"and not the null."] if thin else [])
         C.append(Check(4, "Studies supplying the null", v,
-                       f"{a.n_null_studies} studies. "
+                       f"{n_null} studies, {where}. "
                        + ("At or above the plateau; more would not help."
-                          if v == PASS else "Below seven.")))
+                          if v == PASS else "Below seven."), extra=extra))
 
     # 5 -- scored together
     ds = datasets_in(tab)

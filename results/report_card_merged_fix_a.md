@@ -32,11 +32,11 @@ n = 1. No population-level claim is estimable. Report descriptively, with the co
 
 ### 3. Reference named and sized — caution
 
-HLCA core, healthy only (584,944 cells), ann_level_3; 21,594 cells, 22 types. **Per-study density for the target type is not carried in the output** — a gap in this pipeline, not in the run. Reference density can flip the score's sign (trap 3), so it belongs in the table.
+HLCA core, healthy only (584,944 cells), ann_level_3; 21,594 cells, 22 types. **Per-study density for the target type is absent from this run's output.** Runs after `b924a72` carry it; re-run to clear this. Reference density can flip the score's sign (trap 3), so it belongs in the table.
 
 ### 4. Studies supplying the null — pass
 
-7 studies. At or above the plateau; more would not help.
+7 studies, **declared on the command line — this run's output does not carry it**. At or above the plateau; more would not help.
 
 ### 5. Datasets scored together — pass
 

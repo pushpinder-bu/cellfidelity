@@ -451,6 +451,9 @@ def main() -> int:
     # at submit time falls back to a default silently, and two runs then differ
     # only in a directory name. Twice now: GENOTYPE_COL, then EMBEDDER. If the
     # answer is in the output, no one has to trust the directory.
+    # Reference provenance travels with the table rather than the job log.
+    for _k, _v in df.attrs.get("reference_provenance", {}).items():
+        df[_k] = _v
     df["embedder"] = args.embedder
     df["downsampled_to"] = args.downsample if args.downsample else "none"
     df.to_csv(outdir / f"composition_{args.tag}.csv", index=False)

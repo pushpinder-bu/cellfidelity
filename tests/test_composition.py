@@ -317,3 +317,57 @@ def test_a_score_does_not_depend_on_which_other_populations_are_scored():
     ca = alone.set_index("population").loc[ANCHOR]
     cb = with_company.set_index("population").loc[ANCHOR]
     assert ca["n_spreads_on_target"] == pytest.approx(cb["n_spreads_on_target"])
+
+
+def test_reference_provenance_travels_with_the_result():
+    """The two numbers REPORTING.md asks for must be in the table, not the log.
+
+    A reader holding only the deposited files has to be able to answer "how
+    many studies supplied the null" and "how dense was the reference in the
+    target type". Both were computed and printed and then thrown away, so the
+    report card graded them NOT REPORTED against our own best run. Carrying
+    them on the result frame is the fix; this test is what keeps them there.
+    """
+    rng = np.random.default_rng(11)
+    X, study, label = _reference(rng)          # 5 studies x 160 AT2 cells
+    dim = X.shape[1]
+    lines = {"arm": rng.normal(size=(200, dim))}
+
+    df = composition_diagnostics(X, study, label, "AT2", lines,
+                                 metric="euclidean", n_repeats=4, n_eval=120)
+    prov = df.attrs["reference_provenance"]
+
+    assert prov["n_null_studies"] == 5
+    assert prov["n_studies_in_reference"] == 5
+    assert prov["n_studies_too_thin"] == 0
+    assert prov["n_target_cells"] == 5 * 160
+    assert prov["target_per_study_min"] == 160
+    assert prov["target_per_study_max"] == 160
+    assert prov["target_per_study_median"] == 160
+
+
+def test_a_thin_study_is_counted_as_thin_not_as_a_null_study():
+    """n_null_studies must be the studies actually drawable, not all of them.
+
+    The distinction is the whole point: a study contributing a handful of
+    target cells stays in the reference and informs the vote, but drawing it
+    as the null kills the fold. Reporting the total would overstate how much
+    the null rests on.
+    """
+    rng = np.random.default_rng(12)
+    X, study, label = _reference(rng)
+    dim = X.shape[1]
+    # one extra study with far too few AT2 cells to be drawn
+    X = np.vstack([X, rng.normal(size=(6, dim))])
+    study = np.r_[study, ["thin"] * 6]
+    label = np.r_[label, ["AT2"] * 6]
+
+    df = composition_diagnostics(X, study, label, "AT2",
+                                 {"arm": rng.normal(size=(200, dim))},
+                                 metric="euclidean", n_repeats=4, n_eval=120,
+                                 min_target_per_study=100)
+    prov = df.attrs["reference_provenance"]
+    assert prov["n_null_studies"] == 5
+    assert prov["n_studies_in_reference"] == 6
+    assert prov["n_studies_too_thin"] == 1
+    assert prov["target_per_study_min"] == 160   # the thin study is excluded

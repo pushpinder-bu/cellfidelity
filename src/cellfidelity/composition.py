@@ -179,6 +179,24 @@ def composition_diagnostics(
         )
     print(f"  {len(studies)} studies usable for folds")
 
+    # Carried out of this function and written into the result table, not just
+    # printed. REPORTING.md asks a reader two questions -- how many studies
+    # supply the null, and how dense the reference is in the target type --
+    # that this pipeline could answer and did not, because both numbers lived
+    # only in the job log. Reference density can flip the score's sign
+    # (trap 3), so a score published without it is not interpretable.
+    _drawn = per_study.reindex(studies)
+    reference_provenance = {
+        "n_null_studies": int(len(studies)),
+        "n_studies_in_reference": int(per_study.size),
+        "n_studies_too_thin": int(len(thin)),
+        "n_target_cells": int((np.asarray(label) == target_label).sum()),
+        "target_per_study_min": int(_drawn.min()),
+        "target_per_study_median": float(_drawn.median()),
+        "target_per_study_max": int(_drawn.max()),
+        "min_target_per_study": int(min_target_per_study),
+    }
+
     def _sub(M: np.ndarray, n: int, key: str) -> np.ndarray:
         # Seeded by (fold, key), never by position in a shared stream. With one
         # shared rng the number of entries in `line_data` decided how many
@@ -365,6 +383,8 @@ def composition_diagnostics(
     out["_anchor"] = out["population"] != ANCHOR
     out = (out.sort_values(["_anchor", "frac_on_target"], ascending=[True, True])
               .drop(columns="_anchor").reset_index(drop=True))
+
+    out.attrs["reference_provenance"] = reference_provenance
 
     result: list = [out]
     if return_folds:

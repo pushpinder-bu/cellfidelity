@@ -81,6 +81,33 @@ models are "not yet consistently outperforming naive baselines across all
 metrics", with nearly all entries losing to baseline on MAE. Shipping this as a working feature invites the first competent reader to
 check it against a mean-shift baseline and watch it fall over.
 
+**Updated 1 Dec 2026 -- the reason has changed, the conclusion has not.** That
+paragraph said "nobody beats the baseline". As of CellGemma (Wang et al., Google
+DeepMind report, 1 Dec 2026; see `REFERENCES.md`) somebody does: 48.9% of
+achievable signal against 32.7% for mean-shift across 32 held-out settings,
+beating it on every setting individually, with prospective wet-lab validation.
+
+**The parking still holds, for a different reason.** CellGemma wins by being
+handed the empirical population-mean shift as a prior and learning only the
+cell-specific residual -- which requires a population mean response *per
+perturbation across many contexts*. That is what 15,905 perturbations across 235
+cell lines buys. For iPSC-derived lung there is no public equivalent at any
+order of magnitude; "the mean response to NKX2-1 knockout across iPSC lines" is
+not a quantity anyone has measured. The method that works needs a corpus this
+field does not have.
+
+Two further gaps, independent of corpus size. The *object* is different: there a
+perturbation is a drug or CRISPR hit applied to a stable cell state and read out
+at 24-96 h, whereas differentiation is a weeks-long trajectory whose endpoint is
+the readout, and nothing in that work addresses trajectory-valued outcomes. And
+the authors' own stated limitation -- training concentrated in cancer cell lines
+and immune cells -- is exactly the domain jump to iPSC-derived epithelium.
+
+So: **do not write that deep perturbation models lose to linear baselines
+without naming the exception.** Write that the one method that clears the
+baseline does so by conceding it, and needs training data this field has not
+generated.
+
 **No single model does both jobs.** UCE (now published in *Nature*, July 2026)
 is encoder-only with no generative decoder. It has a small MLP head used during
 pretraining to predict binary expressed/not-expressed for masked genes, but it
@@ -140,8 +167,15 @@ Not a feature. A benchmark:
 STATE is now published (Adduri et al., *Cell* 2026) but it is a
 perturbation-response model, not a fidelity-scoring embedding, and it is trained
 on cell-line Perturb-seq -- the domain jump to "which TF changes lung
-differentiation trajectory" is large. Virtual Cell Challenge 2026 closes
-5 Nov 2026 if you want a current read on the state of the art.
+differentiation trajectory" is large. Virtual Cell Challenge 2026 closed
+5 Nov 2026; results not checked here.
+
+**Add CellGemma as a fourth arm if this benchmark is ever run.** Weights are to
+be released Apache 2.0 (`huggingface.co/google/cellgemma-e4b`), it accepts
+gene-defined targets zero-shot via a STRING interactome sentence, and it is the
+only published model that clears mean-shift -- so "the foundation model loses"
+is a weaker result without it. Note the asterisk: it pretrains on CZ CELLxGENE
+and HCA, so HLCA is in its training data, same as UCE and SCimilarity.
 
 ### The variant-effect test
 

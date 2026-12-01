@@ -1,6 +1,6 @@
 # References
 
-Verified against primary sources on 1 October 2026; NUDGE added 7 October 2026. Where a claim in the code or
+Verified against primary sources on 1 October 2026; NUDGE added 7 October 2026; CellGemma added 1 December 2026. Where a claim in the code or
 docs rests on one of these, it is cited by name.
 
 ## The pseudoreplication argument
@@ -135,7 +135,72 @@ not calibrated, with no recommended universal threshold.
   — a perturbation-response model, not a fidelity-scoring embedding.
 - Arc Institute Virtual Cell Challenge 2025 wrap-up: organisers report
   perturbation models "not yet consistently outperforming naive baselines";
-  nearly all entries lost to baseline on MAE. VCC 2026 closes 5 Nov 2026.
+  nearly all entries lost to baseline on MAE. VCC 2026 closed 5 Nov 2026;
+  results not checked here.
+
+### The exception, and why it is one (Dec 2026)
+
+- Wang E, Mahmoudieh P, Zhou W, et al. "Predicting Transcriptional Responses to
+  Diverse Perturbations with CellGemma." Google DeepMind / Google Research /
+  UPenn technical report, 1 Dec 2026. Weights to be released Apache 2.0 at
+  [huggingface.co/google/cellgemma-e4b](https://huggingface.co/google/cellgemma-e4b).
+  **Not peer reviewed; Alphabet-funded, most authors Alphabet employees.**
+
+**CellGemma is the first broad-coverage model to beat the population-mean
+baseline**: 48.9% of achievable signal on Pearson Delta across 32 held-out
+settings against 32.7% for mean-shift and 30.8% for the best published model
+(TxPert), exceeding mean-shift on all 32 settings individually, with prospective
+wet-lab validation (GPNMB modulators in thyroid carcinoma, perturbations absent
+from training).
+
+It is an exception rather than a refutation, for three reasons:
+
+1. **It wins by conceding the baseline.** The model is handed the empirical
+   population-mean shift as a prior and predicts only the cell-specific
+   *residual*. Capacity goes to what the baseline cannot express. This is the
+   idea; the scale is not.
+2. **The rest of the field is unchanged in this same paper.** Seven of eight
+   published models average below mean-shift. On DEG R-squared (k=20) six of
+   seven score below the *unperturbed control* -- worse than predicting no
+   change. Rhaister, a linear ALS decomposition, also beats mean-shift (42.9%
+   vs 37.5% on its 13 applicable settings) and beats CellGemma on global DEG
+   R-squared; it loses on *coverage*, being unable to run on unseen compounds,
+   MoAs, genetic or clinical settings. The linear baselines were not beaten,
+   they ran out of reach.
+3. **49% is against a ceiling of empirical replicate agreement.** The winner
+   recovers about half of what replicates agree on.
+
+Pretraining corpora are **CZ CELLxGENE Discover and the Human Cell Atlas** plus
+scBaseCount, so HLCA is in the training data and no cell-level manifest is
+published -- the same leakage asterisk this file already records for UCE and
+SCimilarity. Fine-tuning is 15,905 perturbations across 235 cell lines, and the
+authors state the limitation plainly: training is concentrated in cancer cell
+lines and immune cells, with broader tissue generalisation "insufficiently
+characterized".
+
+Two things in it are directly useful here regardless of the model:
+
+- **Breadth beats depth, measured.** Holding architecture and compute fixed, 5%
+  of the training mixture sampled at random already reaches 0.453 Normalized
+  Recovery -- above every baseline trained on 100% -- and 20x more data buys
+  0.036. Removing whole *perturbations* or whole *cell lines* hurts far more
+  than removing the same volume at random, and on clinical patient-tumour
+  contexts that gap widens with more data. Their conclusion is a study-design
+  claim: expand condition diversity rather than sampling depth within
+  conditions. **This is the same shape as `analysis/03`** -- lines buy
+  resolution at 1/sqrt(n) with no saturation while reference studies stop paying
+  at about seven -- from a completely different scale, and is citable as outside
+  corroboration for the design argument.
+- **They evaluate at the condition level, not the cell level.** Methods, section
+  M.2.2 / M.3.3: "all benchmark metrics compare unordered condition-level
+  distributions or population means rather than paired cell residuals." The
+  correct instinct, stated without argument. That gap is what this project
+  exists to fill.
+
+It also extends the Cell2Sentence line below: CellGemma uses the same
+rank-ordered cell sentence (top 1,000 genes) and fixes its tokenization problem
+by adding 19,881 gene-native tokens to the Gemma 4 vocabulary, so a gene symbol
+is one token rather than three or four sub-words.
 
 ## Mechanistic control as a separate school
 

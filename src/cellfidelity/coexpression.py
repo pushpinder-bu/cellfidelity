@@ -107,7 +107,7 @@ def coexpression_network(X: np.ndarray) -> np.ndarray:
 
 def preserved_auroc(query: np.ndarray, reference: np.ndarray,
                     gene_idx: np.ndarray | None = None,
-                    k: int = 10) -> float:
+                    k: int = 10, per_gene: bool = False):
     """Mean AUROC over genes: do the reference's top-k partners rank highly
     in the query's own co-expression?
 
@@ -120,6 +120,11 @@ def preserved_auroc(query: np.ndarray, reference: np.ndarray,
     The positives come from the reference and the ranking from the query, never
     the reverse: a query that simply has noisier correlations must not be able
     to score well by defining its own easy targets.
+
+    ``per_gene`` returns the per-gene AUROCs instead of their mean. Use it for
+    any small gene set: a mean over five or seven genes carries a standard
+    deviation large enough that quoting it to three decimals is a fiction, and
+    the spread belongs beside the number.
     """
     G = reference.shape[0]
     idx = np.arange(G) if gene_idx is None else np.asarray(gene_idx)
@@ -140,6 +145,8 @@ def preserved_auroc(query: np.ndarray, reference: np.ndarray,
         r = _avg_rank(q_row[cand])
         n1, n0 = pos.sum(), (~pos).sum()
         aurocs.append((r[pos].sum() - n1 * (n1 + 1) / 2.0) / (n1 * n0))
+    if per_gene:
+        return np.asarray(aurocs, dtype=float)
     return float(np.mean(aurocs)) if aurocs else float("nan")
 
 

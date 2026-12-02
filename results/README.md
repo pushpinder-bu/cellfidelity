@@ -46,6 +46,24 @@ HLCA only; no engineered data involved.
 `study_count_AT1`, `study_count_AT2` are the superseded 5-repetition runs, kept
 because `DESIGN.md` quotes them.
 
+## Preserved co-expression (`coexpression_AT2_v3`)
+
+`analysis/20`, AT2, HLCA core plus GSE193716 and GSE160801. Six atlas studies
+supply the null alongside one external primary source (GSE193716's fresh arm);
+every population equalised to 1,529 cells and thinned to 4,455 UMI.
+
+**Read `ladder_steps.csv` beside `source_pair_null.csv`, never alone.** The
+preservation difference between two populations has no scale until you know how
+much two sources that should not differ actually do. Across 21 source pairs the
+sign fraction sits a median 15.4 points from 50; the fresh-to-cultured step
+deviates 6.5 points and cultured-to-iAEC2 15.3. **Both are inside that spread**,
+so neither is separable from two primary lung datasets disagreeing — see the
+withdrawn claims in `claude/cellfidelity-status.md` before quoting the ladder.
+
+`per_gene_auroc.csv.gz` is one column per population so any difference can be
+tested gene by gene. `saturation_sweep.csv` shows the curve still climbing at
+4,000 cells, so 1,529 is below the knee and absolute values are depressed.
+
 ## What is not here
 
 `results/private/` is gitignored and stays on the SCC. It holds everything

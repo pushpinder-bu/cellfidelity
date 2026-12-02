@@ -168,94 +168,159 @@ def gene_spaces(axes: dict[str, np.ndarray], n_informative: int = 2000,
     return {"all_shared": allg, "informative": info, "marker_union": mk}
 
 
+def shared_direction(axes: dict, mask: np.ndarray):
+    """The common 'away from the origin' direction, as the leading uncentered
+    singular vector of the unit-normalised axes, with the fraction of squared
+    length it carries. Lived in `analysis/14` until the jackknife needed it;
+    `14` imports it from here now."""
+    A = np.vstack([axes[t][mask] / np.linalg.norm(axes[t][mask]) for t in axes])
+    _, S, Vt = np.linalg.svd(A, full_matrices=False)
+    return Vt[0], float(S[0] ** 2 / (S ** 2).sum())
+
+
+def strip(v: np.ndarray, u: np.ndarray) -> np.ndarray:
+    return v - (v @ u) * u
+
+
+def axis_donors(by_donor: dict, origin: str) -> dict:
+    """Which donors actually supply each axis.
+
+    This is what makes the jackknife mean anything. An axis built from three
+    donors does not move when a fourth is dropped -- it is not a steadier
+    number, the drop simply never touched it -- so folds that drop a
+    non-contributing donor are not evidence of stability and must not be
+    counted or averaged into a standard error.
+    """
+    out: dict[str, set] = {}
+    for d, types in by_donor.items():
+        if origin not in types:
+            continue
+        for t in types:
+            if t != origin:
+                out.setdefault(t, set()).add(str(d))
+    return out
+
+
 def axis_table(axes: dict, moves: dict, spaces: dict) -> pd.DataFrame:
-    """Every (gene space, movement, axis) cosine. No permutation null: the
-    jackknife calls this once per dropped donor and the null does not move."""
-    return pd.DataFrame([
-        dict(gene_space=s, movement=mn, axis=tn,
-             cosine=cosine(mv[mask], ax[mask]))
-        for s, mask in spaces.items()
-        for mn, mv in moves.items()
-        for tn, ax in axes.items()])
+    """Every (gene space, movement, axis) cosine, raw and specific.
+
+    `cosine_specific` strips the shared "stop being AT2" direction from both
+    sides (trap 15). It is the quantity this project quotes, so it is the one
+    the jackknife and the ranking use; the raw cosine travels alongside it
+    because the two can disagree about which axis wins.
+    """
+    rows = []
+    for s, mask in spaces.items():
+        u, frac = shared_direction(axes, mask)
+        sp_axes = {tn: strip(ax[mask], u) for tn, ax in axes.items()}
+        for mn, mv in moves.items():
+            m, m_sp = mv[mask], strip(mv[mask], u)
+            for tn, ax in axes.items():
+                rows.append(dict(gene_space=s, movement=mn, axis=tn,
+                                 cosine=cosine(m, ax[mask]),
+                                 cosine_specific=cosine(m_sp, sp_axes[tn]),
+                                 shared_frac=frac))
+    return pd.DataFrame(rows)
 
 
 def jackknife(P, Pg, moves, origin, donor_col, type_col, donors) -> pd.DataFrame:
     """Drop each donor and rebuild everything downstream of it.
 
-    The gene spaces are rebuilt too. They are derived from the axes -- the
-    marker union is the top genes of each axis -- so holding them fixed would
-    quietly feed the dropped donor back in through the gene selection and
-    report a steadier number than the data supports.
+    The gene spaces and the shared direction are rebuilt too. All three are
+    derived from the axes, so holding any of them fixed would quietly feed the
+    dropped donor back in and report a steadier number than the data supports.
 
     An axis that falls below `min_donors` in a fold is absent from that fold
-    rather than imputed, and the count of folds it survived is reported.
+    rather than imputed.
     """
     folds = []
     for d in donors:
         keep = set(Pg.loc[Pg[donor_col].astype(str) != str(d), "group"])
         Pd = P[[c for c in P.columns if c in keep]]
         axes_d, _, _ = build_axes(Pd, Pg, origin, donor_col, type_col)
-        if not axes_d:
+        if len(axes_d) < 2:
             continue
         f = axis_table(axes_d, moves, gene_spaces(axes_d))
         f["dropped_donor"] = str(d)
         folds.append(f)
-    if not folds:
-        return pd.DataFrame()
-    return pd.concat(folds, ignore_index=True)
+    return pd.concat(folds, ignore_index=True) if folds else pd.DataFrame()
 
 
-def summarise_jackknife(full: pd.DataFrame, jk: pd.DataFrame) -> pd.DataFrame:
-    """Per cell of the table: the full-fit cosine, the jackknife range, and the
-    jackknife standard error sqrt((n-1)/n * sum (x_i - xbar)^2)."""
+def _informative(jk: pd.DataFrame, donors_by_axis: dict) -> pd.DataFrame:
+    """Keep only folds that dropped a donor the axis was actually built from."""
+    if jk.empty:
+        return jk
+    keep = [d in donors_by_axis.get(a, ()) for a, d in
+            zip(jk["axis"], jk["dropped_donor"])]
+    return jk[keep]
+
+
+def summarise_jackknife(full: pd.DataFrame, jk: pd.DataFrame,
+                        donors_by_axis: dict, col: str) -> pd.DataFrame:
+    """Per cell: the full-fit value, the range over *informative* folds, and
+    the jackknife standard error over those folds only."""
     k = ["gene_space", "movement", "axis"]
-    g = jk.groupby(k)["cosine"]
-    n = g.size()
-    se = (g.apply(lambda x: np.sqrt((len(x) - 1) / len(x)
-                                    * float(np.sum((x - x.mean()) ** 2))))
-          if len(jk) else None)
-    out = (full[k + ["cosine"]].rename(columns={"cosine": "cosine_full"})
-           .merge(pd.DataFrame({"jk_min": g.min(), "jk_max": g.max(),
-                                "jk_mean": g.mean(), "jk_se": se,
-                                "n_folds": n}).reset_index(), on=k, how="left"))
-    out["n_folds_absent"] = (jk["dropped_donor"].nunique() - out["n_folds"]
-                             if len(jk) else np.nan)
+    inf = _informative(jk, donors_by_axis)
+    out = full[k + [col]].rename(columns={col: "full"})
+    out["n_donors"] = out["axis"].map(lambda a: len(donors_by_axis.get(a, ())))
+    if inf.empty:
+        out["n_informative"] = 0
+        return out
+    g = inf.groupby(k)[col]
+    agg = pd.DataFrame({"jk_min": g.min(), "jk_max": g.max(),
+                        "jk_mean": g.mean(), "n_informative": g.size(),
+                        "jk_se": g.apply(lambda x: np.sqrt(
+                            (len(x) - 1) / len(x)
+                            * float(np.sum((x - x.mean()) ** 2)))
+                            if len(x) > 1 else np.nan)}).reset_index()
+    out = out.merge(agg, on=k, how="left")
+    # an axis no fold could move has no informative folds, not an unknown
+    # number of them -- and emphatically not a standard error of zero
+    out["n_informative"] = out["n_informative"].fillna(0).astype(int)
     return out
 
 
-def summarise_gap(full: pd.DataFrame, jk: pd.DataFrame) -> pd.DataFrame:
-    """The statistic the TGF-beta claim actually rests on.
+def summarise_gap(full: pd.DataFrame, jk: pd.DataFrame, donors_by_axis: dict,
+                  col: str) -> pd.DataFrame:
+    """The statistic the claim actually rests on.
 
     "A real AT2->AT1 differentiation separates the two destinations 4 to 1;
     TGF-beta does not separate them at all" is a claim about a *gap* between
-    two cosines, not about either one. So the gap is jackknifed as a quantity
-    in its own right -- holding the two axes fixed at whichever pair the full
-    fit ranked first and second, so the number stays comparable across folds --
-    and separately we count how often the winning axis changes identity, which
-    is call stability in the sense used everywhere else in this project.
+    two cosines, not about either one. So the gap is jackknifed in its own
+    right, over the donors supplying *either* of the two axes, holding the
+    pair fixed at whichever the full fit ranked first and second.
+
+    `winner_stability` counts how often the top axis keeps its identity, over
+    those same folds. A gap between two axes that no dropped donor touches is
+    reported with `n_informative = 0` and no range, not as a stable one.
     """
     rows = []
     for (s, mn), sub in full.groupby(["gene_space", "movement"]):
-        o = sub.sort_values("cosine", ascending=False)
+        o = sub.sort_values(col, ascending=False)
         if len(o) < 2:
             continue
         top, run = o.iloc[0]["axis"], o.iloc[1]["axis"]
-        gap_full = float(o.iloc[0]["cosine"] - o.iloc[1]["cosine"])
         r = dict(gene_space=s, movement=mn, top_axis=top, runner_up=run,
-                 cosine_top=float(o.iloc[0]["cosine"]),
-                 cosine_runner_up=float(o.iloc[1]["cosine"]), gap_full=gap_full)
+                 top=float(o.iloc[0][col]), runner_up_value=float(o.iloc[1][col]),
+                 gap_full=float(o.iloc[0][col] - o.iloc[1][col]),
+                 n_donors_top=len(donors_by_axis.get(top, ())),
+                 n_donors_runner_up=len(donors_by_axis.get(run, ())))
+        pool = donors_by_axis.get(top, set()) | donors_by_axis.get(run, set())
+        r["n_informative"] = 0
         if len(jk):
-            f = jk[(jk.gene_space == s) & (jk.movement == mn)]
-            w = f.loc[f.groupby("dropped_donor")["cosine"].idxmax()]
-            r["winner_stability"] = float((w["axis"] == top).mean())
-            r["n_folds"] = int(w.shape[0])
-            piv = f.pivot_table(index="dropped_donor", columns="axis",
-                                values="cosine")
-            if top in piv.columns and run in piv.columns:
-                d = (piv[top] - piv[run]).dropna()
-                r.update(gap_min=float(d.min()), gap_max=float(d.max()),
-                         gap_crosses_zero=bool((d <= 0).any() and (d >= 0).any()
-                                               or (d.min() <= 0 < d.max())))
+            f = jk[(jk.gene_space == s) & (jk.movement == mn)
+                   & (jk.dropped_donor.isin(pool))]
+            if len(f):
+                w = f.loc[f.groupby("dropped_donor")[col].idxmax()]
+                r["winner_stability"] = float((w["axis"] == top).mean())
+                r["n_informative"] = int(w.shape[0])
+                piv = f.pivot_table(index="dropped_donor", columns="axis",
+                                    values=col)
+                if top in piv.columns and run in piv.columns:
+                    d = (piv[top] - piv[run]).dropna()
+                    if len(d):
+                        r.update(gap_min=float(d.min()), gap_max=float(d.max()),
+                                 gap_crosses_zero=bool(d.min() <= 0 <= d.max()))
         rows.append(r)
     return pd.DataFrame(rows)
 
@@ -282,6 +347,12 @@ def main() -> int:
     ap.add_argument("--n-perm", type=int, default=1000)
     ap.add_argument("--n-boot", type=int, default=None,
                     help=argparse.SUPPRESS)  # never implemented; see below
+    ap.add_argument("--rank-on", default="cosine_specific",
+                    choices=["cosine_specific", "cosine"],
+                    help="which cosine the ranking and the jackknife use. "
+                         "The default strips the shared 'away from AT2' "
+                         "direction (trap 15); 'cosine' is the raw one, which "
+                         "ranks largely on having left the origin at all.")
     ap.add_argument("--no-jackknife", action="store_true",
                     help="skip the leave-one-donor-out rebuild of the table")
     ap.add_argument("--outdir", required=True)
@@ -330,70 +401,95 @@ def main() -> int:
     print(f"\nmovements from {args.origin_engineered!r}: {list(moves)}")
 
     spaces = gene_spaces(axes)
-    rows = []
+    base = axis_table(axes, moves, spaces)
+    donors_by_axis = axis_donors(by_donor, args.origin_primary)
+
     rng = np.random.default_rng(0)
+    perm_rows = []
     for sname, mask in spaces.items():
+        u, _ = shared_direction(axes, mask)
         for mname, m in moves.items():
-            mm = m[mask]
+            mm = strip(m[mask], u)
             for tname, a in axes.items():
-                aa = a[mask]
+                aa = strip(a[mask], u)
                 c = cosine(mm, aa)
                 perm = np.array([cosine(rng.permutation(mm), aa)
                                  for _ in range(args.n_perm)])
-                rows.append(dict(gene_space=sname, movement=mname, axis=tname,
-                                 cosine=c, n_genes=int(mask.sum()),
-                                 perm_mean=perm.mean(), perm_sd=perm.std(),
-                                 perm_p=float((np.abs(perm) >= abs(c)).mean()),
-                                 n_donors=support[tname]))
-    df = pd.DataFrame(rows)
+                perm_rows.append(dict(
+                    gene_space=sname, movement=mname, axis=tname,
+                    n_genes=int(mask.sum()), perm_mean=perm.mean(),
+                    perm_sd=perm.std(),
+                    perm_p=float((np.abs(perm) >= abs(c)).mean()),
+                    n_donors=support[tname]))
+    df = base.merge(pd.DataFrame(perm_rows),
+                    on=["gene_space", "movement", "axis"], how="left")
     df.to_csv(out / "direction_cosines.csv", index=False)
 
-    jk = pd.DataFrame()
+    col = args.rank_on
+    print(f"\nranking and jackknifing on {col!r}" +
+          ("  (shared 'away from AT2' direction removed -- trap 15)"
+           if col == "cosine_specific" else
+           "  (RAW cosine: mostly 'did it leave AT2' -- see trap 15)"))
+    print("  donors per axis: " + ", ".join(
+        f"{t}={len(donors_by_axis.get(t, ()))}"
+        for t in sorted(axes, key=lambda t: -len(donors_by_axis.get(t, ())))))
+
+    jk = stab = gap = pd.DataFrame()
     if not args.no_jackknife:
         donors = sorted(by_donor)
-        print(f"\njackknife: rebuilding the table {len(donors)} times, "
-              f"dropping one Habermann donor each time")
+        print(f"\njackknife: rebuilding the table {len(donors)} times, one "
+              f"dropped donor each. Only the folds that drop a donor the axis "
+              f"was built from count.")
         jk = jackknife(P, Pg, moves, args.origin_primary, args.donor_col,
                        args.type_col, donors)
         if jk.empty:
             print("  no fold produced an axis; jackknife skipped")
         else:
             jk.to_csv(out / "direction_jackknife.csv.gz", index=False)
-            stab = summarise_jackknife(df.drop_duplicates(
-                ["gene_space", "movement", "axis"]), jk)
+            stab = summarise_jackknife(base, jk, donors_by_axis, col)
             stab.to_csv(out / "direction_stability.csv", index=False)
-            gap = summarise_gap(df, jk)
+            gap = summarise_gap(base, jk, donors_by_axis, col)
             gap.to_csv(out / "direction_gap.csv", index=False)
 
     for sname in spaces:
         sub = df[df.gene_space == sname]
-        piv = sub.pivot(index="movement", columns="axis", values="cosine")
-        print(f"\n=== {sname} ({int(sub.n_genes.iloc[0]):,} genes) ===")
+        piv = sub.pivot(index="movement", columns="axis", values=col)
+        print(f"\n=== {sname} ({int(sub.n_genes.iloc[0]):,} genes, "
+              f"{col}) ===")
         print(piv.round(3).to_string())
         print("  best axis per movement: " + ", ".join(
             f"{m} -> {piv.loc[m].idxmax()} ({piv.loc[m].max():.3f})"
             for m in piv.index))
-        if not jk.empty:
-            s = stab[stab.gene_space == sname]
-            rng_ = s.pivot(index="movement", columns="axis",
-                           values="jk_max").round(3).astype(str) + "  (" + \
-                s.pivot(index="movement", columns="axis",
-                        values="jk_min").round(3).astype(str) + ")"
-            print(f"  leave-one-donor-out range, max (min):")
-            print(rng_.to_string())
 
-    if not jk.empty:
+    if not gap.empty:
         print("\n=== does the ranking survive dropping a donor? ===")
         for _, r in gap.sort_values(["gene_space", "movement"]).iterrows():
+            n = int(r["n_informative"])
+            if n < 2:
+                print(f"  [{r.gene_space:>13}] {r.movement:<22} "
+                      f"{r.top_axis} over {r.runner_up}: gap "
+                      f"{r.gap_full:+.3f} -- NOT TESTABLE, {n} informative "
+                      f"fold(s) ({r.n_donors_top} and {r.n_donors_runner_up} "
+                      f"donors behind the two axes)")
+                continue
             flag = "" if r.get("winner_stability", 0) == 1.0 else "   WINNER MOVES"
+            if r.get("gap_crosses_zero"):
+                flag += "   GAP CROSSES ZERO"
             print(f"  [{r.gene_space:>13}] {r.movement:<22} "
                   f"{r.top_axis} over {r.runner_up}: gap {r.gap_full:+.3f} "
                   f"(jk {r.get('gap_min', float('nan')):+.3f} to "
-                  f"{r.get('gap_max', float('nan')):+.3f}), top axis held in "
-                  f"{r.get('winner_stability', float('nan')):.0%} of folds{flag}")
+                  f"{r.get('gap_max', float('nan')):+.3f}) over {n} folds, "
+                  f"top axis held in "
+                  f"{r.get('winner_stability', float('nan')):.0%}{flag}")
+        thin = gap[gap["n_informative"] < 3]
+        if len(thin):
+            print(f"\n{len(thin)} of {len(gap)} comparisons rest on fewer "
+                  f"than three informative folds. A jackknife standard error "
+                  f"near zero there means the dropped donors were not in the "
+                  f"axis, NOT that the axis is stable.")
         print("\nA gap whose jackknife range crosses zero is not a ranking, "
               "however far apart the two point estimates look.")
-        print("The full-fit cosine can sit outside the leave-one-out range: "
+        print("The full-fit value can sit outside the leave-one-out range: "
               "each fold is a mean over one donor fewer, so the folds are "
               "shifted as a set. Read jk_min..jk_max as how much the number "
               "moves, not as an interval around it.")

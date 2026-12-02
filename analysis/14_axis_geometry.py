@@ -38,6 +38,9 @@ _d13 = import_module("13_direction_test")
 load_centroids, cosine, build_axes, gene_spaces, resolve_status = (
     _d13.load_centroids, _d13.cosine, _d13.build_axes, _d13.gene_spaces,
     _d13.resolve_status)
+# both moved into 13 when its jackknife needed them; imported rather than
+# duplicated so the two scripts cannot drift apart on what "specific" means
+shared_direction, strip = _d13.shared_direction, _d13.strip
 
 
 def donor_status(names, control_prefixes=("THD", "VUHD")) -> dict:
@@ -46,19 +49,6 @@ def donor_status(names, control_prefixes=("THD", "VUHD")) -> dict:
     ILD cells and zero control cells, which only holds under this split."""
     return {n: ("Control" if any(str(n).startswith(p) for p in control_prefixes)
                 else "ILD") for n in names}
-
-
-def shared_direction(axes: dict[str, np.ndarray], mask: np.ndarray):
-    """The common 'away from the origin' direction, as the leading uncentered
-    singular vector of the unit-normalised axes. Returned with the fraction of
-    squared length it accounts for."""
-    A = np.vstack([axes[t][mask] / np.linalg.norm(axes[t][mask]) for t in axes])
-    U, S, Vt = np.linalg.svd(A, full_matrices=False)
-    return Vt[0], float(S[0] ** 2 / (S ** 2).sum())
-
-
-def strip(v: np.ndarray, u: np.ndarray) -> np.ndarray:
-    return v - (v @ u) * u
 
 
 def axis_matrix(axes, mask) -> pd.DataFrame:

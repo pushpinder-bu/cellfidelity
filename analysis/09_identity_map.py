@@ -61,6 +61,13 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+def as_table(df, **kw) -> str:
+    """Local copy of cellfidelity.io.as_table -- this script depends only on
+    pandas, and a missing `tabulate` must never discard a finished run."""
+    try:
+        return df.to_markdown(**kw)
+    except ImportError:
+        return df.to_string(index=bool(kw.get("index", True)))
 ANCHOR = "primary (held out)"
 
 INK, INK_2, MUTED = "#0b0b0b", "#52514e", "#898781"
@@ -427,7 +434,7 @@ def write_report(outdir, tag, summary, containment, n_anchor, meta):  # noqa: C9
          "further away than 99 out of 100 of them. Log axis, as a flow plot "
          "would have it.\n",
          "## Numbers\n",
-         summary.to_markdown(index=False, floatfmt=".1f"), "\n",
+         as_table(summary, index=False, floatfmt=".1f"), "\n",
          "## Reading\n",
          f"The control recovers {a_in:.0f}% of itself, which is what "
          f"{containment:.0%} containment plus the smoothing of the density "
@@ -462,7 +469,7 @@ def write_report(outdir, tag, summary, containment, n_anchor, meta):  # noqa: C9
               f"**{meta['floor_thr']:.1%}** of the cross-study null. Read that "
               "as the floor: 95% of real held-out primary cells are at least "
               "that close to the reference.\n",
-              b.to_markdown(index=False, floatfmt=".1f"), "\n",
+              as_table(b, index=False, floatfmt=".1f"), "\n",
               "The last two columns are the point. A cell can be called "
               "**on-target** \u2014 its nearest primary neighbours vote for the "
               "target type \u2014 and still sit further from the reference than "

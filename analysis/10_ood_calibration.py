@@ -65,6 +65,7 @@ from cellfidelity.embeddings import HVGPCA                             # noqa: E
 from cellfidelity.io import LINEAGE_PATTERNS, load_multitype_reference # noqa: E402
 from cellfidelity.ood_calibration import ood_type_calibration          # noqa: E402
 from cellfidelity.validation import THRESHOLDS                         # noqa: E402
+from cellfidelity.io import as_table  # noqa: E402
 
 INK, INK_2, MUTED = "#0b0b0b", "#52514e", "#898781"
 GRID, BASELINE, SURFACE = "#e1e0d9", "#c3c2b7", "#fcfcfb"
@@ -478,8 +479,8 @@ def write_report(outdir, tag, df, v, target_label, meta):  # noqa: C901
                   + ", ".join(f"`{t}`" for t in c["still_high"]) + "\n"]
         else:
             L += [f"No type remains above {ood_max:.0%} under equal caps.\n"]
-        L += [cd[["cell_type", "frac_ood_unbalanced", "frac_ood", "change"]]
-              .sort_values("change").to_markdown(index=False, floatfmt=".3f"),
+        L += [as_table(cd[["cell_type", "frac_ood_unbalanced", "frac_ood", "change"]]
+              .sort_values("change"), index=False, floatfmt=".3f"),
               "\n"]
 
     if meta.get("attrib") is not None and len(meta["attrib"]):
@@ -492,7 +493,7 @@ def write_report(outdir, tag, df, v, target_label, meta):  # noqa: C901
               "ask what OOD rate a **genuine primary culture of that "
               "composition** would have produced, using the per-type rates "
               "above.\n",
-              a.to_markdown(index=False, floatfmt=".3f"), "\n",
+              as_table(a, index=False, floatfmt=".3f"), "\n",
               f"Across the populations, the rule's type-dependence accounts for "
               f"{a['attributable_fraction'].min():.0%}-"
               f"{a['attributable_fraction'].max():.0%} of the measured OOD "

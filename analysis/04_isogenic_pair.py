@@ -50,6 +50,7 @@ from cellfidelity.io import LINEAGE_PATTERNS, harmonise, load_engineered, load_r
 from cellfidelity.metrics import empirical_fidelity, knn_distance
 from cellfidelity.offtarget import off_target_report
 from cellfidelity.replication import score_lines, study_level_null
+from cellfidelity.io import as_table  # noqa: E402
 
 AT2_PATTERNS = LINEAGE_PATTERNS["AT2"]
 
@@ -145,13 +146,13 @@ def write_report(outdir, tag, table, null, diffs, offtarget, meta):
          "joined. The shaded band is the 10-90% range of scores achieved by",
          "genuine primary studies scored as foreign populations -- a population",
          "inside it is indistinguishable from real primary AT2.\n",
-         "## Scores\n", table.to_markdown(index=False), "\n"]
+         "## Scores\n", as_table(table, index=False), "\n"]
 
     if diffs is not None and len(diffs):
         n_pos = int((diffs["difference"] > 0).sum())
         p = stats.binomtest(n_pos, len(diffs), 0.5, alternative="greater").pvalue
         L += ["## Paired differences (corrected minus mutant)\n",
-              diffs.to_markdown(index=False), "\n",
+              as_table(diffs, index=False), "\n",
               f"Predicted direction in **{n_pos} of {len(diffs)}** pairs; "
               f"sign test p = {p:.3f}.\n"]
         if len(diffs) < 4:

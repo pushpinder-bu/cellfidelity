@@ -26,6 +26,13 @@ from pathlib import Path
 
 import pandas as pd
 
+def as_table(df, **kw) -> str:
+    """Local copy of cellfidelity.io.as_table -- this script depends only on
+    pandas, and a missing `tabulate` must never discard a finished run."""
+    try:
+        return df.to_markdown(**kw)
+    except ImportError:
+        return df.to_string(index=bool(kw.get("index", True)))
 PASS, CAUTION, FAIL, NR = "PASS", "CAUTION", "FAIL", "NOT REPORTED"
 MARK = {PASS: "pass", CAUTION: "caution", FAIL: "**FAIL**", NR: "**not reported**"}
 ANCHOR = "primary (held out)"
@@ -291,9 +298,9 @@ def render(run: Path, C: list[Check], tab: pd.DataFrame, cells) -> str:
         for e in c.extra:
             L += [f"> {e}", ""]
     L += ["---", "", "## The run", "",
-          tab.drop(columns=[x for x in ("n_ref_cells", "n_ref_types")
-                            if x in tab.columns])
-             .round(3).to_markdown(index=False), ""]
+          as_table(tab.drop(columns=[x for x in ("n_ref_cells", "n_ref_types")
+                                     if x in tab.columns])
+                   .round(3), index=False), ""]
     if cells is not None:
         s = cells[cells["population"] != ANCHOR]
         st = (s.assign(k=s["consensus_frac"] >= 0.75).groupby("population")["k"]

@@ -15,7 +15,7 @@ import pandas as pd
 
 __all__ = ["load_engineered", "load_reference", "load_multitype_reference",
            "harmonise", "downsample_to_common_depth", "stable_seed",
-           "LINEAGE_PATTERNS"]
+           "as_table", "LINEAGE_PATTERNS"]
 
 #: Label patterns per lineage. HLCA carries both the CELLxGENE CL vocabulary in
 #: ``cell_type`` and the authors' curated ``ann_level_*`` hierarchy, and the two
@@ -346,3 +346,21 @@ def downsample_to_common_depth(matrices: dict, target=None, random_state: int = 
         print(f"    {k:>24}  {meds[k]:>8,.0f} -> {np.median(Y.sum(axis=1)):>8,.0f}"
               + ("   (already at or below target)" if meds[k] <= target else ""))
     return out, target
+
+
+def as_table(df, **kw) -> str:
+    """A markdown table, or a plain one where `tabulate` is not installed.
+
+    `DataFrame.to_markdown` needs tabulate, and it is the LAST thing a report
+    writes. A reference-density run finished, printed its coverage table to the
+    terminal, and then died on the import while writing that same table to the
+    report -- the numbers survived only because they were on screen. That is
+    trap 18 wearing a formatting library: presentation must never decide
+    whether an hour of work is kept.
+
+    `floatfmt` is accepted and ignored by the fallback.
+    """
+    try:
+        return df.to_markdown(**kw)
+    except ImportError:
+        return df.to_string(index=bool(kw.get("index", True)))

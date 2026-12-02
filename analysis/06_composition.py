@@ -50,6 +50,7 @@ from cellfidelity.io import (LINEAGE_PATTERNS, downsample_to_common_depth,  # no
                              harmonise, load_engineered,
                              load_multitype_reference)
 from cellfidelity.replication import paired_within_fold                # noqa: E402
+from cellfidelity.io import as_table  # noqa: E402
 
 INK, INK_2, MUTED = "#0b0b0b", "#52514e", "#898781"
 GRID, BASELINE, SURFACE = "#e1e0d9", "#c3c2b7", "#fcfcfb"
@@ -165,7 +166,7 @@ def write_report(outdir, tag, df, paired, meta):
          "A long connector means restriction moved the population a lot --",
          "its gap was substantially composition.\n",
          "## Numbers\n",
-         df.to_markdown(index=False, floatfmt=".3f"), "\n",
+         as_table(df, index=False, floatfmt=".3f"), "\n",
          "## Reading\n",
          f"The held-out primary study is {a_on:.0%} on-target. That is the",
          "ceiling this pipeline can give a population, and it is below 100%",
@@ -195,9 +196,9 @@ def write_report(outdir, tag, df, paired, meta):
               "only. If the difference shrinks toward zero in the second table,",
               "it was composition; if it survives, it is identity.\n",
               "### All cells\n",
-              paired["all"].to_markdown(index=False, floatfmt=".3f"), "\n",
+              as_table(paired["all"], index=False, floatfmt=".3f"), "\n",
               "### On-target cells only\n",
-              paired["on"].to_markdown(index=False, floatfmt=".3f"), "\n",
+              as_table(paired["on"], index=False, floatfmt=".3f"), "\n",
               "No p-value, for the reason given in the dynamic-range report:",
               "folds are re-draws of one dataset, not independent replicates.\n"]
         thin = df[(df["population"] != ANCHOR) & (df["n_folds_on_target"] < 4)]

@@ -53,6 +53,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from cellfidelity.embeddings import HVGPCA, RankPCA           # noqa: E402
 from cellfidelity.io import LINEAGE_PATTERNS, harmonise, load_engineered, load_reference  # noqa: E402
 from cellfidelity.replication import distance_diagnostics, paired_within_fold  # noqa: E402
+from cellfidelity.io import as_table  # noqa: E402
 
 INK, INK_2, MUTED = "#0b0b0b", "#52514e", "#898781"
 GRID, BASELINE, SURFACE = "#e1e0d9", "#c3c2b7", "#fcfcfb"
@@ -145,7 +146,7 @@ def write_report(outdir, tag, df, meta):
          "scale. Red is saturated: over 99% of cells beyond every null cell, so",
          "the score is a floor rather than a measurement.\n",
          "## Numbers\n",
-         df.to_markdown(index=False, floatfmt=".3f"), "\n",
+         as_table(df, index=False, floatfmt=".3f"), "\n",
          "## Reading\n"]
 
     n_tail = int(eng["in_null_tail"].sum())
@@ -181,7 +182,7 @@ def write_report(outdir, tag, df, meta):
               "biological. Subtracting within a fold removes it. A negative",
               "difference is the predicted direction (the first arm closer to",
               "primary).\n",
-              meta["paired"].to_markdown(index=False, floatfmt=".3f"), "\n",
+              as_table(meta["paired"], index=False, floatfmt=".3f"), "\n",
               "**There is deliberately no p-value here.** Folds are re-draws of one",
               "dataset, not independent replicates; a test over them would",
               "manufacture significance in precisely the way this package exists to",

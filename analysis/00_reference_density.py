@@ -50,6 +50,13 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+def as_table(df, **kw) -> str:
+    """Local copy of cellfidelity.io.as_table -- this script depends only on
+    pandas, and a missing `tabulate` must never discard a finished run."""
+    try:
+        return df.to_markdown(**kw)
+    except ImportError:
+        return df.to_string(index=bool(kw.get("index", True)))
 # --------------------------------------------------------------------------
 # configuration
 # --------------------------------------------------------------------------
@@ -351,7 +358,7 @@ def write_report(outdir, cov, counts, mapping, meta, figures_made):
         A("of studies clearing each density threshold.\n")
 
     A("## Coverage table\n")
-    A(cov.to_markdown())
+    A(as_table(cov))
     A("")
 
     A("## Verdict per lineage\n")

@@ -56,6 +56,7 @@ from cellfidelity.composition import ANCHOR, composition_diagnostics  # noqa: E4
 from cellfidelity.embeddings import Precomputed                       # noqa: E402
 from cellfidelity.replication import (distance_diagnostics,           # noqa: E402
                                       paired_within_fold)
+from cellfidelity.io import as_table  # noqa: E402
 
 INK, INK_2, MUTED = "#0b0b0b", "#52514e", "#898781"
 GRID, BASELINE, SURFACE = "#e1e0d9", "#c3c2b7", "#fcfcfb"
@@ -283,17 +284,17 @@ def main() -> int:
          "whether the findings are about the cells or the representation.\n"]
     if merged is not None:
         L += [f"![comparison](fig_frozen_{args.tag}.png)\n",
-              "## Side by side\n", merged.to_markdown(index=False, floatfmt=".3f"),
+              "## Side by side\n", as_table(merged, index=False, floatfmt=".3f"),
               "\n"]
     L += ["## Distance (target-only reference)\n",
-          dyn.to_markdown(index=False, floatfmt=".3f"), "\n",
+          as_table(dyn, index=False, floatfmt=".3f"), "\n",
           "## Composition (all types)\n",
-          comp.to_markdown(index=False, floatfmt=".3f"), "\n"]
+          as_table(comp, index=False, floatfmt=".3f"), "\n"]
     if paired:
         L += ["## Paired within fold\n", "### All cells\n",
-              paired["all"].to_markdown(index=False, floatfmt=".3f"), "\n",
+              as_table(paired["all"], index=False, floatfmt=".3f"), "\n",
               "### On-target only\n",
-              paired["on"].to_markdown(index=False, floatfmt=".3f"), "\n"]
+              as_table(paired["on"], index=False, floatfmt=".3f"), "\n"]
     L += ["## What this does not control\n",
           "Pretrained models are trained on public atlases that may include",
           "HLCA. A frozen embedding can therefore flatter the primary reference",

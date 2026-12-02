@@ -53,6 +53,7 @@ from cellfidelity.nulls import (
     summarise_folds,
 )
 from cellfidelity.replication import study_level_null
+from cellfidelity.io import as_table  # noqa: E402
 
 # Kept in sync with analysis/00_reference_density.py by hand. They are small and
 # duplicating them beats importing across a module name that starts with a digit.
@@ -429,7 +430,7 @@ def write_report(df, lineage, available, outdir, meta):
           "0.5 is correct for each. (B) The smallest shift in score units that",
           f"{meta['n_lines']} independent lines can detect at alpha=0.05, 80% power,",
           "bootstrapped from the empirical study-level null at each count.\n",
-          "## Results\n", g.to_markdown(), "\n",
+          "## Results\n", as_table(g), "\n",
           "## Reading this\n",
           "- `cell_pc_median` and `study_null_mean` must both sit near 0.5. Drift",
           "  means the null is miscalibrated at that study count and no score",

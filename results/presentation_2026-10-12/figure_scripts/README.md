@@ -7,16 +7,24 @@ Regenerates all 20 figures. Revised 13 Oct 2026.
     python figs_c.py        # figures 18-20
     python make_slide_figs.py   # bare variants -> figures_no_caption/ + fig_sizes.json
 
-`figs_a.py` reads the real per-repetition study-count CSVs; set the `UP` path at the
-top to wherever `results/study_count_AT2/` and `results/study_count_AT1/` live.
-Ciliated is carried inline from the published rep-0 table in
-`study_count_calibration_ciliated.md` and is used only in the null-width figure —
-the per-line power curve deliberately omits it, because the single saved repetition
-disagrees with the summary values quoted in the headline table.
+`figs_a.py` reads the real per-repetition study-count CSVs from
+`results/study_count_AT2/` and `results/study_count_AT1/`, which are committed to
+this repository. Nothing needs configuring: every path is resolved relative to
+the script's own location, so the commands above work from any directory.
+Ciliated is carried inline in `figs_a.py` from a single-repetition run that predates
+the 25-repetition sweeps and is **not** in this repository; it is used only in the
+null-width figure. The per-line power curve deliberately omits it, because that one
+saved repetition disagrees with the summary values quoted in the headline table.
+For the ciliated numbers that are current, read
+`results/study_count_ciliated_n25/` and `results/study_count_ciliated_cap200/`.
 
-All other values are transcribed from `claude/cellfidelity-status.md` (analyses
-04-08). Nothing here recomputes a result; these are presentation renderings of
-numbers produced on SCC.
+All other values are transcribed by hand from the analysis 04-08 outputs; the
+ones that are public live under `results/`, and `DESIGN.md` carries the
+measurement each one came from. Nothing here recomputes a result; these are
+presentation renderings of numbers produced on the SCC.
+
+To write the figures somewhere other than this folder, set
+`CELLFIDELITY_FIG_OUT` and `CELLFIDELITY_FIG_SLIDE_OUT`.
 
 `vizstyle.py` holds the shared palette and axis style. `make_slide_figs.py`
 monkeypatches out the headline title and caption so the slide carries them instead.

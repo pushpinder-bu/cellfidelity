@@ -57,8 +57,10 @@ preservation difference between two populations has no scale until you know how
 much two sources that should not differ actually do. Across 21 source pairs the
 sign fraction sits a median 15.4 points from 50; the fresh-to-cultured step
 deviates 6.5 points and cultured-to-iAEC2 15.3. **Both are inside that spread**,
-so neither is separable from two primary lung datasets disagreeing — see the
-withdrawn claims in `claude/cellfidelity-status.md` before quoting the ladder.
+so neither is separable from two primary lung datasets disagreeing. **This axis
+is recorded as a negative result.** The module and the source-pair null are kept
+because the machinery is reusable, but the ladder steps are not a measured
+culture-versus-engineering split and must not be quoted as one.
 
 `per_gene_auroc.csv.gz` is one column per population so any difference can be
 tested gene by gene. `saturation_sweep.csv` shows the curve still climbing at

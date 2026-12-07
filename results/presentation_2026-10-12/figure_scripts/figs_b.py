@@ -4,7 +4,7 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import FancyBboxPatch, Rectangle, FancyArrowPatch
 from vizstyle import *
 
-OUT = "/home/claude/figs/"
+OUT = figure_dir("figures", "CELLFIDELITY_FIG_OUT")
 SLIDE_MODE = False
 
 

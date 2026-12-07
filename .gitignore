@@ -52,9 +52,12 @@ logs/*
 # results/private/, which is ignored here and stays on the SCC.
 results/private/
 
-# Files delivered into the chat land here. They are copies, sometimes of
-# illustrative mock-ups, and they are not results.
-Claude outputs/
+# Figures and tables exported for a slide or a message land here. They are
+# copies, sometimes of illustrative mock-ups, and they are not results.
+chat-outputs/
+
+# make_slide_figs.py records the rendered size of every PNG beside the figures.
+results/presentation_2026-10-12/fig_sizes.json
 
 # A sweep run without --outdir writes its report to the repo root.
 study_count_calibration_*.md

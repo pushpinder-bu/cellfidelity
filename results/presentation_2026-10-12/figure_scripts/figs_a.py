@@ -4,8 +4,8 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from vizstyle import *
 
-OUT = "/home/claude/figs/"
-UP = "/mnt/user-data/uploads/virtual_perturbation/"
+OUT = figure_dir("figures", "CELLFIDELITY_FIG_OUT")
+UP = REPO_ROOT          # the study-count CSVs below are committed to this repo
 
 at2 = pd.read_csv(UP + "results/study_count_AT2/study_count_AT2.csv")
 at1 = pd.read_csv(UP + "results/study_count_AT1/study_count_AT1.csv")

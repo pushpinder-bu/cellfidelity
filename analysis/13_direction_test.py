@@ -70,6 +70,8 @@ Writes, into --outdir:
     direction_gap.csv           per (gene space, movement): the top axis, the
                                 runner-up, the gap between them and whether
                                 that ranking survives dropping a donor
+    direction_pairs.csv         the same for EVERY axis pair, because the pair
+                                a claim is about is often not the top two
 
 Runs in seconds on centroids -- a login node, not a queue.
 """
@@ -280,6 +282,43 @@ def summarise_jackknife(full: pd.DataFrame, jk: pd.DataFrame,
     return out
 
 
+def pair_table(full: pd.DataFrame, jk: pd.DataFrame, donors_by_axis: dict,
+               col: str) -> pd.DataFrame:
+    """Every axis pair, jackknifed, not just top-versus-runner-up.
+
+    `summarise_gap` ranks globally, so it tests whichever pair happens to come
+    first and second. That is often not the pair the claim is about: the iAT1
+    row's global runner-up is Transitional AT2, while the sentence being
+    defended compares AT1 with KRT5-/KRT17+ -- the two destinations TGF-beta
+    ties on. Writing out all pairs means a claim can be checked against the
+    folds without rerunning anything or pivoting by hand.
+    """
+    import itertools
+    rows = []
+    for (s, mn), sub in full.groupby(["gene_space", "movement"]):
+        v = dict(zip(sub["axis"], sub[col]))
+        f = jk[(jk.gene_space == s) & (jk.movement == mn)] if len(jk) else None
+        piv = (f.pivot_table(index="dropped_donor", columns="axis", values=col)
+               if f is not None and len(f) else None)
+        for a, b in itertools.combinations(sorted(v), 2):
+            r = dict(gene_space=s, movement=mn, axis_a=a, axis_b=b,
+                     value_a=float(v[a]), value_b=float(v[b]),
+                     gap_full=float(v[a] - v[b]),
+                     n_donors_a=len(donors_by_axis.get(a, ())),
+                     n_donors_b=len(donors_by_axis.get(b, ())),
+                     n_informative=0)
+            pool = donors_by_axis.get(a, set()) | donors_by_axis.get(b, set())
+            if piv is not None and a in piv.columns and b in piv.columns:
+                d = (piv[a] - piv[b]).reindex(sorted(pool)).dropna()
+                if len(d):
+                    r.update(n_informative=int(len(d)), gap_min=float(d.min()),
+                             gap_max=float(d.max()),
+                             frac_a_ahead=float((d > 0).mean()),
+                             gap_crosses_zero=bool(d.min() <= 0 <= d.max()))
+            rows.append(r)
+    return pd.DataFrame(rows)
+
+
 def summarise_gap(full: pd.DataFrame, jk: pd.DataFrame, donors_by_axis: dict,
                   col: str) -> pd.DataFrame:
     """The statistic the claim actually rests on.
@@ -450,6 +489,8 @@ def main() -> int:
             stab.to_csv(out / "direction_stability.csv", index=False)
             gap = summarise_gap(base, jk, donors_by_axis, col)
             gap.to_csv(out / "direction_gap.csv", index=False)
+            pair_table(base, jk, donors_by_axis, col).to_csv(
+                out / "direction_pairs.csv", index=False)
 
     for sname in spaces:
         sub = df[df.gene_space == sname]

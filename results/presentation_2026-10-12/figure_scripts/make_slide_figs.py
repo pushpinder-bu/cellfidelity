@@ -6,9 +6,11 @@ import matplotlib.axes as maxes
 from PIL import Image
 
 import figs_a, figs_b, figs_c
+from vizstyle import figure_dir, PRESENTATION
 
-SLIDE_OUT = "/home/claude/figs_slide/"
-os.makedirs(SLIDE_OUT, exist_ok=True)
+SLIDE_OUT = figure_dir("figures_no_caption", "CELLFIDELITY_FIG_SLIDE_OUT")
+# captured before the loop below points every module at SLIDE_OUT
+FULL_OUT = figs_a.OUT
 
 _noop = lambda *a, **k: None
 plt.Figure.suptitle = _noop
@@ -26,10 +28,10 @@ for mod in (figs_a, figs_b, figs_c):
 maxes.Axes.set_title = _orig_set_title
 
 sizes = {}
-for d, tag in ((" /home/claude/figs/".strip(), "full"), (SLIDE_OUT, "slide")):
+for d, tag in ((FULL_OUT, "full"), (SLIDE_OUT, "slide")):
     for fn in sorted(os.listdir(d)):
         if fn.endswith(".png"):
             w, h = Image.open(d + fn).size
             sizes.setdefault(tag, {})[fn] = [w, h]
-json.dump(sizes, open("/home/claude/fig_sizes.json", "w"), indent=1)
+json.dump(sizes, open(PRESENTATION / "fig_sizes.json", "w"), indent=1)
 print("sizes written")

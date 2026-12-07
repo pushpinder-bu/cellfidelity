@@ -1,7 +1,30 @@
-"""Shared plotting style for the cellfidelity figure set."""
+"""Shared plotting style and output paths for the cellfidelity figure set."""
+import os
+from pathlib import Path
+
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+
+# Paths are anchored to THIS FILE, never to the working directory, so the
+# figure scripts run the same from the repository root, from this folder, or
+# from anywhere else.
+HERE = Path(__file__).resolve().parent
+PRESENTATION = HERE.parent                      # results/presentation_2026-10-12/
+REPO = HERE.parents[2]                          # the repository root
+REPO_ROOT = str(REPO) + os.sep                  # for scripts that read committed data
+
+
+def figure_dir(name, env_var):
+    """The directory a figure script writes to, created if it is missing.
+
+    Defaults to <presentation>/<name>; set `env_var` to write somewhere else.
+    Returns a string with a trailing separator, because the figure scripts
+    build their filenames by concatenation.
+    """
+    d = Path(os.environ.get(env_var) or PRESENTATION / name)
+    d.mkdir(parents=True, exist_ok=True)
+    return str(d) + os.sep
 
 SURFACE = "#fcfcfb"
 INK = "#0b0b0b"

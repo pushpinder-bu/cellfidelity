@@ -6,7 +6,7 @@ from matplotlib.patches import FancyBboxPatch, FancyArrowPatch
 from scipy.stats import gaussian_kde
 from vizstyle import *
 
-OUT = "/home/claude/figs/"
+OUT = figure_dir("figures", "CELLFIDELITY_FIG_OUT")
 SLIDE_MODE = False
 
 # analysis/09 colour assignments

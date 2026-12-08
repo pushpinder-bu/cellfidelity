@@ -36,7 +36,7 @@ must be reported alongside the PCA/scVI score, which cannot be contaminated.
 | Ma, Thapa, Le Suer, et al., *Cell Stem Cell* 2023, [10.1016/j.stem.2023.07.014](https://doi.org/10.1016/j.stem.2023.07.014) | **GSE211998** (SuperSeries, 22 samples) | airway basal; out of v0 scope |
 | Herriges, Yampolskaya, Thapa, et al., *Cell Stem Cell* 2023, [10.1016/j.stem.2023.07.016](https://doi.org/10.1016/j.stem.2023.07.016) | **GSE200886** (SuperSeries, 18 samples) | alveolar engraftment, mouse recipients; V2 |
 | Alysandratos et al., *Cell Reports* 2021, [10.1016/j.celrep.2021.109636](https://doi.org/10.1016/j.celrep.2021.109636) | **GSE160801** (SuperSeries, 7 samples) | **SFTPC I73T + gene-corrected isogenic pair**, d30/d113/d114. The V3 dataset. |
-| (related) | **GSE272862** | SFTPC C121Y + corrected pair, SPC8 line — a second isogenic pair |
+| (related) | **GSE272862** | *SFTPC* C121Y + gene-corrected, SPC8 line, **day 194**, CK+DCI+Y. Two libraries, one per genotype (`GSM8413755` corrected, `GSM8413756` mutant), per-sample 10x `.h5`. One clone and one channel per genotype, so **not** a second identified isogenic contrast — a third same-lab iAT2 dataset. `scripts/fetch_gse272862.sh`, `prepare_gse272862.py`. |
 | Alysandratos, Garcia-de-Alba, Yao, Bawa, et al., *JCI Insight* 2023, [10.1172/jci.insight.158937](https://doi.org/10.1172/jci.insight.158937) | **GSE193716** | **three arms in one batch**: fresh primary AEC2, their cultured progeny, and iAEC2. See below — this is the controlled comparison the whole repository has been missing. |
 
 ## The replication problem, stated plainly

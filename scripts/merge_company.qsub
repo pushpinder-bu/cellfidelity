@@ -1,0 +1,45 @@
+#!/bin/bash -l
+# Build the seven exports scripts/run_company_matrix.sh scores: each of three
+# datasets alone, each pair, and all three. Submitted by that script; not meant
+# to be run by hand.
+#
+# Every export goes through merge_exports.py, including the single-dataset
+# ones. That is deliberate: it gives a population the same name and the same
+# cell ids in every context, so the only thing that differs between contexts is
+# which genes are shared and which other populations are in the run.
+
+#$ -P crem-bioinfo
+#$ -N co_merge
+#$ -cwd
+#$ -V
+#$ -l h_rt=02:00:00
+#$ -l mem_per_core=16G
+#$ -pe omp 2
+#$ -j y
+#$ -o logs/co_merge_$JOB_ID.log
+
+set -euo pipefail
+module load miniconda
+conda activate /restricted/projectnb/crem-bioinfo/tools/condaenv/envs/cellfidelity
+
+EXP_A=${EXP_A:?}; EXP_B=${EXP_B:?}; EXP_C=${EXP_C:?}
+OUT=${OUT:-data/company}
+declare -A EXP=([A]="$EXP_A" [B]="$EXP_B" [C]="$EXP_C")
+declare -A NAME=([A]=GSE193716 [B]=GSE160801 [C]=GSE272862)
+declare -A LABEL=([A]=arm [B]=genotype+timepoint [C]=genotype+timepoint)
+
+echo "commit  : $(git rev-parse --short HEAD 2>/dev/null || echo 'not a git checkout')"
+for ctx in A B C AB AC BC ABC; do
+  if [ -s "$OUT/$ctx/counts.mtx" ] && [ -s "$OUT/$ctx/metadata.csv" ]; then
+    echo "=== $ctx: already built, kept"; continue
+  fi
+  e=(); n=(); l=()
+  for ((i = 0; i < ${#ctx}; i++)); do
+    k=${ctx:$i:1}; e+=("${EXP[$k]}"); n+=("${NAME[$k]}"); l+=("${LABEL[$k]}")
+  done
+  echo "=== $ctx: ${n[*]}"
+  python scripts/merge_exports.py --exports "${e[@]}" --names "${n[@]}" \
+      --labels "${l[@]}" --outdir "$OUT/$ctx.part"
+  rm -rf "$OUT/$ctx"; mv "$OUT/$ctx.part" "$OUT/$ctx"     # never leave a half-written export in place
+done
+echo "all seven exports are in $OUT"

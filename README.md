@@ -245,6 +245,16 @@ separately, two same-lab datasets sat at 5.2% and 67-78% of cells above the
 control floor. Scored together on one gene set: 47.2% and 70.5-79.8%. A
 69-point gap became 26 — about two thirds measurement, one third real.
 
+*A caveat this paragraph owes the reader.* The two sides of that comparison were
+not measured on the same pipeline. The "together" numbers are from the canonical
+run; the "separately" numbers predate the trap-12 fix (`1e3e5f4`), and
+`DESIGN.md` says of those numbers that part of the gap "was this". So the
+direction is established and the split into two thirds and one third is not.
+`scripts/run_company_matrix.sh` re-measures it properly: three same-lab datasets
+scored alone, in every pair and all together, on one pipeline version, one seed
+and one depth. Until those runs are in `results/company/`, read 69 → 26 as the
+observation that prompted the question, not as its answer.
+
 **Being engineered cannot be distinguished from being in a dish without a
 cultured-primary arm.** Cycling rises 62-fold with culture alone (0.26% to 16.1%
 MKI67+ in the same two donors). That is a reproduction, not a finding: the

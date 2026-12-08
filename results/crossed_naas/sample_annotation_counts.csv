@@ -1,0 +1,957 @@
+sample,line,line_repl,protocol,replicate,batch,block,annotation_coarse,annotation_fine,n_cells
+111-H1-D-ORG1,H1,H1,dorsal,ORG1,31,C,choroid plexus,choroid plexus,1
+111-H1-D-ORG1,H1,H1,dorsal,ORG1,31,C,diencephalon lin.,diencephalon lin.,11
+111-H1-D-ORG1,H1,H1,dorsal,ORG1,31,C,dorsal forebrain,dorsal forebrain_UL,1
+111-H1-D-ORG1,H1,H1,dorsal,ORG1,31,C,dorsal forebrain,dorsal forebrain_im,2
+111-H1-D-ORG1,H1,H1,dorsal,ORG1,31,C,dorsal forebrain prog.,dorsal forebrain_IP,4
+111-H1-D-ORG1,H1,H1,dorsal,ORG1,31,C,dorsal forebrain prog.,dorsal forebrain_PC,2
+111-H1-D-ORG1,H1,H1,dorsal,ORG1,31,C,eye,eye_PC,107
+111-H1-D-ORG1,H1,H1,dorsal,ORG1,31,C,eye,eye_cycl,1
+111-H1-D-ORG1,H1,H1,dorsal,ORG1,31,C,eye,eye_ganglion,161
+111-H1-D-ORG1,H1,H1,dorsal,ORG1,31,C,eye,eye_photoreceptors,586
+111-H1-D-ORG1,H1,H1,dorsal,ORG1,31,C,hindbrain,hindbrain,14
+111-H1-D-ORG1,H1,H1,dorsal,ORG1,31,C,midbrain prog.,midbrain_PC,1
+111-H1-D-ORG1,H1,H1,dorsal,ORG1,31,C,midbrain-like,midbrain-like,6
+111-H1-D-ORG1,H1,H1,dorsal,ORG1,31,C,muscle,muscle,1
+111-H1-D-ORG1,H1,H1,dorsal,ORG1,31,C,ventral forebrain,ventral forebrain_CGE LGE,2
+111-H1-D-ORG1,H1,H1,dorsal,ORG1,31,C,ventral forebrain prog.,ventral forebrain_IP,3
+111-H1-D-ORG1,H1,H1,dorsal,ORG1,31,C,ventral forebrain prog.,ventral forebrain_PC,2
+112-H1-D-ORG2,H1,H1,dorsal,ORG2,35,C,diencephalon lin.,diencephalon lin.,14
+112-H1-D-ORG2,H1,H1,dorsal,ORG2,35,C,dorsal forebrain,dorsal forebrain_DL,3
+112-H1-D-ORG2,H1,H1,dorsal,ORG2,35,C,dorsal forebrain,dorsal forebrain_UL,6
+112-H1-D-ORG2,H1,H1,dorsal,ORG2,35,C,dorsal forebrain,dorsal forebrain_im,9
+112-H1-D-ORG2,H1,H1,dorsal,ORG2,35,C,dorsal forebrain prog.,dorsal forebrain_IP,13
+112-H1-D-ORG2,H1,H1,dorsal,ORG2,35,C,dorsal forebrain prog.,dorsal forebrain_PC,6
+112-H1-D-ORG2,H1,H1,dorsal,ORG2,35,C,eye,eye_PC,123
+112-H1-D-ORG2,H1,H1,dorsal,ORG2,35,C,eye,eye_cycl,6
+112-H1-D-ORG2,H1,H1,dorsal,ORG2,35,C,eye,eye_ganglion,245
+112-H1-D-ORG2,H1,H1,dorsal,ORG2,35,C,eye,eye_photoreceptors,756
+112-H1-D-ORG2,H1,H1,dorsal,ORG2,35,C,hindbrain,hindbrain,16
+112-H1-D-ORG2,H1,H1,dorsal,ORG2,35,C,hindbrain prog.,hindbrain_PC,2
+112-H1-D-ORG2,H1,H1,dorsal,ORG2,35,C,midbrain-like,midbrain-like,12
+112-H1-D-ORG2,H1,H1,dorsal,ORG2,35,C,oligo,oligo,1
+112-H1-D-ORG2,H1,H1,dorsal,ORG2,35,C,striatum,striatum,5
+112-H1-D-ORG2,H1,H1,dorsal,ORG2,35,C,ventral forebrain,ventral forebrain_CGE LGE,3
+112-H1-D-ORG2,H1,H1,dorsal,ORG2,35,C,ventral forebrain,ventral forebrain_MGE,1
+112-H1-D-ORG2,H1,H1,dorsal,ORG2,35,C,ventral forebrain prog.,ventral forebrain_IP,8
+112-H1-D-ORG2,H1,H1,dorsal,ORG2,35,C,ventral forebrain prog.,ventral forebrain_PC,6
+112-H1-D-ORG2,H1,H1,dorsal,ORG2,35,C,ventral forebrain prog.,ventral forebrain_cycl,4
+121-H1-V-ORG1,H1,H1,ventral,ORG1,32,C,diencephalon lin.,diencephalon lin.,15
+121-H1-V-ORG1,H1,H1,ventral,ORG1,32,C,eye,eye_ganglion,1
+121-H1-V-ORG1,H1,H1,ventral,ORG1,32,C,hindbrain,hindbrain,1
+121-H1-V-ORG1,H1,H1,ventral,ORG1,32,C,midbrain prog.,midbrain_PC,8
+121-H1-V-ORG1,H1,H1,ventral,ORG1,32,C,midbrain-like,midbrain-like,6
+121-H1-V-ORG1,H1,H1,ventral,ORG1,32,C,muscle,muscle,65
+121-H1-V-ORG1,H1,H1,ventral,ORG1,32,C,muscle,muscle_cycl,133
+121-H1-V-ORG1,H1,H1,ventral,ORG1,32,C,oligo,oligo,27
+121-H1-V-ORG1,H1,H1,ventral,ORG1,32,C,oligo,oligo_PC,13
+121-H1-V-ORG1,H1,H1,ventral,ORG1,32,C,striatum,striatum,36
+121-H1-V-ORG1,H1,H1,ventral,ORG1,32,C,stromal,stromal_fibroblasts,1
+121-H1-V-ORG1,H1,H1,ventral,ORG1,32,C,ventral forebrain,ventral forebrain_CGE LGE,140
+121-H1-V-ORG1,H1,H1,ventral,ORG1,32,C,ventral forebrain,ventral forebrain_MGE,162
+121-H1-V-ORG1,H1,H1,ventral,ORG1,32,C,ventral forebrain prog.,ventral forebrain_IP,52
+121-H1-V-ORG1,H1,H1,ventral,ORG1,32,C,ventral forebrain prog.,ventral forebrain_PC,44
+121-H1-V-ORG1,H1,H1,ventral,ORG1,32,C,ventral forebrain prog.,ventral forebrain_cycl,58
+122-H1-V-ORG2,H1,H1,ventral,ORG2,36,C,diencephalon lin.,diencephalon lin.,19
+122-H1-V-ORG2,H1,H1,ventral,ORG2,36,C,dorsal forebrain,dorsal forebrain_im,1
+122-H1-V-ORG2,H1,H1,ventral,ORG2,36,C,hindbrain prog.,hindbrain_PC,1
+122-H1-V-ORG2,H1,H1,ventral,ORG2,36,C,midbrain prog.,midbrain_PC,19
+122-H1-V-ORG2,H1,H1,ventral,ORG2,36,C,midbrain-like,midbrain-like,10
+122-H1-V-ORG2,H1,H1,ventral,ORG2,36,C,muscle,muscle,37
+122-H1-V-ORG2,H1,H1,ventral,ORG2,36,C,muscle,muscle_cycl,98
+122-H1-V-ORG2,H1,H1,ventral,ORG2,36,C,oligo,oligo,17
+122-H1-V-ORG2,H1,H1,ventral,ORG2,36,C,oligo,oligo_PC,16
+122-H1-V-ORG2,H1,H1,ventral,ORG2,36,C,striatum,striatum,18
+122-H1-V-ORG2,H1,H1,ventral,ORG2,36,C,stromal,stromal_fibroblasts,4
+122-H1-V-ORG2,H1,H1,ventral,ORG2,36,C,ventral forebrain,ventral forebrain_CGE LGE,46
+122-H1-V-ORG2,H1,H1,ventral,ORG2,36,C,ventral forebrain,ventral forebrain_MGE,105
+122-H1-V-ORG2,H1,H1,ventral,ORG2,36,C,ventral forebrain prog.,ventral forebrain_IP,17
+122-H1-V-ORG2,H1,H1,ventral,ORG2,36,C,ventral forebrain prog.,ventral forebrain_PC,17
+122-H1-V-ORG2,H1,H1,ventral,ORG2,36,C,ventral forebrain prog.,ventral forebrain_cycl,3
+131-H1-M-ORG1,H1,H1,midbrain,ORG1,33,C,diencephalon lin.,diencephalon lin.,7
+131-H1-M-ORG1,H1,H1,midbrain,ORG1,33,C,midbrain prog.,midbrain_PC,39
+131-H1-M-ORG1,H1,H1,midbrain,ORG1,33,C,midbrain-like,midbrain-like,2
+131-H1-M-ORG1,H1,H1,midbrain,ORG1,33,C,oligo,oligo,3
+131-H1-M-ORG1,H1,H1,midbrain,ORG1,33,C,oligo,oligo_PC,51
+131-H1-M-ORG1,H1,H1,midbrain,ORG1,33,C,ventral forebrain prog.,ventral forebrain_IP,1
+131-H1-M-ORG1,H1,H1,midbrain,ORG1,33,C,ventral forebrain prog.,ventral forebrain_PC,12
+132-H1-M-ORG2,H1,H1,midbrain,ORG2,37,C,diencephalon lin.,diencephalon lin.,8
+132-H1-M-ORG2,H1,H1,midbrain,ORG2,37,C,midbrain prog.,midbrain_PC,55
+132-H1-M-ORG2,H1,H1,midbrain,ORG2,37,C,midbrain-like,midbrain-like,1
+132-H1-M-ORG2,H1,H1,midbrain,ORG2,37,C,oligo,oligo_PC,28
+132-H1-M-ORG2,H1,H1,midbrain,ORG2,37,C,stromal,stromal_fibroblasts,1
+132-H1-M-ORG2,H1,H1,midbrain,ORG2,37,C,ventral forebrain prog.,ventral forebrain_PC,10
+141-H1-S-ORG1,H1,H1,striatum,ORG1,34,C,diencephalon lin.,diencephalon lin.,12
+141-H1-S-ORG1,H1,H1,striatum,ORG1,34,C,oligo,oligo_PC,1
+141-H1-S-ORG1,H1,H1,striatum,ORG1,34,C,striatum,striatum,38
+141-H1-S-ORG1,H1,H1,striatum,ORG1,34,C,ventral forebrain,ventral forebrain_CGE LGE,70
+141-H1-S-ORG1,H1,H1,striatum,ORG1,34,C,ventral forebrain,ventral forebrain_MGE,854
+141-H1-S-ORG1,H1,H1,striatum,ORG1,34,C,ventral forebrain prog.,ventral forebrain_IP,141
+141-H1-S-ORG1,H1,H1,striatum,ORG1,34,C,ventral forebrain prog.,ventral forebrain_PC,70
+141-H1-S-ORG1,H1,H1,striatum,ORG1,34,C,ventral forebrain prog.,ventral forebrain_cycl,76
+142-H1-S-ORG2,H1,H1,striatum,ORG2,38,C,diencephalon lin.,diencephalon lin.,8
+142-H1-S-ORG2,H1,H1,striatum,ORG2,38,C,dorsal forebrain prog.,dorsal forebrain_PC,2
+142-H1-S-ORG2,H1,H1,striatum,ORG2,38,C,hindbrain,hindbrain,1
+142-H1-S-ORG2,H1,H1,striatum,ORG2,38,C,midbrain-like,midbrain-like,3
+142-H1-S-ORG2,H1,H1,striatum,ORG2,38,C,oligo,oligo,2
+142-H1-S-ORG2,H1,H1,striatum,ORG2,38,C,oligo,oligo_PC,1
+142-H1-S-ORG2,H1,H1,striatum,ORG2,38,C,striatum,striatum,78
+142-H1-S-ORG2,H1,H1,striatum,ORG2,38,C,ventral forebrain,ventral forebrain_CGE LGE,45
+142-H1-S-ORG2,H1,H1,striatum,ORG2,38,C,ventral forebrain,ventral forebrain_MGE,1161
+142-H1-S-ORG2,H1,H1,striatum,ORG2,38,C,ventral forebrain prog.,ventral forebrain_IP,80
+142-H1-S-ORG2,H1,H1,striatum,ORG2,38,C,ventral forebrain prog.,ventral forebrain_PC,83
+142-H1-S-ORG2,H1,H1,striatum,ORG2,38,C,ventral forebrain prog.,ventral forebrain_cycl,99
+211-H9-D-ORG1,H9,H9,dorsal,ORG1,31,C,diencephalon lin.,diencephalon lin.,29
+211-H9-D-ORG1,H9,H9,dorsal,ORG1,31,C,dorsal forebrain,dorsal forebrain_DL,153
+211-H9-D-ORG1,H9,H9,dorsal,ORG1,31,C,dorsal forebrain,dorsal forebrain_UL,60
+211-H9-D-ORG1,H9,H9,dorsal,ORG1,31,C,dorsal forebrain,dorsal forebrain_im,82
+211-H9-D-ORG1,H9,H9,dorsal,ORG1,31,C,dorsal forebrain prog.,dorsal forebrain_IP,46
+211-H9-D-ORG1,H9,H9,dorsal,ORG1,31,C,dorsal forebrain prog.,dorsal forebrain_PC,59
+211-H9-D-ORG1,H9,H9,dorsal,ORG1,31,C,dorsal forebrain prog.,dorsal forebrain_cycl,3
+211-H9-D-ORG1,H9,H9,dorsal,ORG1,31,C,eye,eye_cycl,22
+211-H9-D-ORG1,H9,H9,dorsal,ORG1,31,C,eye,eye_ganglion,1
+211-H9-D-ORG1,H9,H9,dorsal,ORG1,31,C,eye,eye_photoreceptors,4
+211-H9-D-ORG1,H9,H9,dorsal,ORG1,31,C,hindbrain,hindbrain,1
+211-H9-D-ORG1,H9,H9,dorsal,ORG1,31,C,hindbrain prog.,hindbrain_PC,3
+211-H9-D-ORG1,H9,H9,dorsal,ORG1,31,C,midbrain prog.,midbrain_PC,2
+211-H9-D-ORG1,H9,H9,dorsal,ORG1,31,C,midbrain-like,midbrain-like,3
+211-H9-D-ORG1,H9,H9,dorsal,ORG1,31,C,oligo,oligo_PC,1
+211-H9-D-ORG1,H9,H9,dorsal,ORG1,31,C,striatum,striatum,2
+211-H9-D-ORG1,H9,H9,dorsal,ORG1,31,C,stromal,stromal_epithelial,109
+211-H9-D-ORG1,H9,H9,dorsal,ORG1,31,C,stromal,stromal_fibroblasts,8
+211-H9-D-ORG1,H9,H9,dorsal,ORG1,31,C,stromal,stromal_immune,1
+211-H9-D-ORG1,H9,H9,dorsal,ORG1,31,C,ventral forebrain,ventral forebrain_CGE LGE,2
+211-H9-D-ORG1,H9,H9,dorsal,ORG1,31,C,ventral forebrain prog.,ventral forebrain_IP,6
+211-H9-D-ORG1,H9,H9,dorsal,ORG1,31,C,ventral forebrain prog.,ventral forebrain_PC,1
+211-H9-D-ORG1,H9,H9,dorsal,ORG1,31,C,ventral forebrain prog.,ventral forebrain_cycl,2
+212-H9-D-ORG2,H9,H9,dorsal,ORG2,35,C,choroid plexus,choroid plexus,1
+212-H9-D-ORG2,H9,H9,dorsal,ORG2,35,C,diencephalon lin.,diencephalon lin.,50
+212-H9-D-ORG2,H9,H9,dorsal,ORG2,35,C,dorsal forebrain,dorsal forebrain_DL,344
+212-H9-D-ORG2,H9,H9,dorsal,ORG2,35,C,dorsal forebrain,dorsal forebrain_UL,158
+212-H9-D-ORG2,H9,H9,dorsal,ORG2,35,C,dorsal forebrain,dorsal forebrain_im,189
+212-H9-D-ORG2,H9,H9,dorsal,ORG2,35,C,dorsal forebrain prog.,dorsal forebrain_IP,176
+212-H9-D-ORG2,H9,H9,dorsal,ORG2,35,C,dorsal forebrain prog.,dorsal forebrain_PC,470
+212-H9-D-ORG2,H9,H9,dorsal,ORG2,35,C,dorsal forebrain prog.,dorsal forebrain_cycl,43
+212-H9-D-ORG2,H9,H9,dorsal,ORG2,35,C,eye,eye_cycl,34
+212-H9-D-ORG2,H9,H9,dorsal,ORG2,35,C,eye,eye_photoreceptors,5
+212-H9-D-ORG2,H9,H9,dorsal,ORG2,35,C,hindbrain prog.,hindbrain_PC,6
+212-H9-D-ORG2,H9,H9,dorsal,ORG2,35,C,muscle,muscle,10
+212-H9-D-ORG2,H9,H9,dorsal,ORG2,35,C,striatum,striatum,2
+212-H9-D-ORG2,H9,H9,dorsal,ORG2,35,C,stromal,stromal_fibroblasts,11
+212-H9-D-ORG2,H9,H9,dorsal,ORG2,35,C,ventral forebrain,ventral forebrain_CGE LGE,4
+212-H9-D-ORG2,H9,H9,dorsal,ORG2,35,C,ventral forebrain,ventral forebrain_MGE,1
+212-H9-D-ORG2,H9,H9,dorsal,ORG2,35,C,ventral forebrain prog.,ventral forebrain_PC,1
+212-H9-D-ORG2,H9,H9,dorsal,ORG2,35,C,ventral forebrain prog.,ventral forebrain_cycl,1
+231-H9-M-ORG1,H9,H9,midbrain,ORG1,33,C,diencephalon lin.,diencephalon lin.,9
+231-H9-M-ORG1,H9,H9,midbrain,ORG1,33,C,midbrain prog.,midbrain_PC,82
+231-H9-M-ORG1,H9,H9,midbrain,ORG1,33,C,midbrain-like,midbrain-like,2
+231-H9-M-ORG1,H9,H9,midbrain,ORG1,33,C,oligo,oligo,1
+231-H9-M-ORG1,H9,H9,midbrain,ORG1,33,C,oligo,oligo_PC,30
+231-H9-M-ORG1,H9,H9,midbrain,ORG1,33,C,stromal,stromal_fibroblasts,1
+231-H9-M-ORG1,H9,H9,midbrain,ORG1,33,C,ventral forebrain prog.,ventral forebrain_IP,1
+231-H9-M-ORG1,H9,H9,midbrain,ORG1,33,C,ventral forebrain prog.,ventral forebrain_PC,9
+231-H9-M-ORG1,H9,H9,midbrain,ORG1,33,C,ventral forebrain prog.,ventral forebrain_cycl,2
+232-H9-M-ORG2,H9,H9,midbrain,ORG2,37,C,choroid plexus,choroid plexus,2
+232-H9-M-ORG2,H9,H9,midbrain,ORG2,37,C,diencephalon lin.,diencephalon lin.,14
+232-H9-M-ORG2,H9,H9,midbrain,ORG2,37,C,hindbrain,hindbrain,2
+232-H9-M-ORG2,H9,H9,midbrain,ORG2,37,C,midbrain prog.,midbrain_PC,132
+232-H9-M-ORG2,H9,H9,midbrain,ORG2,37,C,midbrain-like,midbrain-like,4
+232-H9-M-ORG2,H9,H9,midbrain,ORG2,37,C,oligo,oligo_PC,11
+232-H9-M-ORG2,H9,H9,midbrain,ORG2,37,C,ventral forebrain,ventral forebrain_MGE,1
+232-H9-M-ORG2,H9,H9,midbrain,ORG2,37,C,ventral forebrain prog.,ventral forebrain_IP,1
+232-H9-M-ORG2,H9,H9,midbrain,ORG2,37,C,ventral forebrain prog.,ventral forebrain_PC,24
+241-H9-S-ORG1,H9,H9,striatum,ORG1,34,C,diencephalon lin.,diencephalon lin.,27
+241-H9-S-ORG1,H9,H9,striatum,ORG1,34,C,dorsal forebrain prog.,dorsal forebrain_PC,2
+241-H9-S-ORG1,H9,H9,striatum,ORG1,34,C,midbrain-like,midbrain-like,26
+241-H9-S-ORG1,H9,H9,striatum,ORG1,34,C,striatum,striatum,297
+241-H9-S-ORG1,H9,H9,striatum,ORG1,34,C,ventral forebrain,ventral forebrain_CGE LGE,249
+241-H9-S-ORG1,H9,H9,striatum,ORG1,34,C,ventral forebrain,ventral forebrain_MGE,219
+241-H9-S-ORG1,H9,H9,striatum,ORG1,34,C,ventral forebrain prog.,ventral forebrain_IP,237
+241-H9-S-ORG1,H9,H9,striatum,ORG1,34,C,ventral forebrain prog.,ventral forebrain_PC,80
+241-H9-S-ORG1,H9,H9,striatum,ORG1,34,C,ventral forebrain prog.,ventral forebrain_cycl,149
+242-H9-S-ORG2,H9,H9,striatum,ORG2,38,C,choroid plexus,choroid plexus,1
+242-H9-S-ORG2,H9,H9,striatum,ORG2,38,C,diencephalon lin.,diencephalon lin.,43
+242-H9-S-ORG2,H9,H9,striatum,ORG2,38,C,dorsal forebrain,dorsal forebrain_im,3
+242-H9-S-ORG2,H9,H9,striatum,ORG2,38,C,dorsal forebrain prog.,dorsal forebrain_PC,5
+242-H9-S-ORG2,H9,H9,striatum,ORG2,38,C,hindbrain prog.,hindbrain_PC,1
+242-H9-S-ORG2,H9,H9,striatum,ORG2,38,C,midbrain-like,midbrain-like,17
+242-H9-S-ORG2,H9,H9,striatum,ORG2,38,C,oligo,oligo,1
+242-H9-S-ORG2,H9,H9,striatum,ORG2,38,C,striatum,striatum,409
+242-H9-S-ORG2,H9,H9,striatum,ORG2,38,C,ventral forebrain,ventral forebrain_CGE LGE,385
+242-H9-S-ORG2,H9,H9,striatum,ORG2,38,C,ventral forebrain,ventral forebrain_MGE,363
+242-H9-S-ORG2,H9,H9,striatum,ORG2,38,C,ventral forebrain prog.,ventral forebrain_IP,150
+242-H9-S-ORG2,H9,H9,striatum,ORG2,38,C,ventral forebrain prog.,ventral forebrain_PC,42
+242-H9-S-ORG2,H9,H9,striatum,ORG2,38,C,ventral forebrain prog.,ventral forebrain_cycl,129
+311-ROZH_5-D-ORG1,ROZH_5,ROZH_5,dorsal,ORG1,31,C,choroid plexus,choroid plexus,121
+311-ROZH_5-D-ORG1,ROZH_5,ROZH_5,dorsal,ORG1,31,C,diencephalon lin.,diencephalon lin.,19
+311-ROZH_5-D-ORG1,ROZH_5,ROZH_5,dorsal,ORG1,31,C,dorsal forebrain,dorsal forebrain_DL,101
+311-ROZH_5-D-ORG1,ROZH_5,ROZH_5,dorsal,ORG1,31,C,dorsal forebrain,dorsal forebrain_UL,75
+311-ROZH_5-D-ORG1,ROZH_5,ROZH_5,dorsal,ORG1,31,C,dorsal forebrain,dorsal forebrain_im,215
+311-ROZH_5-D-ORG1,ROZH_5,ROZH_5,dorsal,ORG1,31,C,dorsal forebrain prog.,dorsal forebrain_IP,87
+311-ROZH_5-D-ORG1,ROZH_5,ROZH_5,dorsal,ORG1,31,C,dorsal forebrain prog.,dorsal forebrain_PC,109
+311-ROZH_5-D-ORG1,ROZH_5,ROZH_5,dorsal,ORG1,31,C,dorsal forebrain prog.,dorsal forebrain_cycl,7
+311-ROZH_5-D-ORG1,ROZH_5,ROZH_5,dorsal,ORG1,31,C,eye,eye_cycl,21
+311-ROZH_5-D-ORG1,ROZH_5,ROZH_5,dorsal,ORG1,31,C,eye,eye_photoreceptors,6
+311-ROZH_5-D-ORG1,ROZH_5,ROZH_5,dorsal,ORG1,31,C,hindbrain prog.,hindbrain_PC,1
+311-ROZH_5-D-ORG1,ROZH_5,ROZH_5,dorsal,ORG1,31,C,midbrain-like,midbrain-like,3
+311-ROZH_5-D-ORG1,ROZH_5,ROZH_5,dorsal,ORG1,31,C,muscle,muscle,1
+311-ROZH_5-D-ORG1,ROZH_5,ROZH_5,dorsal,ORG1,31,C,striatum,striatum,1
+311-ROZH_5-D-ORG1,ROZH_5,ROZH_5,dorsal,ORG1,31,C,stromal,stromal_epithelial,1
+311-ROZH_5-D-ORG1,ROZH_5,ROZH_5,dorsal,ORG1,31,C,stromal,stromal_fibroblasts,1
+311-ROZH_5-D-ORG1,ROZH_5,ROZH_5,dorsal,ORG1,31,C,ventral forebrain prog.,ventral forebrain_PC,1
+312-ROZH_5-D-ORG2,ROZH_5,ROZH_5,dorsal,ORG2,35,C,choroid plexus,choroid plexus,40
+312-ROZH_5-D-ORG2,ROZH_5,ROZH_5,dorsal,ORG2,35,C,diencephalon lin.,diencephalon lin.,49
+312-ROZH_5-D-ORG2,ROZH_5,ROZH_5,dorsal,ORG2,35,C,dorsal forebrain,dorsal forebrain_DL,163
+312-ROZH_5-D-ORG2,ROZH_5,ROZH_5,dorsal,ORG2,35,C,dorsal forebrain,dorsal forebrain_UL,167
+312-ROZH_5-D-ORG2,ROZH_5,ROZH_5,dorsal,ORG2,35,C,dorsal forebrain,dorsal forebrain_im,308
+312-ROZH_5-D-ORG2,ROZH_5,ROZH_5,dorsal,ORG2,35,C,dorsal forebrain prog.,dorsal forebrain_IP,178
+312-ROZH_5-D-ORG2,ROZH_5,ROZH_5,dorsal,ORG2,35,C,dorsal forebrain prog.,dorsal forebrain_PC,166
+312-ROZH_5-D-ORG2,ROZH_5,ROZH_5,dorsal,ORG2,35,C,dorsal forebrain prog.,dorsal forebrain_cycl,4
+312-ROZH_5-D-ORG2,ROZH_5,ROZH_5,dorsal,ORG2,35,C,eye,eye_PC,30
+312-ROZH_5-D-ORG2,ROZH_5,ROZH_5,dorsal,ORG2,35,C,eye,eye_cycl,29
+312-ROZH_5-D-ORG2,ROZH_5,ROZH_5,dorsal,ORG2,35,C,eye,eye_ganglion,27
+312-ROZH_5-D-ORG2,ROZH_5,ROZH_5,dorsal,ORG2,35,C,eye,eye_photoreceptors,195
+312-ROZH_5-D-ORG2,ROZH_5,ROZH_5,dorsal,ORG2,35,C,hindbrain,hindbrain,34
+312-ROZH_5-D-ORG2,ROZH_5,ROZH_5,dorsal,ORG2,35,C,hindbrain prog.,hindbrain_PC,2
+312-ROZH_5-D-ORG2,ROZH_5,ROZH_5,dorsal,ORG2,35,C,midbrain-like,midbrain-like,12
+312-ROZH_5-D-ORG2,ROZH_5,ROZH_5,dorsal,ORG2,35,C,stromal,stromal_fibroblasts,4
+312-ROZH_5-D-ORG2,ROZH_5,ROZH_5,dorsal,ORG2,35,C,ventral forebrain prog.,ventral forebrain_IP,1
+312-ROZH_5-D-ORG2,ROZH_5,ROZH_5,dorsal,ORG2,35,C,ventral forebrain prog.,ventral forebrain_PC,5
+312-ROZH_5-D-ORG2,ROZH_5,ROZH_5,dorsal,ORG2,35,C,ventral forebrain prog.,ventral forebrain_cycl,1
+321-ROZH_5-V-ORG1,ROZH_5,ROZH_5,ventral,ORG1,32,C,choroid plexus,choroid plexus,2
+321-ROZH_5-V-ORG1,ROZH_5,ROZH_5,ventral,ORG1,32,C,diencephalon lin.,diencephalon lin.,45
+321-ROZH_5-V-ORG1,ROZH_5,ROZH_5,ventral,ORG1,32,C,dorsal forebrain,dorsal forebrain_DL,1
+321-ROZH_5-V-ORG1,ROZH_5,ROZH_5,ventral,ORG1,32,C,dorsal forebrain prog.,dorsal forebrain_PC,5
+321-ROZH_5-V-ORG1,ROZH_5,ROZH_5,ventral,ORG1,32,C,dorsal forebrain prog.,dorsal forebrain_cycl,3
+321-ROZH_5-V-ORG1,ROZH_5,ROZH_5,ventral,ORG1,32,C,eye,eye_photoreceptors,3
+321-ROZH_5-V-ORG1,ROZH_5,ROZH_5,ventral,ORG1,32,C,hindbrain,hindbrain,4
+321-ROZH_5-V-ORG1,ROZH_5,ROZH_5,ventral,ORG1,32,C,hindbrain prog.,hindbrain_PC,1
+321-ROZH_5-V-ORG1,ROZH_5,ROZH_5,ventral,ORG1,32,C,midbrain prog.,midbrain_PC,16
+321-ROZH_5-V-ORG1,ROZH_5,ROZH_5,ventral,ORG1,32,C,midbrain-like,midbrain-like,33
+321-ROZH_5-V-ORG1,ROZH_5,ROZH_5,ventral,ORG1,32,C,muscle,muscle,3
+321-ROZH_5-V-ORG1,ROZH_5,ROZH_5,ventral,ORG1,32,C,oligo,oligo,16
+321-ROZH_5-V-ORG1,ROZH_5,ROZH_5,ventral,ORG1,32,C,oligo,oligo_PC,8
+321-ROZH_5-V-ORG1,ROZH_5,ROZH_5,ventral,ORG1,32,C,striatum,striatum,54
+321-ROZH_5-V-ORG1,ROZH_5,ROZH_5,ventral,ORG1,32,C,stromal,stromal_fibroblasts,185
+321-ROZH_5-V-ORG1,ROZH_5,ROZH_5,ventral,ORG1,32,C,stromal,stromal_immune,4
+321-ROZH_5-V-ORG1,ROZH_5,ROZH_5,ventral,ORG1,32,C,ventral forebrain,ventral forebrain_CGE LGE,211
+321-ROZH_5-V-ORG1,ROZH_5,ROZH_5,ventral,ORG1,32,C,ventral forebrain,ventral forebrain_MGE,100
+321-ROZH_5-V-ORG1,ROZH_5,ROZH_5,ventral,ORG1,32,C,ventral forebrain prog.,ventral forebrain_IP,256
+321-ROZH_5-V-ORG1,ROZH_5,ROZH_5,ventral,ORG1,32,C,ventral forebrain prog.,ventral forebrain_PC,86
+321-ROZH_5-V-ORG1,ROZH_5,ROZH_5,ventral,ORG1,32,C,ventral forebrain prog.,ventral forebrain_cycl,116
+322-ROZH_5-V-ORG2,ROZH_5,ROZH_5,ventral,ORG2,36,C,diencephalon lin.,diencephalon lin.,74
+322-ROZH_5-V-ORG2,ROZH_5,ROZH_5,ventral,ORG2,36,C,dorsal forebrain,dorsal forebrain_DL,1
+322-ROZH_5-V-ORG2,ROZH_5,ROZH_5,ventral,ORG2,36,C,dorsal forebrain,dorsal forebrain_im,1
+322-ROZH_5-V-ORG2,ROZH_5,ROZH_5,ventral,ORG2,36,C,hindbrain,hindbrain,2
+322-ROZH_5-V-ORG2,ROZH_5,ROZH_5,ventral,ORG2,36,C,hindbrain prog.,hindbrain_PC,2
+322-ROZH_5-V-ORG2,ROZH_5,ROZH_5,ventral,ORG2,36,C,midbrain prog.,midbrain_PC,47
+322-ROZH_5-V-ORG2,ROZH_5,ROZH_5,ventral,ORG2,36,C,midbrain-like,midbrain-like,36
+322-ROZH_5-V-ORG2,ROZH_5,ROZH_5,ventral,ORG2,36,C,muscle,muscle,1
+322-ROZH_5-V-ORG2,ROZH_5,ROZH_5,ventral,ORG2,36,C,muscle,muscle_cycl,1
+322-ROZH_5-V-ORG2,ROZH_5,ROZH_5,ventral,ORG2,36,C,oligo,oligo,22
+322-ROZH_5-V-ORG2,ROZH_5,ROZH_5,ventral,ORG2,36,C,oligo,oligo_PC,14
+322-ROZH_5-V-ORG2,ROZH_5,ROZH_5,ventral,ORG2,36,C,striatum,striatum,43
+322-ROZH_5-V-ORG2,ROZH_5,ROZH_5,ventral,ORG2,36,C,stromal,stromal_epithelial,5
+322-ROZH_5-V-ORG2,ROZH_5,ROZH_5,ventral,ORG2,36,C,stromal,stromal_fibroblasts,13
+322-ROZH_5-V-ORG2,ROZH_5,ROZH_5,ventral,ORG2,36,C,stromal,stromal_immune,25
+322-ROZH_5-V-ORG2,ROZH_5,ROZH_5,ventral,ORG2,36,C,ventral forebrain,ventral forebrain_CGE LGE,209
+322-ROZH_5-V-ORG2,ROZH_5,ROZH_5,ventral,ORG2,36,C,ventral forebrain,ventral forebrain_MGE,188
+322-ROZH_5-V-ORG2,ROZH_5,ROZH_5,ventral,ORG2,36,C,ventral forebrain prog.,ventral forebrain_IP,27
+322-ROZH_5-V-ORG2,ROZH_5,ROZH_5,ventral,ORG2,36,C,ventral forebrain prog.,ventral forebrain_PC,81
+322-ROZH_5-V-ORG2,ROZH_5,ROZH_5,ventral,ORG2,36,C,ventral forebrain prog.,ventral forebrain_cycl,5
+331-ROZH_5-M-ORG1,ROZH_5,ROZH_5,midbrain,ORG1,33,C,diencephalon lin.,diencephalon lin.,13
+331-ROZH_5-M-ORG1,ROZH_5,ROZH_5,midbrain,ORG1,33,C,midbrain prog.,midbrain_PC,30
+331-ROZH_5-M-ORG1,ROZH_5,ROZH_5,midbrain,ORG1,33,C,midbrain-like,midbrain-like,7
+331-ROZH_5-M-ORG1,ROZH_5,ROZH_5,midbrain,ORG1,33,C,ventral forebrain prog.,ventral forebrain_PC,5
+332-ROZH_5-M-ORG2,ROZH_5,ROZH_5,midbrain,ORG2,37,C,diencephalon lin.,diencephalon lin.,8
+332-ROZH_5-M-ORG2,ROZH_5,ROZH_5,midbrain,ORG2,37,C,hindbrain,hindbrain,1
+332-ROZH_5-M-ORG2,ROZH_5,ROZH_5,midbrain,ORG2,37,C,midbrain prog.,midbrain_PC,28
+332-ROZH_5-M-ORG2,ROZH_5,ROZH_5,midbrain,ORG2,37,C,midbrain-like,midbrain-like,8
+332-ROZH_5-M-ORG2,ROZH_5,ROZH_5,midbrain,ORG2,37,C,oligo,oligo_PC,2
+332-ROZH_5-M-ORG2,ROZH_5,ROZH_5,midbrain,ORG2,37,C,ventral forebrain prog.,ventral forebrain_PC,6
+341-ROZH_5-S-ORG1,ROZH_5,ROZH_5,striatum,ORG1,34,C,diencephalon lin.,diencephalon lin.,34
+341-ROZH_5-S-ORG1,ROZH_5,ROZH_5,striatum,ORG1,34,C,dorsal forebrain,dorsal forebrain_DL,141
+341-ROZH_5-S-ORG1,ROZH_5,ROZH_5,striatum,ORG1,34,C,dorsal forebrain,dorsal forebrain_UL,163
+341-ROZH_5-S-ORG1,ROZH_5,ROZH_5,striatum,ORG1,34,C,dorsal forebrain,dorsal forebrain_im,147
+341-ROZH_5-S-ORG1,ROZH_5,ROZH_5,striatum,ORG1,34,C,dorsal forebrain prog.,dorsal forebrain_IP,148
+341-ROZH_5-S-ORG1,ROZH_5,ROZH_5,striatum,ORG1,34,C,dorsal forebrain prog.,dorsal forebrain_PC,275
+341-ROZH_5-S-ORG1,ROZH_5,ROZH_5,striatum,ORG1,34,C,dorsal forebrain prog.,dorsal forebrain_cycl,39
+341-ROZH_5-S-ORG1,ROZH_5,ROZH_5,striatum,ORG1,34,C,hindbrain,hindbrain,7
+341-ROZH_5-S-ORG1,ROZH_5,ROZH_5,striatum,ORG1,34,C,hindbrain prog.,hindbrain_PC,4
+341-ROZH_5-S-ORG1,ROZH_5,ROZH_5,striatum,ORG1,34,C,midbrain prog.,midbrain_PC,1
+341-ROZH_5-S-ORG1,ROZH_5,ROZH_5,striatum,ORG1,34,C,midbrain-like,midbrain-like,4
+341-ROZH_5-S-ORG1,ROZH_5,ROZH_5,striatum,ORG1,34,C,muscle,muscle,44
+341-ROZH_5-S-ORG1,ROZH_5,ROZH_5,striatum,ORG1,34,C,muscle,muscle_cycl,4
+341-ROZH_5-S-ORG1,ROZH_5,ROZH_5,striatum,ORG1,34,C,striatum,striatum,28
+341-ROZH_5-S-ORG1,ROZH_5,ROZH_5,striatum,ORG1,34,C,stromal,stromal_fibroblasts,5
+341-ROZH_5-S-ORG1,ROZH_5,ROZH_5,striatum,ORG1,34,C,ventral forebrain,ventral forebrain_CGE LGE,75
+341-ROZH_5-S-ORG1,ROZH_5,ROZH_5,striatum,ORG1,34,C,ventral forebrain,ventral forebrain_MGE,7
+341-ROZH_5-S-ORG1,ROZH_5,ROZH_5,striatum,ORG1,34,C,ventral forebrain prog.,ventral forebrain_IP,13
+341-ROZH_5-S-ORG1,ROZH_5,ROZH_5,striatum,ORG1,34,C,ventral forebrain prog.,ventral forebrain_PC,4
+341-ROZH_5-S-ORG1,ROZH_5,ROZH_5,striatum,ORG1,34,C,ventral forebrain prog.,ventral forebrain_cycl,4
+342-ROZH_5-S-ORG2,ROZH_5,ROZH_5,striatum,ORG2,38,C,choroid plexus,choroid plexus,24
+342-ROZH_5-S-ORG2,ROZH_5,ROZH_5,striatum,ORG2,38,C,diencephalon lin.,diencephalon lin.,28
+342-ROZH_5-S-ORG2,ROZH_5,ROZH_5,striatum,ORG2,38,C,dorsal forebrain,dorsal forebrain_DL,107
+342-ROZH_5-S-ORG2,ROZH_5,ROZH_5,striatum,ORG2,38,C,dorsal forebrain,dorsal forebrain_UL,73
+342-ROZH_5-S-ORG2,ROZH_5,ROZH_5,striatum,ORG2,38,C,dorsal forebrain,dorsal forebrain_im,90
+342-ROZH_5-S-ORG2,ROZH_5,ROZH_5,striatum,ORG2,38,C,dorsal forebrain prog.,dorsal forebrain_IP,106
+342-ROZH_5-S-ORG2,ROZH_5,ROZH_5,striatum,ORG2,38,C,dorsal forebrain prog.,dorsal forebrain_PC,204
+342-ROZH_5-S-ORG2,ROZH_5,ROZH_5,striatum,ORG2,38,C,dorsal forebrain prog.,dorsal forebrain_cycl,35
+342-ROZH_5-S-ORG2,ROZH_5,ROZH_5,striatum,ORG2,38,C,hindbrain,hindbrain,22
+342-ROZH_5-S-ORG2,ROZH_5,ROZH_5,striatum,ORG2,38,C,hindbrain prog.,hindbrain_PC,106
+342-ROZH_5-S-ORG2,ROZH_5,ROZH_5,striatum,ORG2,38,C,midbrain prog.,midbrain_PC,2
+342-ROZH_5-S-ORG2,ROZH_5,ROZH_5,striatum,ORG2,38,C,midbrain-like,midbrain-like,10
+342-ROZH_5-S-ORG2,ROZH_5,ROZH_5,striatum,ORG2,38,C,muscle,muscle,25
+342-ROZH_5-S-ORG2,ROZH_5,ROZH_5,striatum,ORG2,38,C,striatum,striatum,118
+342-ROZH_5-S-ORG2,ROZH_5,ROZH_5,striatum,ORG2,38,C,stromal,stromal_fibroblasts,2
+342-ROZH_5-S-ORG2,ROZH_5,ROZH_5,striatum,ORG2,38,C,ventral forebrain,ventral forebrain_CGE LGE,254
+342-ROZH_5-S-ORG2,ROZH_5,ROZH_5,striatum,ORG2,38,C,ventral forebrain,ventral forebrain_MGE,7
+342-ROZH_5-S-ORG2,ROZH_5,ROZH_5,striatum,ORG2,38,C,ventral forebrain prog.,ventral forebrain_IP,58
+342-ROZH_5-S-ORG2,ROZH_5,ROZH_5,striatum,ORG2,38,C,ventral forebrain prog.,ventral forebrain_PC,16
+342-ROZH_5-S-ORG2,ROZH_5,ROZH_5,striatum,ORG2,38,C,ventral forebrain prog.,ventral forebrain_cycl,26
+411-XUJA_2-D-ORG1,XUJA_2,XUJA_2,dorsal,ORG1,31,C,choroid plexus,choroid plexus,12
+411-XUJA_2-D-ORG1,XUJA_2,XUJA_2,dorsal,ORG1,31,C,diencephalon lin.,diencephalon lin.,20
+411-XUJA_2-D-ORG1,XUJA_2,XUJA_2,dorsal,ORG1,31,C,eye,eye_ganglion,1
+411-XUJA_2-D-ORG1,XUJA_2,XUJA_2,dorsal,ORG1,31,C,eye,eye_photoreceptors,1
+411-XUJA_2-D-ORG1,XUJA_2,XUJA_2,dorsal,ORG1,31,C,hindbrain,hindbrain,51
+411-XUJA_2-D-ORG1,XUJA_2,XUJA_2,dorsal,ORG1,31,C,hindbrain prog.,hindbrain_PC,206
+411-XUJA_2-D-ORG1,XUJA_2,XUJA_2,dorsal,ORG1,31,C,midbrain prog.,midbrain_PC,1
+411-XUJA_2-D-ORG1,XUJA_2,XUJA_2,dorsal,ORG1,31,C,midbrain-like,midbrain-like,11
+411-XUJA_2-D-ORG1,XUJA_2,XUJA_2,dorsal,ORG1,31,C,muscle,muscle,183
+411-XUJA_2-D-ORG1,XUJA_2,XUJA_2,dorsal,ORG1,31,C,oligo,oligo_PC,1
+411-XUJA_2-D-ORG1,XUJA_2,XUJA_2,dorsal,ORG1,31,C,stromal,stromal_fibroblasts,118
+411-XUJA_2-D-ORG1,XUJA_2,XUJA_2,dorsal,ORG1,31,C,ventral forebrain prog.,ventral forebrain_IP,1
+411-XUJA_2-D-ORG1,XUJA_2,XUJA_2,dorsal,ORG1,31,C,ventral forebrain prog.,ventral forebrain_PC,4
+412-XUJA_2-D-ORG2,XUJA_2,XUJA_2,dorsal,ORG2,35,C,choroid plexus,choroid plexus,38
+412-XUJA_2-D-ORG2,XUJA_2,XUJA_2,dorsal,ORG2,35,C,diencephalon lin.,diencephalon lin.,19
+412-XUJA_2-D-ORG2,XUJA_2,XUJA_2,dorsal,ORG2,35,C,dorsal forebrain,dorsal forebrain_im,2
+412-XUJA_2-D-ORG2,XUJA_2,XUJA_2,dorsal,ORG2,35,C,eye,eye_PC,1
+412-XUJA_2-D-ORG2,XUJA_2,XUJA_2,dorsal,ORG2,35,C,eye,eye_cycl,2
+412-XUJA_2-D-ORG2,XUJA_2,XUJA_2,dorsal,ORG2,35,C,eye,eye_photoreceptors,75
+412-XUJA_2-D-ORG2,XUJA_2,XUJA_2,dorsal,ORG2,35,C,hindbrain,hindbrain,374
+412-XUJA_2-D-ORG2,XUJA_2,XUJA_2,dorsal,ORG2,35,C,hindbrain prog.,hindbrain_PC,457
+412-XUJA_2-D-ORG2,XUJA_2,XUJA_2,dorsal,ORG2,35,C,midbrain-like,midbrain-like,48
+412-XUJA_2-D-ORG2,XUJA_2,XUJA_2,dorsal,ORG2,35,C,muscle,muscle,31
+412-XUJA_2-D-ORG2,XUJA_2,XUJA_2,dorsal,ORG2,35,C,striatum,striatum,1
+412-XUJA_2-D-ORG2,XUJA_2,XUJA_2,dorsal,ORG2,35,C,stromal,stromal_fibroblasts,5
+412-XUJA_2-D-ORG2,XUJA_2,XUJA_2,dorsal,ORG2,35,C,ventral forebrain,ventral forebrain_MGE,5
+412-XUJA_2-D-ORG2,XUJA_2,XUJA_2,dorsal,ORG2,35,C,ventral forebrain prog.,ventral forebrain_PC,6
+412-XUJA_2-D-ORG2,XUJA_2,XUJA_2,dorsal,ORG2,35,C,ventral forebrain prog.,ventral forebrain_cycl,8
+421-XUJA_2-V-ORG1,XUJA_2,XUJA_2,ventral,ORG1,32,C,choroid plexus,choroid plexus,89
+421-XUJA_2-V-ORG1,XUJA_2,XUJA_2,ventral,ORG1,32,C,diencephalon lin.,diencephalon lin.,31
+421-XUJA_2-V-ORG1,XUJA_2,XUJA_2,ventral,ORG1,32,C,hindbrain,hindbrain,27
+421-XUJA_2-V-ORG1,XUJA_2,XUJA_2,ventral,ORG1,32,C,hindbrain prog.,hindbrain_PC,55
+421-XUJA_2-V-ORG1,XUJA_2,XUJA_2,ventral,ORG1,32,C,midbrain prog.,midbrain_PC,13
+421-XUJA_2-V-ORG1,XUJA_2,XUJA_2,ventral,ORG1,32,C,midbrain-like,midbrain-like,55
+421-XUJA_2-V-ORG1,XUJA_2,XUJA_2,ventral,ORG1,32,C,muscle,muscle,3
+421-XUJA_2-V-ORG1,XUJA_2,XUJA_2,ventral,ORG1,32,C,stromal,stromal_fibroblasts,301
+421-XUJA_2-V-ORG1,XUJA_2,XUJA_2,ventral,ORG1,32,C,ventral forebrain prog.,ventral forebrain_IP,6
+421-XUJA_2-V-ORG1,XUJA_2,XUJA_2,ventral,ORG1,32,C,ventral forebrain prog.,ventral forebrain_PC,15
+421-XUJA_2-V-ORG1,XUJA_2,XUJA_2,ventral,ORG1,32,C,ventral forebrain prog.,ventral forebrain_cycl,2
+422-XUJA_2-V-ORG2,XUJA_2,XUJA_2,ventral,ORG2,36,C,choroid plexus,choroid plexus,32
+422-XUJA_2-V-ORG2,XUJA_2,XUJA_2,ventral,ORG2,36,C,diencephalon lin.,diencephalon lin.,8
+422-XUJA_2-V-ORG2,XUJA_2,XUJA_2,ventral,ORG2,36,C,hindbrain prog.,hindbrain_PC,2
+422-XUJA_2-V-ORG2,XUJA_2,XUJA_2,ventral,ORG2,36,C,midbrain prog.,midbrain_PC,6
+422-XUJA_2-V-ORG2,XUJA_2,XUJA_2,ventral,ORG2,36,C,midbrain-like,midbrain-like,21
+422-XUJA_2-V-ORG2,XUJA_2,XUJA_2,ventral,ORG2,36,C,stromal,stromal_epithelial,1
+422-XUJA_2-V-ORG2,XUJA_2,XUJA_2,ventral,ORG2,36,C,stromal,stromal_fibroblasts,334
+422-XUJA_2-V-ORG2,XUJA_2,XUJA_2,ventral,ORG2,36,C,ventral forebrain prog.,ventral forebrain_PC,5
+422-XUJA_2-V-ORG2,XUJA_2,XUJA_2,ventral,ORG2,36,C,ventral forebrain prog.,ventral forebrain_cycl,1
+431-XUJA_2-M-ORG1,XUJA_2,XUJA_2,midbrain,ORG1,33,C,diencephalon lin.,diencephalon lin.,15
+431-XUJA_2-M-ORG1,XUJA_2,XUJA_2,midbrain,ORG1,33,C,midbrain prog.,midbrain_PC,56
+431-XUJA_2-M-ORG1,XUJA_2,XUJA_2,midbrain,ORG1,33,C,midbrain-like,midbrain-like,5
+431-XUJA_2-M-ORG1,XUJA_2,XUJA_2,midbrain,ORG1,33,C,ventral forebrain prog.,ventral forebrain_PC,2
+432-XUJA_2-M-ORG2,XUJA_2,XUJA_2,midbrain,ORG2,37,C,diencephalon lin.,diencephalon lin.,11
+432-XUJA_2-M-ORG2,XUJA_2,XUJA_2,midbrain,ORG2,37,C,midbrain prog.,midbrain_PC,26
+432-XUJA_2-M-ORG2,XUJA_2,XUJA_2,midbrain,ORG2,37,C,midbrain-like,midbrain-like,2
+432-XUJA_2-M-ORG2,XUJA_2,XUJA_2,midbrain,ORG2,37,C,ventral forebrain prog.,ventral forebrain_PC,10
+441-XUJA_2-S-ORG1,XUJA_2,XUJA_2,striatum,ORG1,34,C,choroid plexus,choroid plexus,12
+441-XUJA_2-S-ORG1,XUJA_2,XUJA_2,striatum,ORG1,34,C,diencephalon lin.,diencephalon lin.,29
+441-XUJA_2-S-ORG1,XUJA_2,XUJA_2,striatum,ORG1,34,C,dorsal forebrain,dorsal forebrain_DL,194
+441-XUJA_2-S-ORG1,XUJA_2,XUJA_2,striatum,ORG1,34,C,dorsal forebrain,dorsal forebrain_UL,18
+441-XUJA_2-S-ORG1,XUJA_2,XUJA_2,striatum,ORG1,34,C,dorsal forebrain,dorsal forebrain_im,196
+441-XUJA_2-S-ORG1,XUJA_2,XUJA_2,striatum,ORG1,34,C,dorsal forebrain prog.,dorsal forebrain_IP,127
+441-XUJA_2-S-ORG1,XUJA_2,XUJA_2,striatum,ORG1,34,C,dorsal forebrain prog.,dorsal forebrain_PC,296
+441-XUJA_2-S-ORG1,XUJA_2,XUJA_2,striatum,ORG1,34,C,dorsal forebrain prog.,dorsal forebrain_cycl,16
+441-XUJA_2-S-ORG1,XUJA_2,XUJA_2,striatum,ORG1,34,C,eye,eye_ganglion,1
+441-XUJA_2-S-ORG1,XUJA_2,XUJA_2,striatum,ORG1,34,C,eye,eye_photoreceptors,6
+441-XUJA_2-S-ORG1,XUJA_2,XUJA_2,striatum,ORG1,34,C,hindbrain,hindbrain,32
+441-XUJA_2-S-ORG1,XUJA_2,XUJA_2,striatum,ORG1,34,C,hindbrain prog.,hindbrain_PC,23
+441-XUJA_2-S-ORG1,XUJA_2,XUJA_2,striatum,ORG1,34,C,midbrain prog.,midbrain_PC,7
+441-XUJA_2-S-ORG1,XUJA_2,XUJA_2,striatum,ORG1,34,C,midbrain-like,midbrain-like,33
+441-XUJA_2-S-ORG1,XUJA_2,XUJA_2,striatum,ORG1,34,C,striatum,striatum,1
+441-XUJA_2-S-ORG1,XUJA_2,XUJA_2,striatum,ORG1,34,C,ventral forebrain,ventral forebrain_CGE LGE,2
+441-XUJA_2-S-ORG1,XUJA_2,XUJA_2,striatum,ORG1,34,C,ventral forebrain prog.,ventral forebrain_PC,9
+441-XUJA_2-S-ORG1,XUJA_2,XUJA_2,striatum,ORG1,34,C,ventral forebrain prog.,ventral forebrain_cycl,2
+442-XUJA_2-S-ORG2,XUJA_2,XUJA_2,striatum,ORG2,38,C,choroid plexus,choroid plexus,34
+442-XUJA_2-S-ORG2,XUJA_2,XUJA_2,striatum,ORG2,38,C,diencephalon lin.,diencephalon lin.,46
+442-XUJA_2-S-ORG2,XUJA_2,XUJA_2,striatum,ORG2,38,C,dorsal forebrain,dorsal forebrain_DL,122
+442-XUJA_2-S-ORG2,XUJA_2,XUJA_2,striatum,ORG2,38,C,dorsal forebrain,dorsal forebrain_UL,99
+442-XUJA_2-S-ORG2,XUJA_2,XUJA_2,striatum,ORG2,38,C,dorsal forebrain,dorsal forebrain_im,183
+442-XUJA_2-S-ORG2,XUJA_2,XUJA_2,striatum,ORG2,38,C,dorsal forebrain prog.,dorsal forebrain_IP,72
+442-XUJA_2-S-ORG2,XUJA_2,XUJA_2,striatum,ORG2,38,C,dorsal forebrain prog.,dorsal forebrain_PC,309
+442-XUJA_2-S-ORG2,XUJA_2,XUJA_2,striatum,ORG2,38,C,dorsal forebrain prog.,dorsal forebrain_cycl,9
+442-XUJA_2-S-ORG2,XUJA_2,XUJA_2,striatum,ORG2,38,C,hindbrain,hindbrain,150
+442-XUJA_2-S-ORG2,XUJA_2,XUJA_2,striatum,ORG2,38,C,hindbrain prog.,hindbrain_PC,22
+442-XUJA_2-S-ORG2,XUJA_2,XUJA_2,striatum,ORG2,38,C,midbrain-like,midbrain-like,23
+442-XUJA_2-S-ORG2,XUJA_2,XUJA_2,striatum,ORG2,38,C,striatum,striatum,16
+442-XUJA_2-S-ORG2,XUJA_2,XUJA_2,striatum,ORG2,38,C,ventral forebrain,ventral forebrain_CGE LGE,35
+442-XUJA_2-S-ORG2,XUJA_2,XUJA_2,striatum,ORG2,38,C,ventral forebrain,ventral forebrain_MGE,3
+442-XUJA_2-S-ORG2,XUJA_2,XUJA_2,striatum,ORG2,38,C,ventral forebrain prog.,ventral forebrain_IP,10
+442-XUJA_2-S-ORG2,XUJA_2,XUJA_2,striatum,ORG2,38,C,ventral forebrain prog.,ventral forebrain_PC,13
+511-UOFV_1-D-ORG1,UOFV_1,UOFV_1,dorsal,ORG1,41,A,diencephalon lin.,diencephalon lin.,1
+511-UOFV_1-D-ORG1,UOFV_1,UOFV_1,dorsal,ORG1,41,A,stromal,stromal_epithelial,85
+511-UOFV_1-D-ORG1,UOFV_1,UOFV_1,dorsal,ORG1,41,A,stromal,stromal_fibroblasts,996
+511-UOFV_1-D-ORG1,UOFV_1,UOFV_1,dorsal,ORG1,41,A,stromal,stromal_immune,223
+511-UOFV_1-D-ORG1,UOFV_1,UOFV_1,dorsal,ORG1,41,A,ventral forebrain prog.,ventral forebrain_PC,1
+512-UOFV_1-D-ORG2,UOFV_1,UOFV_1,dorsal,ORG2,41,A,stromal,stromal_epithelial,75
+512-UOFV_1-D-ORG2,UOFV_1,UOFV_1,dorsal,ORG2,41,A,stromal,stromal_fibroblasts,1290
+512-UOFV_1-D-ORG2,UOFV_1,UOFV_1,dorsal,ORG2,41,A,stromal,stromal_immune,163
+521-UOFV_1-V-ORG1,UOFV_1,UOFV_1,ventral,ORG1,42,A,choroid plexus,choroid plexus,9
+521-UOFV_1-V-ORG1,UOFV_1,UOFV_1,ventral,ORG1,42,A,diencephalon lin.,diencephalon lin.,47
+521-UOFV_1-V-ORG1,UOFV_1,UOFV_1,ventral,ORG1,42,A,eye,eye_ganglion,1
+521-UOFV_1-V-ORG1,UOFV_1,UOFV_1,ventral,ORG1,42,A,hindbrain,hindbrain,111
+521-UOFV_1-V-ORG1,UOFV_1,UOFV_1,ventral,ORG1,42,A,hindbrain prog.,hindbrain_PC,178
+521-UOFV_1-V-ORG1,UOFV_1,UOFV_1,ventral,ORG1,42,A,midbrain prog.,midbrain_PC,3
+521-UOFV_1-V-ORG1,UOFV_1,UOFV_1,ventral,ORG1,42,A,midbrain-like,midbrain-like,280
+521-UOFV_1-V-ORG1,UOFV_1,UOFV_1,ventral,ORG1,42,A,muscle,muscle,48
+521-UOFV_1-V-ORG1,UOFV_1,UOFV_1,ventral,ORG1,42,A,muscle,muscle_cycl,632
+521-UOFV_1-V-ORG1,UOFV_1,UOFV_1,ventral,ORG1,42,A,stromal,stromal_epithelial,1
+521-UOFV_1-V-ORG1,UOFV_1,UOFV_1,ventral,ORG1,42,A,stromal,stromal_fibroblasts,63
+521-UOFV_1-V-ORG1,UOFV_1,UOFV_1,ventral,ORG1,42,A,ventral forebrain,ventral forebrain_MGE,2
+521-UOFV_1-V-ORG1,UOFV_1,UOFV_1,ventral,ORG1,42,A,ventral forebrain prog.,ventral forebrain_IP,1
+521-UOFV_1-V-ORG1,UOFV_1,UOFV_1,ventral,ORG1,42,A,ventral forebrain prog.,ventral forebrain_PC,6
+521-UOFV_1-V-ORG1,UOFV_1,UOFV_1,ventral,ORG1,42,A,ventral forebrain prog.,ventral forebrain_cycl,11
+522-UOFV_1-V-ORG2,UOFV_1,UOFV_1,ventral,ORG2,42,A,choroid plexus,choroid plexus,1
+522-UOFV_1-V-ORG2,UOFV_1,UOFV_1,ventral,ORG2,42,A,diencephalon lin.,diencephalon lin.,5
+522-UOFV_1-V-ORG2,UOFV_1,UOFV_1,ventral,ORG2,42,A,hindbrain,hindbrain,13
+522-UOFV_1-V-ORG2,UOFV_1,UOFV_1,ventral,ORG2,42,A,hindbrain prog.,hindbrain_PC,40
+522-UOFV_1-V-ORG2,UOFV_1,UOFV_1,ventral,ORG2,42,A,midbrain-like,midbrain-like,15
+522-UOFV_1-V-ORG2,UOFV_1,UOFV_1,ventral,ORG2,42,A,muscle,muscle,12
+522-UOFV_1-V-ORG2,UOFV_1,UOFV_1,ventral,ORG2,42,A,muscle,muscle_cycl,1364
+522-UOFV_1-V-ORG2,UOFV_1,UOFV_1,ventral,ORG2,42,A,stromal,stromal_epithelial,40
+522-UOFV_1-V-ORG2,UOFV_1,UOFV_1,ventral,ORG2,42,A,stromal,stromal_fibroblasts,115
+522-UOFV_1-V-ORG2,UOFV_1,UOFV_1,ventral,ORG2,42,A,stromal,stromal_immune,6
+522-UOFV_1-V-ORG2,UOFV_1,UOFV_1,ventral,ORG2,42,A,ventral forebrain prog.,ventral forebrain_IP,1
+522-UOFV_1-V-ORG2,UOFV_1,UOFV_1,ventral,ORG2,42,A,ventral forebrain prog.,ventral forebrain_PC,2
+522-UOFV_1-V-ORG2,UOFV_1,UOFV_1,ventral,ORG2,42,A,ventral forebrain prog.,ventral forebrain_cycl,4
+531-UOFV_1-M-ORG1,UOFV_1,UOFV_1,midbrain,ORG1,43,A,diencephalon lin.,diencephalon lin.,28
+531-UOFV_1-M-ORG1,UOFV_1,UOFV_1,midbrain,ORG1,43,A,dorsal forebrain,dorsal forebrain_DL,1
+531-UOFV_1-M-ORG1,UOFV_1,UOFV_1,midbrain,ORG1,43,A,dorsal forebrain,dorsal forebrain_im,2
+531-UOFV_1-M-ORG1,UOFV_1,UOFV_1,midbrain,ORG1,43,A,hindbrain,hindbrain,2
+531-UOFV_1-M-ORG1,UOFV_1,UOFV_1,midbrain,ORG1,43,A,hindbrain prog.,hindbrain_PC,4
+531-UOFV_1-M-ORG1,UOFV_1,UOFV_1,midbrain,ORG1,43,A,midbrain prog.,midbrain_PC,71
+531-UOFV_1-M-ORG1,UOFV_1,UOFV_1,midbrain,ORG1,43,A,midbrain-like,midbrain-like,44
+531-UOFV_1-M-ORG1,UOFV_1,UOFV_1,midbrain,ORG1,43,A,oligo,oligo_PC,3
+531-UOFV_1-M-ORG1,UOFV_1,UOFV_1,midbrain,ORG1,43,A,striatum,striatum,48
+531-UOFV_1-M-ORG1,UOFV_1,UOFV_1,midbrain,ORG1,43,A,ventral forebrain,ventral forebrain_CGE LGE,11
+531-UOFV_1-M-ORG1,UOFV_1,UOFV_1,midbrain,ORG1,43,A,ventral forebrain,ventral forebrain_MGE,140
+531-UOFV_1-M-ORG1,UOFV_1,UOFV_1,midbrain,ORG1,43,A,ventral forebrain prog.,ventral forebrain_IP,564
+531-UOFV_1-M-ORG1,UOFV_1,UOFV_1,midbrain,ORG1,43,A,ventral forebrain prog.,ventral forebrain_PC,469
+531-UOFV_1-M-ORG1,UOFV_1,UOFV_1,midbrain,ORG1,43,A,ventral forebrain prog.,ventral forebrain_cycl,184
+532-UOFV_1-M-ORG2,UOFV_1,UOFV_1,midbrain,ORG2,43,A,diencephalon lin.,diencephalon lin.,27
+532-UOFV_1-M-ORG2,UOFV_1,UOFV_1,midbrain,ORG2,43,A,dorsal forebrain,dorsal forebrain_im,2
+532-UOFV_1-M-ORG2,UOFV_1,UOFV_1,midbrain,ORG2,43,A,dorsal forebrain prog.,dorsal forebrain_IP,1
+532-UOFV_1-M-ORG2,UOFV_1,UOFV_1,midbrain,ORG2,43,A,dorsal forebrain prog.,dorsal forebrain_PC,3
+532-UOFV_1-M-ORG2,UOFV_1,UOFV_1,midbrain,ORG2,43,A,dorsal forebrain prog.,dorsal forebrain_cycl,1
+532-UOFV_1-M-ORG2,UOFV_1,UOFV_1,midbrain,ORG2,43,A,hindbrain,hindbrain,8
+532-UOFV_1-M-ORG2,UOFV_1,UOFV_1,midbrain,ORG2,43,A,hindbrain prog.,hindbrain_PC,1
+532-UOFV_1-M-ORG2,UOFV_1,UOFV_1,midbrain,ORG2,43,A,midbrain prog.,midbrain_PC,53
+532-UOFV_1-M-ORG2,UOFV_1,UOFV_1,midbrain,ORG2,43,A,midbrain-like,midbrain-like,40
+532-UOFV_1-M-ORG2,UOFV_1,UOFV_1,midbrain,ORG2,43,A,oligo,oligo_PC,1
+532-UOFV_1-M-ORG2,UOFV_1,UOFV_1,midbrain,ORG2,43,A,striatum,striatum,33
+532-UOFV_1-M-ORG2,UOFV_1,UOFV_1,midbrain,ORG2,43,A,ventral forebrain,ventral forebrain_CGE LGE,6
+532-UOFV_1-M-ORG2,UOFV_1,UOFV_1,midbrain,ORG2,43,A,ventral forebrain,ventral forebrain_MGE,63
+532-UOFV_1-M-ORG2,UOFV_1,UOFV_1,midbrain,ORG2,43,A,ventral forebrain prog.,ventral forebrain_IP,642
+532-UOFV_1-M-ORG2,UOFV_1,UOFV_1,midbrain,ORG2,43,A,ventral forebrain prog.,ventral forebrain_PC,537
+532-UOFV_1-M-ORG2,UOFV_1,UOFV_1,midbrain,ORG2,43,A,ventral forebrain prog.,ventral forebrain_cycl,204
+541-UOFV_1-S-ORG1,UOFV_1,UOFV_1,striatum,ORG1,44,A,choroid plexus,choroid plexus,17
+541-UOFV_1-S-ORG1,UOFV_1,UOFV_1,striatum,ORG1,44,A,diencephalon lin.,diencephalon lin.,41
+541-UOFV_1-S-ORG1,UOFV_1,UOFV_1,striatum,ORG1,44,A,hindbrain,hindbrain,912
+541-UOFV_1-S-ORG1,UOFV_1,UOFV_1,striatum,ORG1,44,A,hindbrain prog.,hindbrain_PC,316
+541-UOFV_1-S-ORG1,UOFV_1,UOFV_1,striatum,ORG1,44,A,midbrain prog.,midbrain_PC,5
+541-UOFV_1-S-ORG1,UOFV_1,UOFV_1,striatum,ORG1,44,A,midbrain-like,midbrain-like,102
+541-UOFV_1-S-ORG1,UOFV_1,UOFV_1,striatum,ORG1,44,A,muscle,muscle,2
+541-UOFV_1-S-ORG1,UOFV_1,UOFV_1,striatum,ORG1,44,A,muscle,muscle_cycl,2
+541-UOFV_1-S-ORG1,UOFV_1,UOFV_1,striatum,ORG1,44,A,stromal,stromal_epithelial,61
+541-UOFV_1-S-ORG1,UOFV_1,UOFV_1,striatum,ORG1,44,A,stromal,stromal_fibroblasts,106
+541-UOFV_1-S-ORG1,UOFV_1,UOFV_1,striatum,ORG1,44,A,stromal,stromal_immune,9
+541-UOFV_1-S-ORG1,UOFV_1,UOFV_1,striatum,ORG1,44,A,ventral forebrain prog.,ventral forebrain_IP,1
+541-UOFV_1-S-ORG1,UOFV_1,UOFV_1,striatum,ORG1,44,A,ventral forebrain prog.,ventral forebrain_PC,5
+541-UOFV_1-S-ORG1,UOFV_1,UOFV_1,striatum,ORG1,44,A,ventral forebrain prog.,ventral forebrain_cycl,22
+542-UOFV_1-S-ORG2,UOFV_1,UOFV_1,striatum,ORG2,44,A,choroid plexus,choroid plexus,17
+542-UOFV_1-S-ORG2,UOFV_1,UOFV_1,striatum,ORG2,44,A,diencephalon lin.,diencephalon lin.,52
+542-UOFV_1-S-ORG2,UOFV_1,UOFV_1,striatum,ORG2,44,A,dorsal forebrain,dorsal forebrain_im,1
+542-UOFV_1-S-ORG2,UOFV_1,UOFV_1,striatum,ORG2,44,A,hindbrain,hindbrain,829
+542-UOFV_1-S-ORG2,UOFV_1,UOFV_1,striatum,ORG2,44,A,hindbrain prog.,hindbrain_PC,489
+542-UOFV_1-S-ORG2,UOFV_1,UOFV_1,striatum,ORG2,44,A,midbrain-like,midbrain-like,313
+542-UOFV_1-S-ORG2,UOFV_1,UOFV_1,striatum,ORG2,44,A,stromal,stromal_epithelial,10
+542-UOFV_1-S-ORG2,UOFV_1,UOFV_1,striatum,ORG2,44,A,stromal,stromal_fibroblasts,61
+542-UOFV_1-S-ORG2,UOFV_1,UOFV_1,striatum,ORG2,44,A,stromal,stromal_immune,4
+542-UOFV_1-S-ORG2,UOFV_1,UOFV_1,striatum,ORG2,44,A,ventral forebrain prog.,ventral forebrain_IP,2
+542-UOFV_1-S-ORG2,UOFV_1,UOFV_1,striatum,ORG2,44,A,ventral forebrain prog.,ventral forebrain_PC,6
+542-UOFV_1-S-ORG2,UOFV_1,UOFV_1,striatum,ORG2,44,A,ventral forebrain prog.,ventral forebrain_cycl,25
+611-176_E1-D-ORG1,176,176_E1,dorsal,ORG1,41,A,choroid plexus,choroid plexus,1
+611-176_E1-D-ORG1,176,176_E1,dorsal,ORG1,41,A,diencephalon lin.,diencephalon lin.,2
+611-176_E1-D-ORG1,176,176_E1,dorsal,ORG1,41,A,hindbrain,hindbrain,176
+611-176_E1-D-ORG1,176,176_E1,dorsal,ORG1,41,A,hindbrain prog.,hindbrain_PC,114
+611-176_E1-D-ORG1,176,176_E1,dorsal,ORG1,41,A,midbrain-like,midbrain-like,10
+611-176_E1-D-ORG1,176,176_E1,dorsal,ORG1,41,A,muscle,muscle,629
+611-176_E1-D-ORG1,176,176_E1,dorsal,ORG1,41,A,muscle,muscle_cycl,1
+611-176_E1-D-ORG1,176,176_E1,dorsal,ORG1,41,A,stromal,stromal_epithelial,3
+611-176_E1-D-ORG1,176,176_E1,dorsal,ORG1,41,A,stromal,stromal_fibroblasts,92
+611-176_E1-D-ORG1,176,176_E1,dorsal,ORG1,41,A,stromal,stromal_immune,57
+611-176_E1-D-ORG1,176,176_E1,dorsal,ORG1,41,A,ventral forebrain prog.,ventral forebrain_IP,1
+611-176_E1-D-ORG1,176,176_E1,dorsal,ORG1,41,A,ventral forebrain prog.,ventral forebrain_PC,2
+611-176_E1-D-ORG1,176,176_E1,dorsal,ORG1,41,A,ventral forebrain prog.,ventral forebrain_cycl,5
+612-176_E1-D-ORG2,176,176_E1,dorsal,ORG2,41,A,choroid plexus,choroid plexus,16
+612-176_E1-D-ORG2,176,176_E1,dorsal,ORG2,41,A,diencephalon lin.,diencephalon lin.,15
+612-176_E1-D-ORG2,176,176_E1,dorsal,ORG2,41,A,eye,eye_ganglion,1
+612-176_E1-D-ORG2,176,176_E1,dorsal,ORG2,41,A,hindbrain,hindbrain,182
+612-176_E1-D-ORG2,176,176_E1,dorsal,ORG2,41,A,hindbrain prog.,hindbrain_PC,112
+612-176_E1-D-ORG2,176,176_E1,dorsal,ORG2,41,A,midbrain-like,midbrain-like,16
+612-176_E1-D-ORG2,176,176_E1,dorsal,ORG2,41,A,muscle,muscle,472
+612-176_E1-D-ORG2,176,176_E1,dorsal,ORG2,41,A,muscle,muscle_cycl,5
+612-176_E1-D-ORG2,176,176_E1,dorsal,ORG2,41,A,stromal,stromal_fibroblasts,18
+612-176_E1-D-ORG2,176,176_E1,dorsal,ORG2,41,A,stromal,stromal_immune,15
+612-176_E1-D-ORG2,176,176_E1,dorsal,ORG2,41,A,ventral forebrain prog.,ventral forebrain_PC,12
+612-176_E1-D-ORG2,176,176_E1,dorsal,ORG2,41,A,ventral forebrain prog.,ventral forebrain_cycl,10
+621-176_E1-V-ORG1,176,176_E1,ventral,ORG1,42,A,choroid plexus,choroid plexus,1
+621-176_E1-V-ORG1,176,176_E1,ventral,ORG1,42,A,diencephalon lin.,diencephalon lin.,42
+621-176_E1-V-ORG1,176,176_E1,ventral,ORG1,42,A,dorsal forebrain,dorsal forebrain_DL,10
+621-176_E1-V-ORG1,176,176_E1,ventral,ORG1,42,A,dorsal forebrain,dorsal forebrain_im,5
+621-176_E1-V-ORG1,176,176_E1,ventral,ORG1,42,A,dorsal forebrain prog.,dorsal forebrain_IP,7
+621-176_E1-V-ORG1,176,176_E1,ventral,ORG1,42,A,dorsal forebrain prog.,dorsal forebrain_PC,27
+621-176_E1-V-ORG1,176,176_E1,ventral,ORG1,42,A,dorsal forebrain prog.,dorsal forebrain_cycl,3
+621-176_E1-V-ORG1,176,176_E1,ventral,ORG1,42,A,hindbrain,hindbrain,4
+621-176_E1-V-ORG1,176,176_E1,ventral,ORG1,42,A,hindbrain prog.,hindbrain_PC,20
+621-176_E1-V-ORG1,176,176_E1,ventral,ORG1,42,A,midbrain prog.,midbrain_PC,36
+621-176_E1-V-ORG1,176,176_E1,ventral,ORG1,42,A,midbrain-like,midbrain-like,54
+621-176_E1-V-ORG1,176,176_E1,ventral,ORG1,42,A,oligo,oligo_PC,9
+621-176_E1-V-ORG1,176,176_E1,ventral,ORG1,42,A,striatum,striatum,48
+621-176_E1-V-ORG1,176,176_E1,ventral,ORG1,42,A,stromal,stromal_fibroblasts,61
+621-176_E1-V-ORG1,176,176_E1,ventral,ORG1,42,A,ventral forebrain,ventral forebrain_CGE LGE,10
+621-176_E1-V-ORG1,176,176_E1,ventral,ORG1,42,A,ventral forebrain,ventral forebrain_MGE,17
+621-176_E1-V-ORG1,176,176_E1,ventral,ORG1,42,A,ventral forebrain prog.,ventral forebrain_IP,91
+621-176_E1-V-ORG1,176,176_E1,ventral,ORG1,42,A,ventral forebrain prog.,ventral forebrain_PC,241
+621-176_E1-V-ORG1,176,176_E1,ventral,ORG1,42,A,ventral forebrain prog.,ventral forebrain_cycl,48
+622-176_E1-V-ORG2,176,176_E1,ventral,ORG2,42,A,choroid plexus,choroid plexus,1
+622-176_E1-V-ORG2,176,176_E1,ventral,ORG2,42,A,diencephalon lin.,diencephalon lin.,37
+622-176_E1-V-ORG2,176,176_E1,ventral,ORG2,42,A,dorsal forebrain,dorsal forebrain_DL,29
+622-176_E1-V-ORG2,176,176_E1,ventral,ORG2,42,A,dorsal forebrain,dorsal forebrain_im,20
+622-176_E1-V-ORG2,176,176_E1,ventral,ORG2,42,A,dorsal forebrain prog.,dorsal forebrain_IP,16
+622-176_E1-V-ORG2,176,176_E1,ventral,ORG2,42,A,dorsal forebrain prog.,dorsal forebrain_PC,46
+622-176_E1-V-ORG2,176,176_E1,ventral,ORG2,42,A,dorsal forebrain prog.,dorsal forebrain_cycl,10
+622-176_E1-V-ORG2,176,176_E1,ventral,ORG2,42,A,hindbrain,hindbrain,3
+622-176_E1-V-ORG2,176,176_E1,ventral,ORG2,42,A,hindbrain prog.,hindbrain_PC,9
+622-176_E1-V-ORG2,176,176_E1,ventral,ORG2,42,A,midbrain prog.,midbrain_PC,29
+622-176_E1-V-ORG2,176,176_E1,ventral,ORG2,42,A,midbrain-like,midbrain-like,66
+622-176_E1-V-ORG2,176,176_E1,ventral,ORG2,42,A,oligo,oligo_PC,15
+622-176_E1-V-ORG2,176,176_E1,ventral,ORG2,42,A,striatum,striatum,30
+622-176_E1-V-ORG2,176,176_E1,ventral,ORG2,42,A,stromal,stromal_fibroblasts,47
+622-176_E1-V-ORG2,176,176_E1,ventral,ORG2,42,A,ventral forebrain,ventral forebrain_CGE LGE,6
+622-176_E1-V-ORG2,176,176_E1,ventral,ORG2,42,A,ventral forebrain,ventral forebrain_MGE,13
+622-176_E1-V-ORG2,176,176_E1,ventral,ORG2,42,A,ventral forebrain prog.,ventral forebrain_IP,64
+622-176_E1-V-ORG2,176,176_E1,ventral,ORG2,42,A,ventral forebrain prog.,ventral forebrain_PC,230
+622-176_E1-V-ORG2,176,176_E1,ventral,ORG2,42,A,ventral forebrain prog.,ventral forebrain_cycl,39
+631-176_E1-M-ORG1,176,176_E1,midbrain,ORG1,43,A,diencephalon lin.,diencephalon lin.,9
+631-176_E1-M-ORG1,176,176_E1,midbrain,ORG1,43,A,hindbrain,hindbrain,1
+631-176_E1-M-ORG1,176,176_E1,midbrain,ORG1,43,A,hindbrain prog.,hindbrain_PC,2
+631-176_E1-M-ORG1,176,176_E1,midbrain,ORG1,43,A,midbrain prog.,midbrain_PC,117
+631-176_E1-M-ORG1,176,176_E1,midbrain,ORG1,43,A,midbrain-like,midbrain-like,8
+631-176_E1-M-ORG1,176,176_E1,midbrain,ORG1,43,A,oligo,oligo,2
+631-176_E1-M-ORG1,176,176_E1,midbrain,ORG1,43,A,oligo,oligo_PC,48
+631-176_E1-M-ORG1,176,176_E1,midbrain,ORG1,43,A,ventral forebrain prog.,ventral forebrain_IP,2
+631-176_E1-M-ORG1,176,176_E1,midbrain,ORG1,43,A,ventral forebrain prog.,ventral forebrain_PC,111
+631-176_E1-M-ORG1,176,176_E1,midbrain,ORG1,43,A,ventral forebrain prog.,ventral forebrain_cycl,20
+632-176_E1-M-ORG2,176,176_E1,midbrain,ORG2,43,A,diencephalon lin.,diencephalon lin.,15
+632-176_E1-M-ORG2,176,176_E1,midbrain,ORG2,43,A,hindbrain,hindbrain,4
+632-176_E1-M-ORG2,176,176_E1,midbrain,ORG2,43,A,hindbrain prog.,hindbrain_PC,1
+632-176_E1-M-ORG2,176,176_E1,midbrain,ORG2,43,A,midbrain prog.,midbrain_PC,172
+632-176_E1-M-ORG2,176,176_E1,midbrain,ORG2,43,A,midbrain-like,midbrain-like,7
+632-176_E1-M-ORG2,176,176_E1,midbrain,ORG2,43,A,oligo,oligo_PC,78
+632-176_E1-M-ORG2,176,176_E1,midbrain,ORG2,43,A,ventral forebrain prog.,ventral forebrain_IP,5
+632-176_E1-M-ORG2,176,176_E1,midbrain,ORG2,43,A,ventral forebrain prog.,ventral forebrain_PC,168
+632-176_E1-M-ORG2,176,176_E1,midbrain,ORG2,43,A,ventral forebrain prog.,ventral forebrain_cycl,19
+641-176_E1-S-ORG1,176,176_E1,striatum,ORG1,44,A,diencephalon lin.,diencephalon lin.,74
+641-176_E1-S-ORG1,176,176_E1,striatum,ORG1,44,A,dorsal forebrain,dorsal forebrain_DL,1
+641-176_E1-S-ORG1,176,176_E1,striatum,ORG1,44,A,dorsal forebrain,dorsal forebrain_UL,1
+641-176_E1-S-ORG1,176,176_E1,striatum,ORG1,44,A,hindbrain,hindbrain,688
+641-176_E1-S-ORG1,176,176_E1,striatum,ORG1,44,A,hindbrain prog.,hindbrain_PC,393
+641-176_E1-S-ORG1,176,176_E1,striatum,ORG1,44,A,midbrain prog.,midbrain_PC,1
+641-176_E1-S-ORG1,176,176_E1,striatum,ORG1,44,A,midbrain-like,midbrain-like,99
+641-176_E1-S-ORG1,176,176_E1,striatum,ORG1,44,A,striatum,striatum,6
+641-176_E1-S-ORG1,176,176_E1,striatum,ORG1,44,A,stromal,stromal_fibroblasts,15
+641-176_E1-S-ORG1,176,176_E1,striatum,ORG1,44,A,stromal,stromal_immune,2
+641-176_E1-S-ORG1,176,176_E1,striatum,ORG1,44,A,ventral forebrain,ventral forebrain_MGE,4
+641-176_E1-S-ORG1,176,176_E1,striatum,ORG1,44,A,ventral forebrain prog.,ventral forebrain_IP,2
+641-176_E1-S-ORG1,176,176_E1,striatum,ORG1,44,A,ventral forebrain prog.,ventral forebrain_PC,14
+641-176_E1-S-ORG1,176,176_E1,striatum,ORG1,44,A,ventral forebrain prog.,ventral forebrain_cycl,15
+642-176_E1-S-ORG2,176,176_E1,striatum,ORG2,44,A,diencephalon lin.,diencephalon lin.,24
+642-176_E1-S-ORG2,176,176_E1,striatum,ORG2,44,A,dorsal forebrain,dorsal forebrain_DL,413
+642-176_E1-S-ORG2,176,176_E1,striatum,ORG2,44,A,dorsal forebrain,dorsal forebrain_UL,34
+642-176_E1-S-ORG2,176,176_E1,striatum,ORG2,44,A,dorsal forebrain,dorsal forebrain_im,131
+642-176_E1-S-ORG2,176,176_E1,striatum,ORG2,44,A,dorsal forebrain prog.,dorsal forebrain_IP,148
+642-176_E1-S-ORG2,176,176_E1,striatum,ORG2,44,A,dorsal forebrain prog.,dorsal forebrain_PC,409
+642-176_E1-S-ORG2,176,176_E1,striatum,ORG2,44,A,dorsal forebrain prog.,dorsal forebrain_cycl,82
+642-176_E1-S-ORG2,176,176_E1,striatum,ORG2,44,A,hindbrain,hindbrain,1
+642-176_E1-S-ORG2,176,176_E1,striatum,ORG2,44,A,hindbrain prog.,hindbrain_PC,1
+642-176_E1-S-ORG2,176,176_E1,striatum,ORG2,44,A,midbrain-like,midbrain-like,19
+642-176_E1-S-ORG2,176,176_E1,striatum,ORG2,44,A,striatum,striatum,231
+642-176_E1-S-ORG2,176,176_E1,striatum,ORG2,44,A,stromal,stromal_fibroblasts,9
+642-176_E1-S-ORG2,176,176_E1,striatum,ORG2,44,A,stromal,stromal_immune,4
+642-176_E1-S-ORG2,176,176_E1,striatum,ORG2,44,A,ventral forebrain,ventral forebrain_CGE LGE,55
+642-176_E1-S-ORG2,176,176_E1,striatum,ORG2,44,A,ventral forebrain,ventral forebrain_MGE,34
+642-176_E1-S-ORG2,176,176_E1,striatum,ORG2,44,A,ventral forebrain prog.,ventral forebrain_IP,47
+642-176_E1-S-ORG2,176,176_E1,striatum,ORG2,44,A,ventral forebrain prog.,ventral forebrain_PC,4
+642-176_E1-S-ORG2,176,176_E1,striatum,ORG2,44,A,ventral forebrain prog.,ventral forebrain_cycl,38
+711-176_E2-D-ORG1,176,176_E2,dorsal,ORG1,76,B,choroid plexus,choroid plexus,15
+711-176_E2-D-ORG1,176,176_E2,dorsal,ORG1,76,B,diencephalon lin.,diencephalon lin.,1
+711-176_E2-D-ORG1,176,176_E2,dorsal,ORG1,76,B,hindbrain,hindbrain,22
+711-176_E2-D-ORG1,176,176_E2,dorsal,ORG1,76,B,hindbrain prog.,hindbrain_PC,105
+711-176_E2-D-ORG1,176,176_E2,dorsal,ORG1,76,B,midbrain-like,midbrain-like,2
+711-176_E2-D-ORG1,176,176_E2,dorsal,ORG1,76,B,muscle,muscle,1509
+711-176_E2-D-ORG1,176,176_E2,dorsal,ORG1,76,B,stromal,stromal_epithelial,103
+711-176_E2-D-ORG1,176,176_E2,dorsal,ORG1,76,B,stromal,stromal_fibroblasts,73
+711-176_E2-D-ORG1,176,176_E2,dorsal,ORG1,76,B,ventral forebrain prog.,ventral forebrain_cycl,4
+712-176_E2-D-ORG2,176,176_E2,dorsal,ORG2,76,B,choroid plexus,choroid plexus,19
+712-176_E2-D-ORG2,176,176_E2,dorsal,ORG2,76,B,diencephalon lin.,diencephalon lin.,2
+712-176_E2-D-ORG2,176,176_E2,dorsal,ORG2,76,B,hindbrain,hindbrain,12
+712-176_E2-D-ORG2,176,176_E2,dorsal,ORG2,76,B,hindbrain prog.,hindbrain_PC,220
+712-176_E2-D-ORG2,176,176_E2,dorsal,ORG2,76,B,midbrain-like,midbrain-like,3
+712-176_E2-D-ORG2,176,176_E2,dorsal,ORG2,76,B,muscle,muscle,1717
+712-176_E2-D-ORG2,176,176_E2,dorsal,ORG2,76,B,stromal,stromal_fibroblasts,106
+712-176_E2-D-ORG2,176,176_E2,dorsal,ORG2,76,B,stromal,stromal_immune,6
+712-176_E2-D-ORG2,176,176_E2,dorsal,ORG2,76,B,ventral forebrain prog.,ventral forebrain_PC,1
+712-176_E2-D-ORG2,176,176_E2,dorsal,ORG2,76,B,ventral forebrain prog.,ventral forebrain_cycl,1
+721-176_E2-V-ORG1,176,176_E2,ventral,ORG1,69,B,choroid plexus,choroid plexus,1
+721-176_E2-V-ORG1,176,176_E2,ventral,ORG1,69,B,diencephalon lin.,diencephalon lin.,59
+721-176_E2-V-ORG1,176,176_E2,ventral,ORG1,69,B,dorsal forebrain,dorsal forebrain_im,4
+721-176_E2-V-ORG1,176,176_E2,ventral,ORG1,69,B,hindbrain,hindbrain,6
+721-176_E2-V-ORG1,176,176_E2,ventral,ORG1,69,B,midbrain prog.,midbrain_PC,29
+721-176_E2-V-ORG1,176,176_E2,ventral,ORG1,69,B,midbrain-like,midbrain-like,105
+721-176_E2-V-ORG1,176,176_E2,ventral,ORG1,69,B,oligo,oligo,3
+721-176_E2-V-ORG1,176,176_E2,ventral,ORG1,69,B,oligo,oligo_PC,55
+721-176_E2-V-ORG1,176,176_E2,ventral,ORG1,69,B,striatum,striatum,21
+721-176_E2-V-ORG1,176,176_E2,ventral,ORG1,69,B,stromal,stromal_fibroblasts,4
+721-176_E2-V-ORG1,176,176_E2,ventral,ORG1,69,B,stromal,stromal_immune,1
+721-176_E2-V-ORG1,176,176_E2,ventral,ORG1,69,B,ventral forebrain,ventral forebrain_CGE LGE,10
+721-176_E2-V-ORG1,176,176_E2,ventral,ORG1,69,B,ventral forebrain,ventral forebrain_MGE,22
+721-176_E2-V-ORG1,176,176_E2,ventral,ORG1,69,B,ventral forebrain prog.,ventral forebrain_IP,116
+721-176_E2-V-ORG1,176,176_E2,ventral,ORG1,69,B,ventral forebrain prog.,ventral forebrain_PC,156
+721-176_E2-V-ORG1,176,176_E2,ventral,ORG1,69,B,ventral forebrain prog.,ventral forebrain_cycl,39
+722-176_E2-V-ORG2,176,176_E2,ventral,ORG2,69,B,choroid plexus,choroid plexus,1
+722-176_E2-V-ORG2,176,176_E2,ventral,ORG2,69,B,diencephalon lin.,diencephalon lin.,49
+722-176_E2-V-ORG2,176,176_E2,ventral,ORG2,69,B,hindbrain,hindbrain,7
+722-176_E2-V-ORG2,176,176_E2,ventral,ORG2,69,B,hindbrain prog.,hindbrain_PC,1
+722-176_E2-V-ORG2,176,176_E2,ventral,ORG2,69,B,midbrain prog.,midbrain_PC,50
+722-176_E2-V-ORG2,176,176_E2,ventral,ORG2,69,B,midbrain-like,midbrain-like,63
+722-176_E2-V-ORG2,176,176_E2,ventral,ORG2,69,B,oligo,oligo,17
+722-176_E2-V-ORG2,176,176_E2,ventral,ORG2,69,B,oligo,oligo_PC,46
+722-176_E2-V-ORG2,176,176_E2,ventral,ORG2,69,B,striatum,striatum,20
+722-176_E2-V-ORG2,176,176_E2,ventral,ORG2,69,B,stromal,stromal_fibroblasts,8
+722-176_E2-V-ORG2,176,176_E2,ventral,ORG2,69,B,stromal,stromal_immune,12
+722-176_E2-V-ORG2,176,176_E2,ventral,ORG2,69,B,ventral forebrain,ventral forebrain_CGE LGE,18
+722-176_E2-V-ORG2,176,176_E2,ventral,ORG2,69,B,ventral forebrain,ventral forebrain_MGE,17
+722-176_E2-V-ORG2,176,176_E2,ventral,ORG2,69,B,ventral forebrain prog.,ventral forebrain_IP,67
+722-176_E2-V-ORG2,176,176_E2,ventral,ORG2,69,B,ventral forebrain prog.,ventral forebrain_PC,211
+722-176_E2-V-ORG2,176,176_E2,ventral,ORG2,69,B,ventral forebrain prog.,ventral forebrain_cycl,47
+731-176_E2-M-ORG1,176,176_E2,midbrain,ORG1,70,B,diencephalon lin.,diencephalon lin.,8
+731-176_E2-M-ORG1,176,176_E2,midbrain,ORG1,70,B,hindbrain,hindbrain,3
+731-176_E2-M-ORG1,176,176_E2,midbrain,ORG1,70,B,midbrain prog.,midbrain_PC,90
+731-176_E2-M-ORG1,176,176_E2,midbrain,ORG1,70,B,midbrain-like,midbrain-like,9
+731-176_E2-M-ORG1,176,176_E2,midbrain,ORG1,70,B,oligo,oligo,12
+731-176_E2-M-ORG1,176,176_E2,midbrain,ORG1,70,B,oligo,oligo_PC,25
+731-176_E2-M-ORG1,176,176_E2,midbrain,ORG1,70,B,ventral forebrain,ventral forebrain_CGE LGE,1
+731-176_E2-M-ORG1,176,176_E2,midbrain,ORG1,70,B,ventral forebrain prog.,ventral forebrain_IP,2
+731-176_E2-M-ORG1,176,176_E2,midbrain,ORG1,70,B,ventral forebrain prog.,ventral forebrain_PC,43
+731-176_E2-M-ORG1,176,176_E2,midbrain,ORG1,70,B,ventral forebrain prog.,ventral forebrain_cycl,9
+732-176_E2-M-ORG2,176,176_E2,midbrain,ORG2,70,B,diencephalon lin.,diencephalon lin.,18
+732-176_E2-M-ORG2,176,176_E2,midbrain,ORG2,70,B,midbrain prog.,midbrain_PC,134
+732-176_E2-M-ORG2,176,176_E2,midbrain,ORG2,70,B,midbrain-like,midbrain-like,16
+732-176_E2-M-ORG2,176,176_E2,midbrain,ORG2,70,B,oligo,oligo,25
+732-176_E2-M-ORG2,176,176_E2,midbrain,ORG2,70,B,oligo,oligo_PC,33
+732-176_E2-M-ORG2,176,176_E2,midbrain,ORG2,70,B,ventral forebrain,ventral forebrain_MGE,1
+732-176_E2-M-ORG2,176,176_E2,midbrain,ORG2,70,B,ventral forebrain prog.,ventral forebrain_PC,58
+732-176_E2-M-ORG2,176,176_E2,midbrain,ORG2,70,B,ventral forebrain prog.,ventral forebrain_cycl,5
+741-176_E2-S-ORG1,176,176_E2,striatum,ORG1,71,B,choroid plexus,choroid plexus,3
+741-176_E2-S-ORG1,176,176_E2,striatum,ORG1,71,B,diencephalon lin.,diencephalon lin.,183
+741-176_E2-S-ORG1,176,176_E2,striatum,ORG1,71,B,dorsal forebrain,dorsal forebrain_im,2
+741-176_E2-S-ORG1,176,176_E2,striatum,ORG1,71,B,eye,eye_ganglion,2
+741-176_E2-S-ORG1,176,176_E2,striatum,ORG1,71,B,eye,eye_photoreceptors,23
+741-176_E2-S-ORG1,176,176_E2,striatum,ORG1,71,B,hindbrain,hindbrain,131
+741-176_E2-S-ORG1,176,176_E2,striatum,ORG1,71,B,hindbrain prog.,hindbrain_PC,103
+741-176_E2-S-ORG1,176,176_E2,striatum,ORG1,71,B,midbrain-like,midbrain-like,712
+741-176_E2-S-ORG1,176,176_E2,striatum,ORG1,71,B,muscle,muscle,24
+741-176_E2-S-ORG1,176,176_E2,striatum,ORG1,71,B,muscle,muscle_cycl,1
+741-176_E2-S-ORG1,176,176_E2,striatum,ORG1,71,B,striatum,striatum,7
+741-176_E2-S-ORG1,176,176_E2,striatum,ORG1,71,B,stromal,stromal_fibroblasts,2
+741-176_E2-S-ORG1,176,176_E2,striatum,ORG1,71,B,ventral forebrain,ventral forebrain_MGE,3
+741-176_E2-S-ORG1,176,176_E2,striatum,ORG1,71,B,ventral forebrain prog.,ventral forebrain_IP,15
+741-176_E2-S-ORG1,176,176_E2,striatum,ORG1,71,B,ventral forebrain prog.,ventral forebrain_PC,26
+741-176_E2-S-ORG1,176,176_E2,striatum,ORG1,71,B,ventral forebrain prog.,ventral forebrain_cycl,8
+742-176_E2-S-ORG2,176,176_E2,striatum,ORG2,71,B,choroid plexus,choroid plexus,1
+742-176_E2-S-ORG2,176,176_E2,striatum,ORG2,71,B,diencephalon lin.,diencephalon lin.,83
+742-176_E2-S-ORG2,176,176_E2,striatum,ORG2,71,B,dorsal forebrain,dorsal forebrain_DL,49
+742-176_E2-S-ORG2,176,176_E2,striatum,ORG2,71,B,dorsal forebrain,dorsal forebrain_UL,121
+742-176_E2-S-ORG2,176,176_E2,striatum,ORG2,71,B,dorsal forebrain,dorsal forebrain_im,83
+742-176_E2-S-ORG2,176,176_E2,striatum,ORG2,71,B,dorsal forebrain prog.,dorsal forebrain_IP,84
+742-176_E2-S-ORG2,176,176_E2,striatum,ORG2,71,B,dorsal forebrain prog.,dorsal forebrain_PC,54
+742-176_E2-S-ORG2,176,176_E2,striatum,ORG2,71,B,dorsal forebrain prog.,dorsal forebrain_cycl,14
+742-176_E2-S-ORG2,176,176_E2,striatum,ORG2,71,B,eye,eye_cycl,2
+742-176_E2-S-ORG2,176,176_E2,striatum,ORG2,71,B,eye,eye_photoreceptors,31
+742-176_E2-S-ORG2,176,176_E2,striatum,ORG2,71,B,hindbrain,hindbrain,36
+742-176_E2-S-ORG2,176,176_E2,striatum,ORG2,71,B,hindbrain prog.,hindbrain_PC,22
+742-176_E2-S-ORG2,176,176_E2,striatum,ORG2,71,B,midbrain-like,midbrain-like,257
+742-176_E2-S-ORG2,176,176_E2,striatum,ORG2,71,B,muscle,muscle,45
+742-176_E2-S-ORG2,176,176_E2,striatum,ORG2,71,B,muscle,muscle_cycl,1
+742-176_E2-S-ORG2,176,176_E2,striatum,ORG2,71,B,oligo,oligo,1
+742-176_E2-S-ORG2,176,176_E2,striatum,ORG2,71,B,oligo,oligo_PC,2
+742-176_E2-S-ORG2,176,176_E2,striatum,ORG2,71,B,striatum,striatum,277
+742-176_E2-S-ORG2,176,176_E2,striatum,ORG2,71,B,stromal,stromal_fibroblasts,4
+742-176_E2-S-ORG2,176,176_E2,striatum,ORG2,71,B,ventral forebrain,ventral forebrain_CGE LGE,9
+742-176_E2-S-ORG2,176,176_E2,striatum,ORG2,71,B,ventral forebrain,ventral forebrain_MGE,16
+742-176_E2-S-ORG2,176,176_E2,striatum,ORG2,71,B,ventral forebrain prog.,ventral forebrain_IP,57
+742-176_E2-S-ORG2,176,176_E2,striatum,ORG2,71,B,ventral forebrain prog.,ventral forebrain_PC,38
+742-176_E2-S-ORG2,176,176_E2,striatum,ORG2,71,B,ventral forebrain prog.,ventral forebrain_cycl,92
+811-177-D-ORG1,177,177,dorsal,ORG1,76,B,choroid plexus,choroid plexus,132
+811-177-D-ORG1,177,177,dorsal,ORG1,76,B,diencephalon lin.,diencephalon lin.,23
+811-177-D-ORG1,177,177,dorsal,ORG1,76,B,dorsal forebrain,dorsal forebrain_DL,129
+811-177-D-ORG1,177,177,dorsal,ORG1,76,B,dorsal forebrain,dorsal forebrain_UL,326
+811-177-D-ORG1,177,177,dorsal,ORG1,76,B,dorsal forebrain,dorsal forebrain_im,758
+811-177-D-ORG1,177,177,dorsal,ORG1,76,B,dorsal forebrain prog.,dorsal forebrain_IP,343
+811-177-D-ORG1,177,177,dorsal,ORG1,76,B,dorsal forebrain prog.,dorsal forebrain_PC,361
+811-177-D-ORG1,177,177,dorsal,ORG1,76,B,dorsal forebrain prog.,dorsal forebrain_cycl,51
+811-177-D-ORG1,177,177,dorsal,ORG1,76,B,hindbrain prog.,hindbrain_PC,5
+811-177-D-ORG1,177,177,dorsal,ORG1,76,B,midbrain-like,midbrain-like,29
+811-177-D-ORG1,177,177,dorsal,ORG1,76,B,ventral forebrain prog.,ventral forebrain_IP,1
+811-177-D-ORG1,177,177,dorsal,ORG1,76,B,ventral forebrain prog.,ventral forebrain_PC,2
+821-177-V-ORG1,177,177,ventral,ORG1,69,B,diencephalon lin.,diencephalon lin.,68
+821-177-V-ORG1,177,177,ventral,ORG1,69,B,dorsal forebrain,dorsal forebrain_DL,1
+821-177-V-ORG1,177,177,ventral,ORG1,69,B,dorsal forebrain,dorsal forebrain_UL,1
+821-177-V-ORG1,177,177,ventral,ORG1,69,B,dorsal forebrain,dorsal forebrain_im,5
+821-177-V-ORG1,177,177,ventral,ORG1,69,B,dorsal forebrain prog.,dorsal forebrain_PC,1
+821-177-V-ORG1,177,177,ventral,ORG1,69,B,dorsal forebrain prog.,dorsal forebrain_cycl,2
+821-177-V-ORG1,177,177,ventral,ORG1,69,B,eye,eye_ganglion,1
+821-177-V-ORG1,177,177,ventral,ORG1,69,B,hindbrain,hindbrain,2
+821-177-V-ORG1,177,177,ventral,ORG1,69,B,midbrain prog.,midbrain_PC,15
+821-177-V-ORG1,177,177,ventral,ORG1,69,B,midbrain-like,midbrain-like,49
+821-177-V-ORG1,177,177,ventral,ORG1,69,B,oligo,oligo,45
+821-177-V-ORG1,177,177,ventral,ORG1,69,B,oligo,oligo_PC,35
+821-177-V-ORG1,177,177,ventral,ORG1,69,B,striatum,striatum,71
+821-177-V-ORG1,177,177,ventral,ORG1,69,B,stromal,stromal_immune,3
+821-177-V-ORG1,177,177,ventral,ORG1,69,B,ventral forebrain,ventral forebrain_CGE LGE,125
+821-177-V-ORG1,177,177,ventral,ORG1,69,B,ventral forebrain,ventral forebrain_MGE,572
+821-177-V-ORG1,177,177,ventral,ORG1,69,B,ventral forebrain prog.,ventral forebrain_IP,84
+821-177-V-ORG1,177,177,ventral,ORG1,69,B,ventral forebrain prog.,ventral forebrain_PC,176
+821-177-V-ORG1,177,177,ventral,ORG1,69,B,ventral forebrain prog.,ventral forebrain_cycl,63
+822-177-V-ORG2,177,177,ventral,ORG2,69,B,choroid plexus,choroid plexus,3
+822-177-V-ORG2,177,177,ventral,ORG2,69,B,diencephalon lin.,diencephalon lin.,40
+822-177-V-ORG2,177,177,ventral,ORG2,69,B,dorsal forebrain,dorsal forebrain_DL,4
+822-177-V-ORG2,177,177,ventral,ORG2,69,B,dorsal forebrain,dorsal forebrain_UL,8
+822-177-V-ORG2,177,177,ventral,ORG2,69,B,dorsal forebrain,dorsal forebrain_im,72
+822-177-V-ORG2,177,177,ventral,ORG2,69,B,dorsal forebrain prog.,dorsal forebrain_IP,8
+822-177-V-ORG2,177,177,ventral,ORG2,69,B,dorsal forebrain prog.,dorsal forebrain_PC,2
+822-177-V-ORG2,177,177,ventral,ORG2,69,B,dorsal forebrain prog.,dorsal forebrain_cycl,2
+822-177-V-ORG2,177,177,ventral,ORG2,69,B,hindbrain prog.,hindbrain_PC,1
+822-177-V-ORG2,177,177,ventral,ORG2,69,B,midbrain prog.,midbrain_PC,12
+822-177-V-ORG2,177,177,ventral,ORG2,69,B,midbrain-like,midbrain-like,29
+822-177-V-ORG2,177,177,ventral,ORG2,69,B,oligo,oligo,24
+822-177-V-ORG2,177,177,ventral,ORG2,69,B,oligo,oligo_PC,36
+822-177-V-ORG2,177,177,ventral,ORG2,69,B,striatum,striatum,54
+822-177-V-ORG2,177,177,ventral,ORG2,69,B,stromal,stromal_immune,1
+822-177-V-ORG2,177,177,ventral,ORG2,69,B,ventral forebrain,ventral forebrain_CGE LGE,61
+822-177-V-ORG2,177,177,ventral,ORG2,69,B,ventral forebrain,ventral forebrain_MGE,560
+822-177-V-ORG2,177,177,ventral,ORG2,69,B,ventral forebrain prog.,ventral forebrain_IP,85
+822-177-V-ORG2,177,177,ventral,ORG2,69,B,ventral forebrain prog.,ventral forebrain_PC,177
+822-177-V-ORG2,177,177,ventral,ORG2,69,B,ventral forebrain prog.,ventral forebrain_cycl,94
+831-177-M-ORG1,177,177,midbrain,ORG1,70,B,diencephalon lin.,diencephalon lin.,23
+831-177-M-ORG1,177,177,midbrain,ORG1,70,B,hindbrain,hindbrain,12
+831-177-M-ORG1,177,177,midbrain,ORG1,70,B,midbrain prog.,midbrain_PC,94
+831-177-M-ORG1,177,177,midbrain,ORG1,70,B,midbrain-like,midbrain-like,20
+831-177-M-ORG1,177,177,midbrain,ORG1,70,B,oligo,oligo,2
+831-177-M-ORG1,177,177,midbrain,ORG1,70,B,oligo,oligo_PC,27
+831-177-M-ORG1,177,177,midbrain,ORG1,70,B,ventral forebrain,ventral forebrain_MGE,1
+831-177-M-ORG1,177,177,midbrain,ORG1,70,B,ventral forebrain prog.,ventral forebrain_PC,40
+831-177-M-ORG1,177,177,midbrain,ORG1,70,B,ventral forebrain prog.,ventral forebrain_cycl,4
+832-177-M-ORG2,177,177,midbrain,ORG2,70,B,diencephalon lin.,diencephalon lin.,22
+832-177-M-ORG2,177,177,midbrain,ORG2,70,B,hindbrain,hindbrain,49
+832-177-M-ORG2,177,177,midbrain,ORG2,70,B,hindbrain prog.,hindbrain_PC,1
+832-177-M-ORG2,177,177,midbrain,ORG2,70,B,midbrain prog.,midbrain_PC,67
+832-177-M-ORG2,177,177,midbrain,ORG2,70,B,midbrain-like,midbrain-like,31
+832-177-M-ORG2,177,177,midbrain,ORG2,70,B,oligo,oligo_PC,26
+832-177-M-ORG2,177,177,midbrain,ORG2,70,B,ventral forebrain prog.,ventral forebrain_IP,1
+832-177-M-ORG2,177,177,midbrain,ORG2,70,B,ventral forebrain prog.,ventral forebrain_PC,67
+832-177-M-ORG2,177,177,midbrain,ORG2,70,B,ventral forebrain prog.,ventral forebrain_cycl,5
+841-177-S-ORG1,177,177,striatum,ORG1,71,B,diencephalon lin.,diencephalon lin.,44
+841-177-S-ORG1,177,177,striatum,ORG1,71,B,dorsal forebrain,dorsal forebrain_DL,105
+841-177-S-ORG1,177,177,striatum,ORG1,71,B,dorsal forebrain,dorsal forebrain_UL,87
+841-177-S-ORG1,177,177,striatum,ORG1,71,B,dorsal forebrain,dorsal forebrain_im,125
+841-177-S-ORG1,177,177,striatum,ORG1,71,B,dorsal forebrain prog.,dorsal forebrain_IP,149
+841-177-S-ORG1,177,177,striatum,ORG1,71,B,dorsal forebrain prog.,dorsal forebrain_PC,465
+841-177-S-ORG1,177,177,striatum,ORG1,71,B,dorsal forebrain prog.,dorsal forebrain_cycl,82
+841-177-S-ORG1,177,177,striatum,ORG1,71,B,eye,eye_cycl,5
+841-177-S-ORG1,177,177,striatum,ORG1,71,B,eye,eye_ganglion,1
+841-177-S-ORG1,177,177,striatum,ORG1,71,B,eye,eye_photoreceptors,18
+841-177-S-ORG1,177,177,striatum,ORG1,71,B,hindbrain,hindbrain,46
+841-177-S-ORG1,177,177,striatum,ORG1,71,B,hindbrain prog.,hindbrain_PC,73
+841-177-S-ORG1,177,177,striatum,ORG1,71,B,midbrain-like,midbrain-like,50
+841-177-S-ORG1,177,177,striatum,ORG1,71,B,striatum,striatum,242
+841-177-S-ORG1,177,177,striatum,ORG1,71,B,ventral forebrain,ventral forebrain_CGE LGE,13
+841-177-S-ORG1,177,177,striatum,ORG1,71,B,ventral forebrain,ventral forebrain_MGE,4
+841-177-S-ORG1,177,177,striatum,ORG1,71,B,ventral forebrain prog.,ventral forebrain_IP,53
+841-177-S-ORG1,177,177,striatum,ORG1,71,B,ventral forebrain prog.,ventral forebrain_PC,31
+841-177-S-ORG1,177,177,striatum,ORG1,71,B,ventral forebrain prog.,ventral forebrain_cycl,84
+842-177-S-ORG2,177,177,striatum,ORG2,71,B,choroid plexus,choroid plexus,52
+842-177-S-ORG2,177,177,striatum,ORG2,71,B,diencephalon lin.,diencephalon lin.,48
+842-177-S-ORG2,177,177,striatum,ORG2,71,B,dorsal forebrain,dorsal forebrain_DL,18
+842-177-S-ORG2,177,177,striatum,ORG2,71,B,dorsal forebrain,dorsal forebrain_UL,23
+842-177-S-ORG2,177,177,striatum,ORG2,71,B,dorsal forebrain,dorsal forebrain_im,24
+842-177-S-ORG2,177,177,striatum,ORG2,71,B,dorsal forebrain prog.,dorsal forebrain_IP,17
+842-177-S-ORG2,177,177,striatum,ORG2,71,B,dorsal forebrain prog.,dorsal forebrain_PC,36
+842-177-S-ORG2,177,177,striatum,ORG2,71,B,dorsal forebrain prog.,dorsal forebrain_cycl,11
+842-177-S-ORG2,177,177,striatum,ORG2,71,B,eye,eye_ganglion,1
+842-177-S-ORG2,177,177,striatum,ORG2,71,B,eye,eye_photoreceptors,43
+842-177-S-ORG2,177,177,striatum,ORG2,71,B,hindbrain,hindbrain,283
+842-177-S-ORG2,177,177,striatum,ORG2,71,B,hindbrain prog.,hindbrain_PC,140
+842-177-S-ORG2,177,177,striatum,ORG2,71,B,midbrain prog.,midbrain_PC,2
+842-177-S-ORG2,177,177,striatum,ORG2,71,B,midbrain-like,midbrain-like,105
+842-177-S-ORG2,177,177,striatum,ORG2,71,B,striatum,striatum,74
+842-177-S-ORG2,177,177,striatum,ORG2,71,B,stromal,stromal_fibroblasts,10
+842-177-S-ORG2,177,177,striatum,ORG2,71,B,stromal,stromal_immune,5
+842-177-S-ORG2,177,177,striatum,ORG2,71,B,ventral forebrain,ventral forebrain_CGE LGE,7
+842-177-S-ORG2,177,177,striatum,ORG2,71,B,ventral forebrain,ventral forebrain_MGE,3
+842-177-S-ORG2,177,177,striatum,ORG2,71,B,ventral forebrain prog.,ventral forebrain_IP,34
+842-177-S-ORG2,177,177,striatum,ORG2,71,B,ventral forebrain prog.,ventral forebrain_PC,34
+842-177-S-ORG2,177,177,striatum,ORG2,71,B,ventral forebrain prog.,ventral forebrain_cycl,25
+911-178-D-ORG1,178,178,dorsal,ORG1,76,B,diencephalon lin.,diencephalon lin.,17
+911-178-D-ORG1,178,178,dorsal,ORG1,76,B,dorsal forebrain,dorsal forebrain_DL,93
+911-178-D-ORG1,178,178,dorsal,ORG1,76,B,dorsal forebrain,dorsal forebrain_UL,396
+911-178-D-ORG1,178,178,dorsal,ORG1,76,B,dorsal forebrain,dorsal forebrain_im,508
+911-178-D-ORG1,178,178,dorsal,ORG1,76,B,dorsal forebrain prog.,dorsal forebrain_IP,246
+911-178-D-ORG1,178,178,dorsal,ORG1,76,B,dorsal forebrain prog.,dorsal forebrain_PC,288
+911-178-D-ORG1,178,178,dorsal,ORG1,76,B,dorsal forebrain prog.,dorsal forebrain_cycl,21
+911-178-D-ORG1,178,178,dorsal,ORG1,76,B,hindbrain prog.,hindbrain_PC,2
+911-178-D-ORG1,178,178,dorsal,ORG1,76,B,muscle,muscle,292
+911-178-D-ORG1,178,178,dorsal,ORG1,76,B,muscle,muscle_cycl,2
+911-178-D-ORG1,178,178,dorsal,ORG1,76,B,oligo,oligo_PC,2
+911-178-D-ORG1,178,178,dorsal,ORG1,76,B,striatum,striatum,2
+911-178-D-ORG1,178,178,dorsal,ORG1,76,B,stromal,stromal_fibroblasts,1
+911-178-D-ORG1,178,178,dorsal,ORG1,76,B,ventral forebrain prog.,ventral forebrain_PC,5
+912-178-D-ORG2,178,178,dorsal,ORG2,76,B,choroid plexus,choroid plexus,3
+912-178-D-ORG2,178,178,dorsal,ORG2,76,B,diencephalon lin.,diencephalon lin.,15
+912-178-D-ORG2,178,178,dorsal,ORG2,76,B,dorsal forebrain,dorsal forebrain_DL,160
+912-178-D-ORG2,178,178,dorsal,ORG2,76,B,dorsal forebrain,dorsal forebrain_UL,450
+912-178-D-ORG2,178,178,dorsal,ORG2,76,B,dorsal forebrain,dorsal forebrain_im,447
+912-178-D-ORG2,178,178,dorsal,ORG2,76,B,dorsal forebrain prog.,dorsal forebrain_IP,291
+912-178-D-ORG2,178,178,dorsal,ORG2,76,B,dorsal forebrain prog.,dorsal forebrain_PC,491
+912-178-D-ORG2,178,178,dorsal,ORG2,76,B,dorsal forebrain prog.,dorsal forebrain_cycl,60
+912-178-D-ORG2,178,178,dorsal,ORG2,76,B,hindbrain,hindbrain,3
+912-178-D-ORG2,178,178,dorsal,ORG2,76,B,hindbrain prog.,hindbrain_PC,20
+912-178-D-ORG2,178,178,dorsal,ORG2,76,B,midbrain prog.,midbrain_PC,1
+912-178-D-ORG2,178,178,dorsal,ORG2,76,B,muscle,muscle,158
+912-178-D-ORG2,178,178,dorsal,ORG2,76,B,muscle,muscle_cycl,2
+912-178-D-ORG2,178,178,dorsal,ORG2,76,B,stromal,stromal_fibroblasts,7
+912-178-D-ORG2,178,178,dorsal,ORG2,76,B,ventral forebrain prog.,ventral forebrain_PC,10
+912-178-D-ORG2,178,178,dorsal,ORG2,76,B,ventral forebrain prog.,ventral forebrain_cycl,2
+921-178-V-ORG1,178,178,ventral,ORG1,69,B,choroid plexus,choroid plexus,10
+921-178-V-ORG1,178,178,ventral,ORG1,69,B,diencephalon lin.,diencephalon lin.,73
+921-178-V-ORG1,178,178,ventral,ORG1,69,B,hindbrain,hindbrain,1
+921-178-V-ORG1,178,178,ventral,ORG1,69,B,hindbrain prog.,hindbrain_PC,1
+921-178-V-ORG1,178,178,ventral,ORG1,69,B,midbrain prog.,midbrain_PC,12
+921-178-V-ORG1,178,178,ventral,ORG1,69,B,midbrain-like,midbrain-like,41
+921-178-V-ORG1,178,178,ventral,ORG1,69,B,oligo,oligo,19
+921-178-V-ORG1,178,178,ventral,ORG1,69,B,oligo,oligo_PC,106
+921-178-V-ORG1,178,178,ventral,ORG1,69,B,striatum,striatum,33
+921-178-V-ORG1,178,178,ventral,ORG1,69,B,stromal,stromal_fibroblasts,2
+921-178-V-ORG1,178,178,ventral,ORG1,69,B,ventral forebrain,ventral forebrain_CGE LGE,7
+921-178-V-ORG1,178,178,ventral,ORG1,69,B,ventral forebrain,ventral forebrain_MGE,706
+921-178-V-ORG1,178,178,ventral,ORG1,69,B,ventral forebrain prog.,ventral forebrain_IP,142
+921-178-V-ORG1,178,178,ventral,ORG1,69,B,ventral forebrain prog.,ventral forebrain_PC,137
+921-178-V-ORG1,178,178,ventral,ORG1,69,B,ventral forebrain prog.,ventral forebrain_cycl,54
+922-178-V-ORG2,178,178,ventral,ORG2,69,B,choroid plexus,choroid plexus,1
+922-178-V-ORG2,178,178,ventral,ORG2,69,B,diencephalon lin.,diencephalon lin.,33
+922-178-V-ORG2,178,178,ventral,ORG2,69,B,hindbrain,hindbrain,5
+922-178-V-ORG2,178,178,ventral,ORG2,69,B,midbrain prog.,midbrain_PC,7
+922-178-V-ORG2,178,178,ventral,ORG2,69,B,midbrain-like,midbrain-like,9
+922-178-V-ORG2,178,178,ventral,ORG2,69,B,oligo,oligo,127
+922-178-V-ORG2,178,178,ventral,ORG2,69,B,oligo,oligo_PC,50
+922-178-V-ORG2,178,178,ventral,ORG2,69,B,striatum,striatum,30
+922-178-V-ORG2,178,178,ventral,ORG2,69,B,stromal,stromal_immune,1
+922-178-V-ORG2,178,178,ventral,ORG2,69,B,ventral forebrain,ventral forebrain_CGE LGE,23
+922-178-V-ORG2,178,178,ventral,ORG2,69,B,ventral forebrain,ventral forebrain_MGE,1001
+922-178-V-ORG2,178,178,ventral,ORG2,69,B,ventral forebrain prog.,ventral forebrain_IP,157
+922-178-V-ORG2,178,178,ventral,ORG2,69,B,ventral forebrain prog.,ventral forebrain_PC,79
+922-178-V-ORG2,178,178,ventral,ORG2,69,B,ventral forebrain prog.,ventral forebrain_cycl,121
+931-178-M-ORG1,178,178,midbrain,ORG1,70,B,diencephalon lin.,diencephalon lin.,15
+931-178-M-ORG1,178,178,midbrain,ORG1,70,B,hindbrain,hindbrain,146
+931-178-M-ORG1,178,178,midbrain,ORG1,70,B,hindbrain prog.,hindbrain_PC,1
+931-178-M-ORG1,178,178,midbrain,ORG1,70,B,midbrain prog.,midbrain_PC,136
+931-178-M-ORG1,178,178,midbrain,ORG1,70,B,midbrain-like,midbrain-like,19
+931-178-M-ORG1,178,178,midbrain,ORG1,70,B,oligo,oligo,12
+931-178-M-ORG1,178,178,midbrain,ORG1,70,B,oligo,oligo_PC,354
+931-178-M-ORG1,178,178,midbrain,ORG1,70,B,striatum,striatum,1
+931-178-M-ORG1,178,178,midbrain,ORG1,70,B,ventral forebrain,ventral forebrain_CGE LGE,1
+931-178-M-ORG1,178,178,midbrain,ORG1,70,B,ventral forebrain prog.,ventral forebrain_IP,15
+931-178-M-ORG1,178,178,midbrain,ORG1,70,B,ventral forebrain prog.,ventral forebrain_PC,72
+931-178-M-ORG1,178,178,midbrain,ORG1,70,B,ventral forebrain prog.,ventral forebrain_cycl,23
+932-178-M-ORG2,178,178,midbrain,ORG2,70,B,diencephalon lin.,diencephalon lin.,8
+932-178-M-ORG2,178,178,midbrain,ORG2,70,B,midbrain prog.,midbrain_PC,55
+932-178-M-ORG2,178,178,midbrain,ORG2,70,B,midbrain-like,midbrain-like,10
+932-178-M-ORG2,178,178,midbrain,ORG2,70,B,oligo,oligo,3
+932-178-M-ORG2,178,178,midbrain,ORG2,70,B,oligo,oligo_PC,190
+932-178-M-ORG2,178,178,midbrain,ORG2,70,B,ventral forebrain,ventral forebrain_MGE,2
+932-178-M-ORG2,178,178,midbrain,ORG2,70,B,ventral forebrain prog.,ventral forebrain_IP,6
+932-178-M-ORG2,178,178,midbrain,ORG2,70,B,ventral forebrain prog.,ventral forebrain_PC,49
+932-178-M-ORG2,178,178,midbrain,ORG2,70,B,ventral forebrain prog.,ventral forebrain_cycl,18
+941-178-S-ORG1,178,178,striatum,ORG1,71,B,choroid plexus,choroid plexus,18
+941-178-S-ORG1,178,178,striatum,ORG1,71,B,diencephalon lin.,diencephalon lin.,26
+941-178-S-ORG1,178,178,striatum,ORG1,71,B,dorsal forebrain,dorsal forebrain_DL,14
+941-178-S-ORG1,178,178,striatum,ORG1,71,B,dorsal forebrain,dorsal forebrain_UL,61
+941-178-S-ORG1,178,178,striatum,ORG1,71,B,dorsal forebrain,dorsal forebrain_im,62
+941-178-S-ORG1,178,178,striatum,ORG1,71,B,dorsal forebrain prog.,dorsal forebrain_IP,28
+941-178-S-ORG1,178,178,striatum,ORG1,71,B,dorsal forebrain prog.,dorsal forebrain_PC,29
+941-178-S-ORG1,178,178,striatum,ORG1,71,B,dorsal forebrain prog.,dorsal forebrain_cycl,3
+941-178-S-ORG1,178,178,striatum,ORG1,71,B,eye,eye_PC,17
+941-178-S-ORG1,178,178,striatum,ORG1,71,B,eye,eye_cycl,2
+941-178-S-ORG1,178,178,striatum,ORG1,71,B,eye,eye_ganglion,17
+941-178-S-ORG1,178,178,striatum,ORG1,71,B,eye,eye_photoreceptors,57
+941-178-S-ORG1,178,178,striatum,ORG1,71,B,hindbrain,hindbrain,110
+941-178-S-ORG1,178,178,striatum,ORG1,71,B,hindbrain prog.,hindbrain_PC,25
+941-178-S-ORG1,178,178,striatum,ORG1,71,B,midbrain prog.,midbrain_PC,3
+941-178-S-ORG1,178,178,striatum,ORG1,71,B,midbrain-like,midbrain-like,30
+941-178-S-ORG1,178,178,striatum,ORG1,71,B,muscle,muscle,114
+941-178-S-ORG1,178,178,striatum,ORG1,71,B,muscle,muscle_cycl,1
+941-178-S-ORG1,178,178,striatum,ORG1,71,B,oligo,oligo,2
+941-178-S-ORG1,178,178,striatum,ORG1,71,B,oligo,oligo_PC,4
+941-178-S-ORG1,178,178,striatum,ORG1,71,B,striatum,striatum,263
+941-178-S-ORG1,178,178,striatum,ORG1,71,B,stromal,stromal_fibroblasts,8
+941-178-S-ORG1,178,178,striatum,ORG1,71,B,ventral forebrain,ventral forebrain_CGE LGE,31
+941-178-S-ORG1,178,178,striatum,ORG1,71,B,ventral forebrain,ventral forebrain_MGE,14
+941-178-S-ORG1,178,178,striatum,ORG1,71,B,ventral forebrain prog.,ventral forebrain_IP,87
+941-178-S-ORG1,178,178,striatum,ORG1,71,B,ventral forebrain prog.,ventral forebrain_PC,45
+941-178-S-ORG1,178,178,striatum,ORG1,71,B,ventral forebrain prog.,ventral forebrain_cycl,121
+942-178-S-ORG2,178,178,striatum,ORG2,71,B,choroid plexus,choroid plexus,33
+942-178-S-ORG2,178,178,striatum,ORG2,71,B,diencephalon lin.,diencephalon lin.,31
+942-178-S-ORG2,178,178,striatum,ORG2,71,B,dorsal forebrain,dorsal forebrain_DL,19
+942-178-S-ORG2,178,178,striatum,ORG2,71,B,dorsal forebrain,dorsal forebrain_UL,4
+942-178-S-ORG2,178,178,striatum,ORG2,71,B,dorsal forebrain,dorsal forebrain_im,25
+942-178-S-ORG2,178,178,striatum,ORG2,71,B,dorsal forebrain prog.,dorsal forebrain_IP,25
+942-178-S-ORG2,178,178,striatum,ORG2,71,B,dorsal forebrain prog.,dorsal forebrain_PC,29
+942-178-S-ORG2,178,178,striatum,ORG2,71,B,dorsal forebrain prog.,dorsal forebrain_cycl,9
+942-178-S-ORG2,178,178,striatum,ORG2,71,B,eye,eye_PC,265
+942-178-S-ORG2,178,178,striatum,ORG2,71,B,eye,eye_ganglion,212
+942-178-S-ORG2,178,178,striatum,ORG2,71,B,eye,eye_photoreceptors,296
+942-178-S-ORG2,178,178,striatum,ORG2,71,B,hindbrain,hindbrain,102
+942-178-S-ORG2,178,178,striatum,ORG2,71,B,hindbrain prog.,hindbrain_PC,15
+942-178-S-ORG2,178,178,striatum,ORG2,71,B,midbrain-like,midbrain-like,33
+942-178-S-ORG2,178,178,striatum,ORG2,71,B,muscle,muscle,141
+942-178-S-ORG2,178,178,striatum,ORG2,71,B,muscle,muscle_cycl,3
+942-178-S-ORG2,178,178,striatum,ORG2,71,B,striatum,striatum,14
+942-178-S-ORG2,178,178,striatum,ORG2,71,B,stromal,stromal_fibroblasts,29
+942-178-S-ORG2,178,178,striatum,ORG2,71,B,stromal,stromal_immune,2
+942-178-S-ORG2,178,178,striatum,ORG2,71,B,ventral forebrain,ventral forebrain_CGE LGE,2
+942-178-S-ORG2,178,178,striatum,ORG2,71,B,ventral forebrain,ventral forebrain_MGE,1
+942-178-S-ORG2,178,178,striatum,ORG2,71,B,ventral forebrain prog.,ventral forebrain_IP,3
+942-178-S-ORG2,178,178,striatum,ORG2,71,B,ventral forebrain prog.,ventral forebrain_PC,6
+942-178-S-ORG2,178,178,striatum,ORG2,71,B,ventral forebrain prog.,ventral forebrain_cycl,5

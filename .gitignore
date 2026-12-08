@@ -12,6 +12,10 @@ data/**
 !data/*.py
 !data/*.sh
 
+# Downloaded GEO objects (multi-gigabyte Seurat files) and anything extracted
+# from them. Same rule as data/: fetched, never committed.
+GEOdata/
+
 # Embeddings are large; they are published to Zenodo, not git.
 embeddings/
 *.npy

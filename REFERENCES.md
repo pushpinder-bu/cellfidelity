@@ -3,6 +3,13 @@
 Verified against primary sources on 1 October 2026; NUDGE added 7 October 2026; CellGemma added 1 December 2026. Where a claim in the code or
 docs rests on one of these, it is cited by name.
 
+A prior-art search on 8-9 December 2026 added the entries marked *(Dec 2026)*.
+Each carries its **read depth**, because several pages could only be read in
+part: *full* means the whole text, *part* means roughly the first 40% verbatim
+with the rest from a machine summary, *abstract* means the abstract only. Do not
+cite a *part* or *abstract* entry for a claim about what a paper does **not**
+contain without reading the rest.
+
 ## The pseudoreplication argument
 
 - Dann E, et al. "Precise identification of cell states altered in disease using
@@ -17,6 +24,95 @@ docs rests on one of these, it is cited by name.
   *Bioinformatics* 41(10):btaf521, 2025.
   [10.1093/bioinformatics/btaf521](https://doi.org/10.1093/bioinformatics/btaf521)
   — calibrated per-cell p-values with abstention.
+
+### The same argument, already made for iPSC lines *(Dec 2026)*
+
+"Count lines, not cells" is not this repository's idea. What these do not
+contain is a primary reference, a calibrated score, or anything about how many
+*reference* studies a null needs.
+
+- Germain P-L, Testa G. "Taming human genetic variability: transcriptomic
+  meta-analysis guides the experimental design and interpretation of iPSC-based
+  disease modeling." *Stem Cell Reports* 8:1784-1796, 2017.
+  [10.1016/j.stemcr.2017.05.012](https://doi.org/10.1016/j.stemcr.2017.05.012).
+  *Read: part.* "Using more than one iPSC clone per individual results in a
+  major increase in spurious DEGs"; sensitivity "seemed to largely plateau after
+  six individuals per group". Disease versus control, no primary comparator.
+- Volpato V, Webber C. "Addressing variability in iPSC-derived models of human
+  disease: guidelines to promote reproducibility." *Dis Model Mech*
+  13:dmm042317, 2020.
+  [10.1242/dmm.042317](https://doi.org/10.1242/dmm.042317). *Read: full body.*
+  In a five-laboratory study "the laboratory of origin accounted for up to 60%
+  of the captured variation". Recommends more individuals over more lines per
+  individual.
+- Ludwig TE, et al. "ISSCR standards for the use of human stem cells in basic
+  research." *Stem Cell Reports* 18:1744-1752, 2023.
+  [10.1016/j.stemcr.2023.08.003](https://doi.org/10.1016/j.stemcr.2023.08.003).
+  *Read: Section 5 in full.* Recommendation 5.4.2: "If statistics are performed
+  ... the experimental unit should be defined (what is n?)", and for disease
+  comparisons "the experimental unit, or n, would be the number of healthy and
+  diseased cell lines". **Question 2 of `REPORTING.md` restates this and must
+  cite it.** The standards say models should be "benchmarked to native tissue"
+  and give no guidance on how a transcriptomic comparison is scored or reported.
+- Maas RGC, Denning C, Sluijter JPG. "Heterogeneity and optimal study design
+  between cell lines in induced pluripotent stem cell-based cardiac disease
+  modeling." 2026.
+  [10.1093/stcltm/szag001](https://doi.org/10.1093/stcltm/szag001). *Read:
+  part.* Meta-analysis of 21 studies with four or more lines; between-line SD
+  often exceeds the effect size. No power curve.
+- "A practical solution to pseudoreplication bias in single-cell studies."
+  *Nat Commun* 2021.
+  [10.1038/s41467-021-21038-1](https://doi.org/10.1038/s41467-021-21038-1).
+  *Not read; title and DOI from a search result.* The general single-cell
+  statement of the problem.
+
+## Line x protocol designs, and where the variance sits *(Dec 2026)*
+
+- **Naas J, Balmaña M, ... Esk C, Knoblich JA. "Quantitative profiling of human
+  brain organoid cell diversity across four protocols and multiple cell lines."
+  *Cell Reports* 44(9):116168, 2025.**
+  [10.1016/j.celrep.2025.116168](https://doi.org/10.1016/j.celrep.2025.116168).
+  Data GEO GSE277968. *Read: preprint main text; Methods not seen. The deposited
+  object was read directly.* Eight lines x four protocols, the public crossed
+  design. Their NEST-Score is per cell and measures line mixing in a
+  neighbourhood; bulk variance partition gives time 39%, protocol 13%, line 8%.
+  No additive model on a fidelity score and no primary-versus-primary baseline.
+  **`analysis/21` uses this dataset**, and finds every 10x channel holds one
+  protocol and the lines sit in three separate blocks, which the paper's main
+  text does not state.
+- Phipson B, et al. "Evaluation of variability in human kidney organoids."
+  *Nat Methods* 2019.
+  [10.1038/s41592-018-0253-2](https://doi.org/10.1038/s41592-018-0253-2).
+  *Read: part; DOI from a summary.* Per-gene random-effects variance components:
+  "the largest contribution to transcriptional variability was batch-to-batch
+  variability", and comparisons between lines must be differentiated
+  concurrently. The published form of "do not batch by lineage".
+- Subramanian A, et al. "Single cell census of human kidney organoids shows
+  reproducibility and diminished off-target cells after transplantation."
+  *Nat Commun* 2019.
+  [10.1038/s41467-019-13382-0](https://doi.org/10.1038/s41467-019-13382-0).
+  *Read: part.* Four lines, two protocols, but the second protocol ran on one
+  line, so the design is not crossed.
+
+## Labels that depend on the company a cell keeps *(Dec 2026)*
+
+- Vashagh A, Vashagh Y. "CohortHijack: Robustness of Single Cell Annotation to
+  Companion Cell Removal." [arXiv:2608.05900](https://arxiv.org/abs/2608.05900),
+  2026. *Read: full.* A cell's refined label flips when other cells are removed
+  from the cohort and its own expression is untouched; mechanism isolated to
+  kNN neighbourhood refinement; PBMC3K and Paul15 only. **Trap 12 as someone
+  else's paper.** It does not involve a reference, engineered cells or a
+  fidelity score; this repository's contribution is the size of the effect on
+  one (a 69-point gap became 26).
+- Reinuss H, Goldberger J, Kalisky T. "Robustness measures for cell type
+  classification in single-cell RNA-seq datasets of kidney organoids." bioRxiv
+  [10.64898/2026.09.20.752971](https://doi.org/10.64898/2026.09.20.752971),
+  2026. *Read: full text, figures not seen.* A per-cell-type "classification
+  stability score" from repeating label transfer after Poisson resampling of the
+  query counts, shown for fetal kidney beside four organoid protocols. **The
+  nearest thing to call stability.** It perturbs the query where call stability
+  holds out reference studies; it reports no threshold, no separation between
+  primary and engineered, and no inference; one reference of about 600 cells.
 
 ## Existing engineered-cell fidelity methods
 
@@ -34,14 +130,48 @@ docs rests on one of these, it is cited by name.
   the percentile, no stated interpretation of 0.5 — but the measurement is
   theirs. Cite it as the precedent; do not claim the calibration as novel.
 
-- Fujii, Espenschied, Anand, et al. "Quantifying the fidelity of in vitro human
-  cell culture systems using a biomedical foundation model." *PNAS* 2026.
-  [10.1073/pnas.2520482123](https://doi.org/10.1073/pnas.2520482123)
-- Xu, Halle, Hediyeh-zadeh, et al. HOCA / HLOCA endoderm organoid atlas.
-  *Nat Genet* 2025.
-  [10.1038/s41588-025-02182-6](https://doi.org/10.1038/s41588-025-02182-6)
+- **Fujii S, Espenschied ST, Anand V, et al. "Quantifying the fidelity of in
+  vitro human cell culture systems using a biomedical foundation model." *PNAS*
+  123(12):e2520482123, 2026.**
+  [10.1073/pnas.2520482123](https://doi.org/10.1073/pnas.2520482123).
+  *Read (Dec 2026): main text and Methods in full; SI not seen.* **The paper a
+  reader will name first.** Its abstract says "Currently, there are no methods
+  to quantitatively benchmark these systems" and proposes its framework "as a
+  standard benchmarking methodology". Fidelity is "per-cluster labeling
+  efficiency": the frequency of cells in a cluster given a label by a
+  foundation-model classifier fine-tuned on the other dataset (biopsy-derived
+  intestinal culture, 3 donors, against 6 biopsy donors). No
+  primary-versus-primary baseline, no weak-model control, no simpler classifier,
+  no abstention, and the ± on its numbers is not defined. It corresponds to this
+  repository's on-target fraction without the calibration. **Do not write that
+  nobody has proposed a fidelity benchmark.**
+- Xu Q, Halle L, Hediyeh-zadeh S, et al. "An integrated transcriptomic cell
+  atlas of human endoderm-derived organoids." *Nat Genet* 57:1201-1212, 2025.
+  [10.1038/s41588-025-02182-6](https://doi.org/10.1038/s41588-025-02182-6).
+  *Read (Dec 2026): part; the lung section from a summary only.* Percentage of
+  on-target cells per organoid sample; similarity is "influenced by publication
+  and stem cell source", so the two are confounded; no primary-versus-primary
+  baseline found. Includes a lung organoid atlas of 52 samples from 13
+  publications.
 - He Z, et al. HNOCA human neural organoid cell atlas. *Nature* 2024.
-  [10.1038/s41586-024-08172-8](https://doi.org/10.1038/s41586-024-08172-8)
+  [10.1038/s41586-024-08172-8](https://doi.org/10.1038/s41586-024-08172-8).
+  *Read (Dec 2026): part.* Spearman correlation of cell-type average profiles on
+  transcription factors; the unit is cell type x protocol; no within-primary
+  baseline found in the part read.
+- Venkatesan S, Werner JM, Li Y, Gillis J. "Cell type-agnostic transcriptomic
+  signatures enable uniform comparisons of neural maturation." *PLoS Biol*
+  24(4):e3003757, 2026.
+  [10.1371/journal.pbio.3003757](https://doi.org/10.1371/journal.pbio.3003757).
+  *Read (Dec 2026): part.* A maturation clock from 13 fetal brain datasets,
+  error 2.6 weeks. Bears on the maturity axis in `ROADMAP.md`, not on anything
+  built here.
+- Parikh S, ... Luecken MD, Theis FJ. "The Human Pancreas Cell Atlas defines a
+  healthy reference framework for disease contextualization and translational
+  benchmarking." bioRxiv
+  [10.64898/2026.06.22.733853](https://doi.org/10.64898/2026.06.22.733853),
+  2026. *Read (Dec 2026): part.* Calibrates distance against held-out healthy
+  donors for disease cells — the same instinct as the held-out-study null — but
+  its stem-cell-islet comparison reports per-cell SEM.
 - Peng / Cahan. PACNet. *Stem Cell Reports* 2023.
   [10.1016/j.stemcr.2023.06.008](https://doi.org/10.1016/j.stemcr.2023.06.008)
 - Kannan S, et al. Transcriptomic entropy as a batch-robust maturation score.
@@ -51,6 +181,56 @@ docs rests on one of these, it is cited by name.
   [10.1038/s41586-019-1654-9](https://doi.org/10.1038/s41586-019-1654-9)
 - Fleck JS, et al. VoxHunt. *Cell Stem Cell* 2021.
   [10.1016/j.stem.2021.02.015](https://doi.org/10.1016/j.stem.2021.02.015)
+
+## Reporting standards that already exist *(Dec 2026)*
+
+`REPORTING.md` sits beside these, not in place of them.
+
+- "Minimum Information about Organoid Research (MIOR): a framework for
+  reproducibility, interoperability, and translation." *Cell Organoid* 2025.
+  [10.26599/CO.2025.9410020](https://doi.org/10.26599/CO.2025.9410020). *Read:
+  the editorial in full; the supplementary checklist file not seen.* Six
+  modules: project, source, characterisation and QC, culture, engineering,
+  assay and data. The nearest item to fidelity asks for lineage markers to be
+  reported. Nothing on comparison to a primary reference, the unit of
+  replication, the number of lines, or power.
+- ISSCR standards (Ludwig et al. 2023), above: the unit of replication.
+- Brown ME, ... Lau KS, Gracz AD. "Current Practices and Considerations for
+  Benchmarking Human Gastrointestinal Organoids." *Cell Mol Gastroenterol
+  Hepatol* 20(10):101832, 2026.
+  [10.1016/j.jcmgh.2026.101832](https://doi.org/10.1016/j.jcmgh.2026.101832).
+  *Read: part.* A guiding-principles commentary that declines a universal
+  framework ("best approached without reliance on universal frameworks"). It
+  points to a companion article on reporting standards for gastrointestinal
+  organoids that this search did not find.
+
+## The datasets used here, and what their own papers already showed *(Dec 2026)*
+
+- **Alysandratos KD, Garcia-de-Alba C, Yao C, ... Kotton DN. "Culture impact on
+  the transcriptomic programs of primary and iPSC-derived human alveolar type 2
+  cells." *JCI Insight* 8(1):e158937, 2023.**
+  [10.1172/jci.insight.158937](https://doi.org/10.1172/jci.insight.158937).
+  GEO GSE193716. *Read: part.* **The cycling continuum is theirs**: 0.1%, 18%
+  and 66.5% of preculture primary, cultured primary and iPSC-derived AEC2s
+  cycling, inversely related to maturation. Two donor lungs and one iPSC clone
+  in the single-cell data. The paper does not partition the difference into
+  culture and derivation; that split, on a calibrated scale, is what
+  this repository adds.
+- Alysandratos KD, et al. *Cell Reports* 2021.
+  [10.1016/j.celrep.2021.109636](https://doi.org/10.1016/j.celrep.2021.109636).
+  GEO GSE160801, the SFTPC I73T isogenic pair. *Not re-read in Dec 2026.*
+- Habermann AC, et al. "Single-cell RNA sequencing reveals profibrotic roles of
+  distinct epithelial and mesenchymal lineages in pulmonary fibrosis." *Sci Adv*
+  6(28):eaba1972, 2020.
+  [10.1126/sciadv.aba1972](https://doi.org/10.1126/sciadv.aba1972). GEO
+  GSE135893. *Abstract, via PubMed.* 10 control and 20 fibrotic lungs; names the
+  `KRT5-/KRT17+` population. **Source of every axis in the direction test.**
+- Adams TS, et al. "Single-cell RNA-seq reveals ectopic and aberrant
+  lung-resident cell populations in idiopathic pulmonary fibrosis." *Sci Adv*
+  6(28):eaba1983, 2020.
+  [10.1126/sciadv.aba1983](https://doi.org/10.1126/sciadv.aba1983). GEO
+  GSE136831. *Abstract, via PubMed.* Names "aberrant basaloid" cells. **Not the
+  dataset used here; do not attribute the KRT5-/KRT17+ label to it.**
 
 ## Reference mapping incumbents
 

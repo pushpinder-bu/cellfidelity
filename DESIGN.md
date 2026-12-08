@@ -325,6 +325,27 @@ one shared batch draw across all of them, so it can be estimated and subtracted:
 because the scores are already percentile-calibrated and a panel of mostly-poor
 cell types would otherwise make a poor type look average.
 
+**The additive form is an assumption, and on the one public crossed dataset it
+fails for lineage purity (9 Dec 2026).** `analysis/21_crossed_composition.py`
+fits `line + protocol` to the on-target fraction in Naas et al. 2025 (GSE277968:
+eight lines, four protocols, 69 organoids). Residual SD 24.1 points on 23 df
+against 4.4 points between two independent experiments of the same line, a ratio
+of 5.4; 7.2 on the logit scale; 3.8 to 6.2 inside each of the three capture
+blocks; twelve rank reversals. Three consequences for anything built on this
+section:
+
+1. The synthetic validation below shares the model's assumption, so it could not
+   have found this.
+2. With one differentiation per line × type, interaction and noise are the same
+   term. **Two independent differentiations per cell is the minimum** that lets
+   the model say which it is looking at.
+3. `type_j` remains estimable as an average over lines, but its standard error
+   is set by the interaction, not by the residual noise, and it should be
+   reported that way.
+
+Limits: composition only, on the authors' labels, in brain. The error term rests
+on four differences from one line. The calibrated identity score is untested.
+
 Status on synthetic data (`analysis/02_crossed_design.py`, 5 lines x 5 types):
 a large gap (2.0x batch) is recovered with no false positives among three
 gap-free types; a moderate gap (1.5x batch) is **not** detected -- the effect is
@@ -1649,6 +1670,15 @@ adds more (16 → 19–44%) but culture takes the big step. Proliferation is a
 **culture** program with an engineered increment, not a signature of being
 engineered, and it mirrors the fidelity ladder's own split (+0.19 culture,
 +0.70 engineering).
+
+**This reproduces a published result and should be cited as one.** Alysandratos
+et al. (*JCI Insight* 2023), the paper GSE193716 comes from, reports "66.5% of
+iAEC2s and 18% of cultured 1° AEC2s expressed transcripts associated with active
+cell cycling" against 0.1% of preculture cells, and "a continuum of progressively
+more proliferative states" inversely associated with maturation. The counts here
+(0.26%, 16.07%, 43.99% MKI67+) are the same observation by a single marker. What
+this repository adds is Correction 2 below, and the split of the fidelity gap on
+a calibrated scale.
 
 ### Correction 2: cycling cannot be the cause of "no match"
 

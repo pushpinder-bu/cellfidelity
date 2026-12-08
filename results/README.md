@@ -66,6 +66,27 @@ culture-versus-engineering split and must not be quoted as one.
 tested gene by gene. `saturation_sweep.csv` shows the curve still climbing at
 4,000 cells, so 1,529 is below the knee and absolute values are depressed.
 
+## Crossed line × protocol composition (`crossed_naas`)
+
+`analysis/21`, on Naas et al. 2025 (GEO GSE277968; brain organoids, eight lines ×
+four protocols). **No reference atlas and no scoring run are involved**: this is
+the fraction of each organoid's cells carrying the label of its protocol's own
+target region, on the authors' annotation.
+
+| file | what it holds |
+|---|---|
+| `sample_annotation_counts.csv` | cells per organoid sample × annotation, with line, protocol, organoid, 10x channel and block. Everything else is derived from this |
+| `on_target_by_organoid.csv`, `on_target_by_line_protocol.csv` | the on-target percentages |
+| `crossed_fit_summary.csv` | the additive fit under three target definitions, two scales and five scopes |
+| `additive_residuals.csv` | fitted and residual per line × protocol |
+| `crossed_composition.md`, `fig_crossed_composition.png` | the report and its figure |
+
+The summary table was extracted from the deposited Seurat object with
+`scripts/extract_seurat_metadata.py`; the object itself is not committed.
+**Read the residual against the experiment-level noise, which stands on four
+differences from one line.** The 34 organoid pairs are reported and are not the
+error term: two organoids from one differentiation are not two differentiations.
+
 ## What is not here
 
 `results/private/` is gitignored and stays on the SCC. It holds everything

@@ -12,6 +12,14 @@ and data deposition for organoid research, and its journal requires it from
 2026. **MIOR tells you what the cells were. This tells you whether the number
 attached to them means anything.** The two are complements.
 
+Two of the twelve are not new. The [ISSCR standards](https://doi.org/10.1016/j.stemcr.2023.08.003)
+(2023, recommendation 5.4.2) already require that "the experimental unit should
+be defined (what is n?)" and state that for a comparison between lines n is the
+number of lines. Questions 1 and 2 apply that to a fidelity score and attach
+thresholds. The ISSCR text also says a model should be "benchmarked to native
+tissue" and stops there; questions 3 to 12 are about what that benchmark has to
+report before its number can be read.
+
 `analysis/19_report_card.py` grades a scoring run against these twelve
 automatically where it can, and marks the rest NOT REPORTED — which is what a
 reader faces.
@@ -44,6 +52,12 @@ report descriptively, with the confound named. 2–4 → **CAUTION**. ≥ 5 → 
 independent lines detect a shift of **0.28–0.33 null-spreads**, twenty detect
 0.15–0.20. Below five lines, the design cannot resolve anything smaller than a
 third of the full scale however many cells were sequenced.
+
+**In a crossed line × lineage design, count independent differentiations per
+line × lineage as well.** With one, a line that fails a single lineage cannot be
+told from noise. On the one public crossed dataset the line × protocol
+interaction in lineage purity is about five times the experiment-to-experiment
+noise (`analysis/21_crossed_composition.py`), so this is not a formality.
 
 ### 3. Is the reference named and sized?
 

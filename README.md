@@ -54,6 +54,20 @@ first. Raw projection scores against different references are not on a common
 scale and must not go into this model — the calibration is what makes the
 crossed design legal.
 
+**Checked against real crossed data, the additive form does not hold for lineage
+purity.** Naas et al. (*Cell Reports* 2025) ran eight pluripotent lines through
+four brain-organoid protocols. On the fraction of cells that reach the
+protocol's own target, a `line + protocol` model misses by 24 percentage points
+against about 4 points of experiment-to-experiment noise, with outright rank
+reversals: some lines fail one protocol and succeed at the next
+(`analysis/21_crossed_composition.py`, `results/crossed_naas/`). So read the
+model above as a first-order description that was validated only in a simulation
+sharing its assumption. **A crossed design needs at least two independent
+differentiations per line × lineage**, or an interaction of that size is
+indistinguishable from noise. Whether the calibrated identity score behaves the
+same way is untested; that needs a reference atlas this repository does not have
+for brain.
+
 `python analysis/02_crossed_design.py` — recovers a 2.0×-batch gap in one
 lineage with no false positives among three gap-free lineages, at 5 lines × 5
 types. A 1.5×-batch gap is **not** detected at that size.
@@ -233,8 +247,11 @@ control floor. Scored together on one gene set: 47.2% and 70.5-79.8%. A
 
 **Being engineered cannot be distinguished from being in a dish without a
 cultured-primary arm.** Cycling rises 62-fold with culture alone (0.26% to 16.1%
-MKI67+ in the same two donors), so proliferation is largely a dish effect and
-*cannot* explain unmatched cells: cultured primary cycles at 16% and is still
+MKI67+ in the same two donors). That is a reproduction, not a finding: the
+dataset's own paper (Alysandratos et al., *JCI Insight* 2023) reported 0.1%, 18%
+and 66.5% of cells cycling across the same three arms, and the inverse relation
+between proliferation and maturation. What is added here is that the cycling
+difference *cannot* explain unmatched cells: cultured primary cycles at 16% and is still
 97% matched. A damped AT2 program and a culture-format glycolysis signature are
 what separate engineered from primary. Almost no published study has a
 cultured-primary arm; GSE193716 does, and that is the single control this

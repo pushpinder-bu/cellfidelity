@@ -102,25 +102,11 @@ done
 
 cat <<MSG
 
-Send this output back before going further. What happens next depends on it:
+If the listing shows two per-sample 10x .h5 files (it did on 8 Dec 2026):
 
-  per-sample 10x .h5      copy scripts/prepare_gse193716.py's arms.tsv pattern
-  Seurat RDS              python scripts/extract_seurat_metadata.py FILE cells.csv.gz
-                          to read the metadata without R, then scripts/seurat_export.R
-  mtx + barcodes + genes  a short reader, same export layout
+  python scripts/prepare_gse272862.py --dir $DEST/raw --outdir data/gse272862_export
+  H5AD=<hlca core .h5ad> bash scripts/run_company_matrix.sh stage1
 
-Then the comparison this is for, once data/gse272862_export exists:
-
-  alone      qsub -v H5AD=...,ENG=data/gse272862_export,TAG=gse272862_alone,... \\
-                  scripts/run_composition.qsub
-  together   python scripts/merge_exports.py \\
-                  --exports data/gse193716_export data/sftpc_export data/gse272862_export \\
-                  --names GSE193716 GSE160801 GSE272862 \\
-                  --labels arm genotype+timepoint <its column> \\
-                  --outdir data/merged_iat2_3
-             then run_composition.qsub on data/merged_iat2_3
-
-Adding a dataset shrinks the shared gene set, so the two existing datasets will
-not reproduce their merged_fix_a numbers inside the three-way run. That is the
-effect being measured, not a fault. Report all three scales side by side.
+Anything else -- a Seurat object, mtx triplets, bulk -- stop: prepare_gse272862.py
+was written for what was there on that date and names the files it expects.
 MSG

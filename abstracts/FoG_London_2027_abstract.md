@@ -144,3 +144,81 @@ Reproduce with `python analysis/16_abstract_numbers.py results/`.
 - Ciliated power is quoted airway-only (`--exclude tissue=nose`); that run was
   recovered from a job log after a wall-clock kill and covers k=10/9/7 only. The
   claim does not depend on the missing low end, but say so if asked.
+
+---
+
+## Version C (11 Dec 2026): what the poster will say
+
+**Not submitted.** The abstract in the programme is Version B, unchanged, by
+PSB's decision: the poster presents the corrected result and says plainly that
+it differs from the abstract. This section is the record of what changed and
+the text the poster is built from.
+
+### What happened, in order
+
+| date | event |
+|---|---|
+| 14 Oct | Two same-lab datasets, scored in separate runs, come back at 5.2% and 67-78% of cells above the control floor. `scripts/merge_exports.py` is written to score them in one run. |
+| 15 Oct | Trap 12 is found and fixed (`1e3e5f4`): populations in one run shared a random stream, so a population's band and floor statistics depended on what else was in the run. `DESIGN.md` records that the fourteenfold gap "was measured on the broken machinery, and part of it was this". |
+| 15 Oct | The merged run, made after the fix, gives 47.2% and 70.5-79.8%. The pre-fix separate numbers and the post-fix merged numbers are set side by side as "separately" and "together". |
+| 23 Nov - 1 Dec | Version B is written around that comparison and submitted. Its source table labels the separate numbers "superseded as a fidelity estimate, correct as the number you would have published". |
+| 8 Dec | While preparing a third dataset, the mismatch between the two sides is noticed. A seven-context matrix is designed to measure the separate scores on the fixed pipeline. |
+| 11 Dec | The matrix is in (`results/company/`). Scored alone on the fixed pipeline, the same cells are at **56.7%**, not 5.2%. The claim is withdrawn in the README, `REPORTING.md`, `DESIGN.md` and here. |
+
+**The error was not in a calculation.** Every number was computed correctly from
+the run it came from. The error was comparing across a bug fix and calling the
+difference a property of the method, and then quoting the comparison in four
+places while its caveat lived in one.
+
+### Title
+
+The programme will carry the submitted title, *Fidelity scores are not
+comparable across studies: replicate-aware, calibrated scoring of iPSC-derived
+alveolar cells*. The poster adds a line under it:
+
+> *We tested our own headline. It was a seeding bug. Here is what is left.*
+
+### Text (258 words)
+
+Fidelity scores for iPSC-derived cells are compared between studies as a matter
+of routine. We set out to show that they should not be, and our first
+demonstration was wrong. Two datasets from one lab and one protocol, scored
+separately against the Human Lung Cell Atlas, disagreed fourteenfold: 5% against
+67-78% of cells indistinguishable from primary. The disagreement came from a
+random stream shared between populations within a run. With that fixed, three
+same-lab datasets scored alone, in every pair and together at one depth give
+57% against 68-79% alone and 52% against 69-80% together. Which populations
+share a run has no effect. The statistic has about five points of jitter for
+engineered cells, as readily from 40 UMI of depth as from 2,300 genes, and under
+half a point for primary cells. What differs is the cells: three datasets from
+one lab span 26-80% on one scale.
+
+cellfidelity scores engineered cells as percentiles against a null built from
+primary studies held out of the reference, with depth controlled by binomial
+thinning and every draw seeded. In GSE193716, where fresh primary AT2 cells,
+their cultured progeny and iPSC-derived AT2 cells share one batch, being in a
+dish costs +0.19 null-spreads and being engineered a further +0.70. Nearly all
+primary cells receive a stable identity call; about half of iPSC-derived cells
+do.
+
+Power is limited by lines, not atlas size: five lines detect shifts of
+0.28-0.33, and reference studies beyond seven add nothing. One unpinned seed
+moved a published-looking number fourteenfold. Report the seed, the depth, and
+the tolerance.
+
+### Every number in Version C, and where it comes from
+
+| claim | value | source |
+|---|---|---|
+| the withdrawn figure | 5% vs 67-78% | pre-`1e3e5f4` single-dataset runs, `DESIGN.md` |
+| scored alone, fixed pipeline | 56.7% vs 68.2-79.1% | `results/company/{A,B}/identity_band_*.csv` |
+| scored together | 51.8% vs 68.7-80.3% | `results/company/ABC/identity_band_company_ABC.csv` |
+| company has no effect | 0.000 change, A vs AC and AB vs ABC | `results/company/company_nuisance.csv` |
+| jitter, engineered | up to 4.9 points (2,295 genes), 4.6 (40 UMI) | same |
+| jitter, primary | under 0.4 points | `results/company/company_summary.csv` |
+| three datasets on one scale | 25.7-80.3% | `results/company/ABC` |
+| culture step, engineering step | +0.19, +0.70 | `results/merged_seed_a`, `analysis/16` |
+| call stability | 98-99% primary; 49-53% iPSC-derived across contexts | `results/company/company_matrix.csv` |
+| power | 0.28-0.33 at five lines; plateau near seven studies | unchanged from Version B |
+
+Reproduce the first seven rows with `python analysis/23_company_matrix.py results/company`.

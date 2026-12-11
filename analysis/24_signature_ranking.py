@@ -96,6 +96,29 @@ and YAP regulons are small (6 to 25 targets). If the YAP test fails and the
 SMAD test passes, the honest conclusion is that this library cannot see YAP,
 not that YAP is not there.
 
+A third library: measured pathway responses that include YAP (added 11 Dec 2026)
+-------------------------------------------------------------------------------
+The regulon test did not pass (results/signature_collectri_habermann), and the
+reason given in advance held: a nine-gene list is not an instrument for YAP.
+SPEED2 (Rydenfelt et al., NAR 2020) is the same kind of object as CytoSig --
+consensus MEASURED responses -- for 16 pathways, and one of them is built from
+18 YAP/TAZ perturbation experiments. `scripts/speed2_to_matrix.py` writes it as
+a `--signatures` table. Its "Hippo" column is signed so that positive means
+YAP/TAZ activity high; see that script.
+
+THE TEST for SPEED2, fixed before any direction was scored against it: pass
+`--top 1`. With 16 pathways the named one must be **first by joint score,
+positive**, in the full fit and every informative donor fold (chance 1 in 16).
+
+    AT2 -> AT1 axis, and the LATS-inhibitor dish movement     Hippo
+    AT2 -> KRT5-/KRT17+ axis, and the TGF-beta dish movement  TGFb
+
+Stated in advance: in the regulon run YAP1 scored third for the KRT5-/KRT17+
+axis as well as fifteenth for AT1. If Hippo comes first for BOTH axes, TGFb
+fails its test there, and the conclusion is that YAP activity does not tell
+AT1 from the aberrant state -- which would itself be worth knowing. No
+threshold gets adjusted to rescue either.
+
 What a pass would and would not mean
 ------------------------------------
 It would mean the library can recover a ligand from its transcriptional

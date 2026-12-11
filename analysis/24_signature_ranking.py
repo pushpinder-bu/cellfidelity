@@ -61,6 +61,41 @@ needed before `--missing` is read at all. The script prints the ranking for the
 missing direction either way and labels it NOT VALIDATED unless every known
 answer passed.
 
+A second kind of library: transcription-factor regulons (added 11 Dec 2026)
+---------------------------------------------------------------------------
+`--regulons` takes a long table of signed TF -> target edges instead of a
+matrix of measured responses. Written against CollecTRI (Mueller-Dott et al.,
+NAR 2023; `CollecTRI_regulons.csv`, Zenodo 10.5281/zenodo.8192729, CC BY 4.0;
+1,186 TFs, edges +1 or -1). Each TF becomes one column over ALL the direction's
+genes -- +1 or -1 at its targets, 0 elsewhere -- and is scored exactly as above.
+TFs with fewer than `--min-targets` targets among the shared genes are dropped.
+
+This is a different kind of evidence from a measured response. A regulon is a
+list of genes a TF has been reported to regulate, pooled over many cell types
+and decades of papers; it says nothing about how strongly, or in which cells.
+Regulons also differ enormously in size (a handful of targets to over a
+thousand), and a small one is a noisy instrument.
+
+THE TEST for regulons, fixed before any result was seen (11 Dec 2026): pass
+`--top 10`. A known answer passes if one of the named TFs is in the **top ten
+of all TFs tested by joint score, positive**, in the full fit and in every
+informative donor fold. The named sets, from the literature and from what was
+put in the dish, not from this data:
+
+    AT2 -> AT1 axis, and the LATS-inhibitor dish movement
+        TEAD1, TEAD2, TEAD4, YAP1, WWTR1   (nuclear YAP/TAZ acts through TEADs;
+                                            Burgess et al., Cell Stem Cell 2024)
+    AT2 -> KRT5-/KRT17+ axis, and the TGF-beta dish movement
+        SMAD2, SMAD3, SMAD4
+
+With about 800 TFs tested, five named TFs have roughly a 6% chance of putting
+one in the top ten under a random ordering, and three have under 4%.
+
+Stated in advance, because it is the likeliest way this fails: CollecTRI's TEAD
+and YAP regulons are small (6 to 25 targets). If the YAP test fails and the
+SMAD test passes, the honest conclusion is that this library cannot see YAP,
+not that YAP is not there.
+
 What a pass would and would not mean
 ------------------------------------
 It would mean the library can recover a ligand from its transcriptional
@@ -85,7 +120,7 @@ load_centroids, build_axes, gene_spaces = _d13.load_centroids, _d13.build_axes, 
 shared_direction, strip = _d13.shared_direction, _d13.strip
 resolve_status, axis_donors = _d13.resolve_status, _d13.axis_donors
 
-ALPHA, TOP = 10_000.0, 3
+ALPHA = 10_000.0
 
 
 def as_table(df, **kw) -> str:
@@ -127,7 +162,11 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--primary", required=True)
     ap.add_argument("--engineered", default=None)
-    ap.add_argument("--signatures", required=True)
+    ap.add_argument("--signatures", default=None, help="genes x signals table of measured responses")
+    ap.add_argument("--regulons", default=None, help="long CSV of signed TF->target edges: source,target,weight")
+    ap.add_argument("--min-targets", type=int, default=5)
+    ap.add_argument("--top", type=int, default=3, help="a known answer passes inside this rank; "
+                    "3 for the 43-signal cytokine library, 10 for regulons (see the docstring)")
     ap.add_argument("--primary-slug", default="celltype_Sample_Name")
     ap.add_argument("--engineered-slug", default="orig_ident")
     ap.add_argument("--origin-primary", default="AT2")
@@ -142,15 +181,11 @@ def main() -> int:
     ap.add_argument("--outdir", required=True)
     args = ap.parse_args()
 
-    S = pd.read_csv(args.signatures, sep="\t", index_col=0)
-    S = S[~S.index.duplicated()].dropna(how="any")
+    if bool(args.signatures) == bool(args.regulons):
+        raise SystemExit("give exactly one of --signatures or --regulons")
+    TOP = args.top
+    lib_name = Path(args.signatures or args.regulons).name
     known_axis, known_move = parse(args.known_axis), parse(args.known_movement)
-    for kind, d in (("--known-axis", known_axis), ("--known-movement", known_move)):
-        for k, sig in d.items():
-            absent = [s for s in sig if s not in S.columns]
-            if absent:
-                raise SystemExit(f"{kind} {k!r} names {absent}, which this library does not have. "
-                                 f"It has: {', '.join(S.columns)}")
     out = Path(args.outdir); out.mkdir(parents=True, exist_ok=True)
 
     P, Pg = load_centroids(Path(args.primary), args.primary_slug)
@@ -166,6 +201,32 @@ def main() -> int:
     elif known_move or args.missing:
         raise SystemExit("--known-movement and --missing need --engineered")
     genes = np.asarray(P.index).astype(str)
+    if args.signatures:
+        S = pd.read_csv(args.signatures, sep="\t", index_col=0)
+        S = S[~S.index.duplicated()].dropna(how="any")
+    else:
+        R = pd.read_csv(args.regulons, usecols=["source", "target", "weight"])
+        R = R[R["target"].isin(set(genes))].drop_duplicates(["source", "target"])
+        n_t = R.groupby("source").size()
+        keep = n_t[n_t >= args.min_targets].index
+        dropped = sorted(set(n_t.index) - set(keep))
+        R = R[R["source"].isin(keep)]
+        S = (R.pivot(index="target", columns="source", values="weight")
+             .reindex(index=genes).fillna(0.0))            # every gene is a row: non-targets are the background
+        pd.DataFrame({"tf": n_t.index, "targets_among_shared_genes": n_t.values,
+                      "tested": n_t.index.isin(keep)}).to_csv(out / "regulon_sizes.csv", index=False)
+        print(f"regulons: {len(keep)} TFs with >= {args.min_targets} targets among the direction's genes; "
+              f"{len(dropped)} dropped as too small")
+    for kind, d in (("--known-axis", known_axis), ("--known-movement", known_move)):
+        for k, sig in list(d.items()):
+            absent = [x for x in sig if x not in S.columns]
+            if absent:
+                print(f"  NOTE: {kind} {k!r}: {absent} not in the library as tested"
+                      + (" (regulon too small or absent)" if args.regulons else ""))
+            d[k] = [x for x in sig if x in S.columns]
+            if not d[k]:
+                raise SystemExit(f"{kind} {k!r}: none of the named signals is in this library. "
+                                 "The test cannot be run, which is itself the answer about coverage.")
     print(f"library: {S.shape[1]} signals x {S.shape[0]:,} genes; "
           f"{len(pd.Index(genes).intersection(S.index)):,} shared with the direction's {len(genes):,}")
 
@@ -237,7 +298,7 @@ def main() -> int:
 
     # ---- report --------------------------------------------------------------
     n_sig = S.shape[1]
-    L = [f"# Signature ranking against {Path(args.signatures).name}\n",
+    L = [f"# Signature ranking against {lib_name}\n",
          f"_{n_sig} signals; joint score = ridge coefficient (alpha {ALPHA:,.0f}), marginal = Pearson r; "
          f"a known answer passes in the top {TOP} by joint score with positive sign._\n",
          "## The known answers\n",

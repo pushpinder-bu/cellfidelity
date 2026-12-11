@@ -120,3 +120,14 @@ cross-dataset gap this repository reported from October was a seeding bug**, not
 a property of separate scoring. `GSE272862` is two libraries, one per genotype,
 day 194; its genotype mapping is taken from GEO's sample records and nothing in
 the counts confirms it.
+
+## `signature_cytosig_habermann/` — can a ligand library name the driver of an axis? (11 Dec 2026)
+
+`analysis/24_signature_ranking.py`, public data only: the within-donor
+`AT2 -> X` axes from Habermann et al. 2020 (GSE135893, ILD donors) ranked
+against CytoSig's 43 cytokine response signatures (Jiang et al. 2021; fetched
+from the authors' repository, not redistributed here). One known answer, fixed
+before the run: TGF-β for the `AT2 -> KRT5-/KRT17+` axis. It ranks first of 43
+in the full fit and in all five donor folds, leading the runner-up by 0.044; in
+no other axis does the top signal lead by more than 0.009. That is a recovered
+known answer, not a finding — it says the instrument works on this atlas.

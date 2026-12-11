@@ -93,3 +93,87 @@ error term: two organoids from one differentiation are not two differentiations.
 derived from the unpublished in-house TGF-beta dataset, including the direction
 test. A pseudobulk centroid is still derived data; none of it belongs in a
 public repository.
+
+## `merged_seed_a` — the canonical design, bit-reproducible (11 Dec 2026)
+
+`merged_fix_a` predates the commit that seeded the embedding (`9490687`).
+`merged_seed_a` is the same design re-run after it, and was run twice:
+`merged_seed_b` is **byte-identical** to it in the summary, fold, per-cell and
+band tables (`scripts/check_reproducible.py`), so only one copy is kept. Against
+`merged_fix_a` the largest change in any column is 0.005. Fingerprint: 21,594
+reference cells, 22 types, 11 studies, 17,597 shared genes, HVG+PCA, 4,140
+UMI/cell. `merged_fix_a` remains the directory the abstract's numbers were taken
+from; nothing differs between the two beyond the third decimal.
+
+## `company/` — does a score depend on what it is scored with? (11 Dec 2026)
+
+`scripts/run_company_matrix.sh`, tabulated by `analysis/23_company_matrix.py`.
+Three same-lab iPSC-AT2 datasets — A = GSE193716, B = GSE160801, C = GSE272862
+— scored alone (`A`, `B`, `C`), in every pair (`AB`, `AC`, `BC`) and together
+(`ABC`), all thinned to 4,100 UMI/cell. `probe/` is `ABC` at 4,140, the run that
+set the depth. Each context holds the same five files as a merged run.
+
+Start with `company_matrix.md` and `fig_company_matrix.png`. The short version:
+a population's score does not depend on its company; the floor statistic has
+about five points of jitter for engineered populations; and **the "fourteenfold"
+cross-dataset gap this repository reported from October was a seeding bug**, not
+a property of separate scoring. `GSE272862` is two libraries, one per genotype,
+day 194; its genotype mapping is taken from GEO's sample records and nothing in
+the counts confirms it.
+
+## `signature_cytosig_habermann/` — can a ligand library name the driver of an axis? (11 Dec 2026)
+
+`analysis/24_signature_ranking.py`, public data only: the within-donor
+`AT2 -> X` axes from Habermann et al. 2020 (GSE135893, ILD donors) ranked
+against CytoSig's 43 cytokine response signatures (Jiang et al. 2021; fetched
+from the authors' repository, not redistributed here). One known answer, fixed
+before the run: TGF-β for the `AT2 -> KRT5-/KRT17+` axis. It ranks first of 43
+in the full fit and in all five donor folds, leading the runner-up by 0.044; in
+no other axis does the top signal lead by more than 0.009. That is a recovered
+known answer, not a finding — it says the instrument works on this atlas.
+
+## `signature_collectri_habermann/` — the same test with transcription-factor regulons (11 Dec 2026)
+
+`analysis/24 --regulons`, public data only: the Habermann axes against
+CollecTRI's signed TF -> target lists (Mueller-Dott et al. 2023, Zenodo
+10.5281/zenodo.8192729, CC BY 4.0; not redistributed here). The pass rule was
+committed before the run (`ddac5d3`): a named TF in the top ten of all TFs
+tested, in every donor fold. **Neither public known answer passes.** YAP/TEAD
+for `AT2 -> AT1`: best is YAP1 at rank 13 of 769 (folds 9 to 14). SMAD for
+`AT2 -> KRT5-/KRT17+`: best is SMAD4 at rank 13 (folds 11 to 22). Both are in
+the top 2% and neither is clear of the field; the top of each list is a small
+regulon leading by almost nothing. Restricting the genes to those shared with a
+second dataset moves SMAD4 to rank 6, so the verdict also depends on the gene
+universe. The rule is not being moved after the fact: **the regulon library is
+not a validated instrument for these two axes**, and nothing it ranks for an
+unknown direction should be read as a candidate.
+
+Not part of the test, and so not evidence for it, but recorded because a
+reader will see it in the table: FOXJ1 ranks first of 769 for both ciliated
+axes with a large lead, E2F4 first for proliferating cells, TP63 third for
+basal, and NKX2-1 766th for `AT2 -> AT1`. The method can find a transcription
+factor whose regulon is large and specific. CollecTRI's YAP and TEAD regulons
+hold 6 to 25 targets, which was stated in advance as the likeliest way to fail.
+
+## `signature_speed2_habermann/` — a measured YAP signature, and why it does not transfer (11 Dec 2026)
+
+`analysis/24` against SPEED2's 16 measured pathway signatures (Rydenfelt et al.
+2020; converted by `scripts/speed2_to_matrix.py`, not redistributed). Rule
+committed before scoring (`288adf7`): the named pathway first of 16, every
+donor fold. **Neither public known answer passes.** For `AT2 -> AT1` the Hippo
+(YAP/TAZ activity) signature is not merely not first, it is **negative**. For
+`AT2 -> KRT5-/KRT17+`, TGFb is fourth.
+
+The reason is visible in the same table. SPEED2's YAP signature comes from
+YAP/TAZ knockdowns in dividing cancer cell lines, where losing YAP stops
+proliferation. It ranks first, by a wide margin, for the **proliferating
+epithelial cell** axis, and cell-cycle genes sit at the 97th percentile of its
+gene weights. AT1 differentiation is a cell leaving the cycle, so the signature
+points the wrong way. The response was measured; it was measured in the wrong
+kind of cell.
+
+Taken with the two libraries above: a signature lookup recovered TGF-β from measured
+ligand responses, and failed for YAP twice, once because the gene list was nine genes long and once because
+the measured response was mostly something else. Two signals are an anecdote.
+But the assumption every such lookup rests on -- that a response measured
+elsewhere transfers -- held for one and visibly failed for the other.

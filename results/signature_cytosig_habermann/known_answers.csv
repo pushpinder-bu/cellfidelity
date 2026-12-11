@@ -1,0 +1,2 @@
+kind,direction,expected,best,rank_joint,rank_marginal,sign,fold_ranks,verdict
+primary axis,KRT5-/KRT17+,TGFB1 or TGFB3,TGFB1,1,1,+,1 1 1 1 1,PASS

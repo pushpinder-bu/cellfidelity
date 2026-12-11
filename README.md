@@ -184,14 +184,16 @@ them.
 
 And from real data:
 
-5. **A fidelity score is not comparable across datasets unless they were scored
-   together** (trap 11). `harmonise` restricts the reference to the genes shared
-   with whichever engineered dataset is being scored — 19,892 genes for one run,
-   17,649 for another. Different gene sets mean different highly-variable genes,
-   components, null and control floor. Two datasets from the same lab and
-   protocol came back fourteenfold apart on the floor statistic; scored together
-   on one gene set, 47.2% against 70.5-79.8%. **Use
-   `scripts/merge_exports.py` and score everything in one run.**
+5. **Score datasets on one scale, and know the scale's jitter** (trap 11).
+   `harmonise` restricts the reference to the genes shared with whichever
+   engineered dataset is being scored — 19,892 genes for one run, 17,649 for
+   another — so separately scored datasets do not share a gene set, a null or a
+   control floor. Measured on the fixed pipeline, that moves the floor statistic
+   by up to five points for engineered cells, which is also how far it moves
+   with a 40-UMI change in thinning depth. (An earlier version of this item said
+   "fourteenfold"; that was a seeding bug, trap 12, and is withdrawn.)
+   `scripts/merge_exports.py` puts everything in one run and removes the
+   question.
 6. **Ranks are not a depth control** (trap 10). RankPCA was about to be used as
    one. Binomial thinning (`io.downsample_to_common_depth`) is the control;
    report `downsampled_to` with every number.
@@ -240,20 +242,37 @@ uses no gate, no control floor and no reference to a control population, so the
 seeding bug of trap 12 cannot reach it — which is why it is the readout we lead
 with on the composition side.
 
-**Cross-dataset comparability is a method artefact, mostly.** Scored
-separately, two same-lab datasets sat at 5.2% and 67-78% of cells above the
-control floor. Scored together on one gene set: 47.2% and 70.5-79.8%. A
-69-point gap became 26 — about two thirds measurement, one third real.
+**The cross-dataset gap this section used to report was our own bug.** Until
+11 December 2026 it said that two same-lab datasets sat at 5.2% and 67-78% of
+cells above the control floor when scored separately, 47% and 71-80% when scored
+together, and that two thirds of the gap was therefore measurement. The
+"separately" numbers came from runs made before the trap-12 seeding fix.
 
-*A caveat this paragraph owes the reader.* The two sides of that comparison were
-not measured on the same pipeline. The "together" numbers are from the canonical
-run; the "separately" numbers predate the trap-12 fix (`1e3e5f4`), and
-`DESIGN.md` says of those numbers that part of the gap "was this". So the
-direction is established and the split into two thirds and one third is not.
-`scripts/run_company_matrix.sh` re-measures it properly: three same-lab datasets
-scored alone, in every pair and all together, on one pipeline version, one seed
-and one depth. Until those runs are in `results/company/`, read 69 → 26 as the
-observation that prompted the question, not as its answer.
+Re-measured on the fixed pipeline — three same-lab datasets, scored alone, in
+every pair and all together, one seed, one depth (`results/company/`,
+`analysis/23_company_matrix.py`):
+
+| | iAEC2 (GSE193716) | iAT2 (GSE160801) |
+|---|---|---|
+| scored alone | **56.7%** | 68.2-79.1% |
+| scored together | **51.8%** | 68.7-80.3% |
+| *as previously reported, alone* | *5.2%* | *67-78%* |
+
+Scoring together does not close the gap; it widens it by about five points.
+What moved a number fourteenfold was a random stream shared between populations
+in one run, not the choice of gene set. What the matrix does establish:
+
+- **Company alone has no effect at all.** Where adding a dataset leaves the
+  shared gene set unchanged, every score is identical to the last digit.
+- **The floor statistic has about five points of jitter for engineered cells.**
+  It moves that much when the shared gene set changes, and as much again when
+  the thinning depth changes by 40 UMI. Differences smaller than that on this
+  statistic are not readable. Primary arms move by under half a point.
+- **Distance is steadier:** at most 0.06 null-spreads between any two contexts.
+
+The two same-lab datasets still differ by 17 to 29 points when scored together,
+and a third (day 194) sits at 26-34%. That is a difference between cultures, not
+between runs.
 
 **Being engineered cannot be distinguished from being in a dish without a
 cultured-primary arm.** Cycling rises 62-fold with culture alone (0.26% to 16.1%

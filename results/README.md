@@ -93,3 +93,30 @@ error term: two organoids from one differentiation are not two differentiations.
 derived from the unpublished in-house TGF-beta dataset, including the direction
 test. A pseudobulk centroid is still derived data; none of it belongs in a
 public repository.
+
+## `merged_seed_a` — the canonical design, bit-reproducible (11 Dec 2026)
+
+`merged_fix_a` predates the commit that seeded the embedding (`9490687`).
+`merged_seed_a` is the same design re-run after it, and was run twice:
+`merged_seed_b` is **byte-identical** to it in the summary, fold, per-cell and
+band tables (`scripts/check_reproducible.py`), so only one copy is kept. Against
+`merged_fix_a` the largest change in any column is 0.005. Fingerprint: 21,594
+reference cells, 22 types, 11 studies, 17,597 shared genes, HVG+PCA, 4,140
+UMI/cell. `merged_fix_a` remains the directory the abstract's numbers were taken
+from; nothing differs between the two beyond the third decimal.
+
+## `company/` — does a score depend on what it is scored with? (11 Dec 2026)
+
+`scripts/run_company_matrix.sh`, tabulated by `analysis/23_company_matrix.py`.
+Three same-lab iPSC-AT2 datasets — A = GSE193716, B = GSE160801, C = GSE272862
+— scored alone (`A`, `B`, `C`), in every pair (`AB`, `AC`, `BC`) and together
+(`ABC`), all thinned to 4,100 UMI/cell. `probe/` is `ABC` at 4,140, the run that
+set the depth. Each context holds the same five files as a merged run.
+
+Start with `company_matrix.md` and `fig_company_matrix.png`. The short version:
+a population's score does not depend on its company; the floor statistic has
+about five points of jitter for engineered populations; and **the "fourteenfold"
+cross-dataset gap this repository reported from October was a seeding bug**, not
+a property of separate scoring. `GSE272862` is two libraries, one per genotype,
+day 194; its genotype mapping is taken from GEO's sample records and nothing in
+the counts confirms it.

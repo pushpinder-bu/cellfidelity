@@ -87,21 +87,36 @@ Measured on ciliated cells: the detectable shift is flat from 7 to 11 studies
 and `study_null_sd` is 0.28 at every study count, unchanged when the null-pair
 cap is lifted from 40 to 200.
 
-### 5. If two or more datasets are compared, were they scored together?
+### 5. If two or more datasets are compared, were they scored on one scale?
 
-**Threshold.** Scored separately and compared → **FAIL**. One run, one gene set,
-one reference, one null, one floor → pass. The shared gene set and the fraction
-of counts retained from each dataset must both be stated.
+**Threshold.** One run, one gene set, one reference, one null, one floor → pass.
+Scored separately, but against the same reference, at the same depth, on the
+same pinned pipeline, **with the tolerance of the statistic stated** →
+**CAUTION**. Scored separately with any of those differing or unstated →
+**FAIL**. The shared gene set and the fraction of counts retained from each
+dataset must be stated either way.
 
-**Why. This is the one most papers fail, and the consequences are largest.** Two
-datasets from the same lab, the same protocol and the same target cell type,
-scored separately against the same atlas, disagreed **fourteenfold** on the same
-statistic: 5.2% against 67–78% of cells above the control floor. Scored together
-on one gene set: 47.2% against 70.5–79.8%. A 69-point gap became 26 — about two
-thirds measurement, one third real. The cause is mundane: the reference is
-restricted to the genes shared with whichever dataset is being scored, so
-different datasets get different highly-variable genes, components, null and
-floor. **Nothing in either output said so.** (Trap 11.)
+**Why, and a correction.** This standard used to say that separate scoring
+fails outright, on the strength of two same-lab datasets that "disagreed
+fourteenfold" when scored apart. **That number was produced by a seeding bug in
+our own pipeline (trap 12) and is withdrawn.** Re-measured on the fixed pipeline
+across three datasets in every combination (`results/company/`):
+
+- the same populations scored alone and scored together differ by at most
+  **4.9 points** on the fraction of cells above the control floor, and by at
+  most 0.06 null-spreads on distance;
+- a 40-UMI change in thinning depth, with nothing else changed, moves the same
+  statistic by up to **4.6 points**;
+- which other populations share a run has no effect whatever once the gene set
+  is held fixed.
+
+So the mechanism is real — the reference is restricted to the genes shared with
+whichever dataset is being scored, and separately scored datasets therefore have
+different highly-variable genes, components, null and floor — but on a pinned
+pipeline its size is the statistic's own jitter. What makes separately scored
+numbers incomparable in practice is everything question 12 asks about. The
+honest requirement is to state the tolerance, and nobody does. (Trap 11; the
+withdrawn figure is recorded in `DESIGN.md`.)
 
 ### 6. How was sequencing depth controlled?
 

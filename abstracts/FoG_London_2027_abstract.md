@@ -1,5 +1,19 @@
 # Festival of Genomics & Biodata London 2027 — cellfidelity poster abstract (draft, 17 Nov 2026)
 
+> **Correction, 11 December 2026 — read before quoting anything below.**
+> The opening claim of the submitted abstract (Version B) does not survive
+> re-measurement. "5% against 67-78% … scored together, 47% against 71-80% …
+> two-thirds of that gap was measurement" compared runs made before and after
+> the trap-12 seeding fix. On the fixed pipeline the same populations score
+> **56.7% against 68-79% alone and 51.8% against 69-80% together**
+> (`results/company/`, `analysis/23`). The fourteenfold gap was a seeding bug.
+> Against the seeded re-run (`results/merged_seed_a`): the two distance steps
+> reproduce (+0.19 and +0.70); call stability for the iPSC-derived cells is
+> 53.0% where the abstract says 54%, and 49-53% across the company contexts, so
+> quote it as "about half". Proliferation and the power numbers come from other
+> runs and are unaffected. The text below is kept as submitted.
+
+
 Event: 27–28 Jan 2027, ExCeL London. **Poster abstract deadline: 7pm GMT (2pm ET), Fri 4 Dec 2026.** Submitted via an in-person poster ticket link on https://festivalofgenomics.com/london/poster-zone; reviewed within 4 weeks; in-person attendance required (no digital posters); six posters get a 10-min main-agenda slot. Eligibility: research institution / pharma / charity / healthcare employer only, no dual affiliation with a technology provider. Word limit not stated on the page — check the form or ask info@frontlinegenomics.com.
 
 **Title:** Separating the cost of culture from the cost of engineering: replicate-aware, calibrated fidelity scoring of iPSC-derived alveolar cells

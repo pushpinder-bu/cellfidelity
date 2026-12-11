@@ -1733,3 +1733,80 @@ reporting standard, not a nicety.
 
 Seven populations, nested within two studies and shared batches. No p-values are
 reported on purpose.
+
+## Measured, 11 Dec 2026: the company matrix, and a headline withdrawn
+
+**The claim.** From 14 October this document, the README, `REPORTING.md`
+question 5 and the abstract submitted on 1 December all said: two same-lab
+iPSC-AT2 datasets scored separately sat at 5.2% and 67-78% above the control
+floor; scored together on one gene set, 47.2% and 70.5-79.8%; so about two
+thirds of the gap was measurement, and a fidelity score is not comparable across
+datasets unless they were scored together.
+
+**What was wrong with it.** The two sides were measured on different pipeline
+versions. The "together" side was post-`1e3e5f4`. The "separately" side was
+pre-fix, and the trap-12 section above had already said so in as many words
+("measured on the broken machinery, and part of it was this"). The caveat was
+recorded here and never travelled to the three other places the number was
+quoted. Nobody re-ran the separate scores.
+
+**The measurement.** `scripts/run_company_matrix.sh`: GSE193716 (A), GSE160801
+(B) and a third same-lab dataset, GSE272862 (C), scored alone, in every pair and
+all together, one pipeline version, one seed, 4,100 UMI/cell. Cells above the
+control floor:
+
+| population | alone | in pairs | all three |
+|---|---|---|---|
+| A iAEC2 | 56.7 | 51.8 (AB), 56.7 (AC) | 51.8 |
+| B mutant d30 | 79.1 | 80.3, 80.3 | 80.3 |
+| B mutant d113 | 77.6 | 78.4, 79.2 | 78.4 |
+| B corrected d113 | 74.4 | 77.9, 75.0 | 77.9 |
+| B corrected d30 | 68.2 | 68.7, 70.8 | 68.7 |
+| C mutant d194 | 33.4 | 33.1, 30.0 | 33.6 |
+| C corrected d194 | 26.0 | 28.7, 24.1 | 25.7 |
+| A primary fresh | 98.0 | 98.2, 98.0 | 98.2 |
+| A primary cultured | 97.9 | 97.5, 97.9 | 97.5 |
+
+**iAEC2 scored alone is 56.7%, not 5.2%.** The fourteenfold gap was the seeding
+bug. Scoring together moves iAEC2 *down* five points and the GSE160801
+populations up by one to four, so it widens the gap rather than closing it.
+
+**Three things the matrix does show.**
+
+1. *Company alone has no effect.* AC shares A's gene set (19,892) and ABC shares
+   AB's (17,597). In both, every score for every population is identical to the
+   last digit. The trap-12 fix does what it says, on real data.
+2. *The floor statistic jitters by about five points for engineered cells, and
+   the jitter does not scale with what changed.* A 15-gene difference in the
+   shared set (B against BC) moves one population by 2.6 points; a 2,295-gene
+   difference (A against AB) moves iAEC2 by 4.9; and re-thinning the three-way
+   run to 4,140 instead of 4,100 UMI, with nothing else changed, moves one
+   population by 4.6. Primary arms move by under half a point throughout.
+   Call stability and on-target fraction jitter similarly, by up to 7.5 and 6.8
+   points for one population.
+3. *Distance does not.* `n_spreads_on_target` moves by at most 0.062 between any
+   two contexts, against a fold-to-fold SD of 0.34-0.45.
+
+**What trap 11 is now.** The mechanism stands: `harmonise` gives separately
+scored datasets different gene sets, components, null and floor. Its measured
+size, on a pinned pipeline at matched depth, is the statistic's own jitter. It
+is a reason to state a tolerance, not a reason to call separate scores
+incomparable.
+
+**What is left of the result, and it is not nothing.** Three datasets from one
+lab and one protocol, scored together on one scale, span 26% to 80% above the
+floor. That spread survives every context. It tracks culture age loosely (day 7
+after passage, day 30, day 113, day 194) and is confounded with line and study
+throughout. It is the between-study variation of engineered cells, measured on
+one scale for the first time in this project, and it is larger than any
+engineering-versus-primary contrast this repository has reported an interval
+for.
+
+**The seeded re-run of the canonical design** was made the same week:
+`merged_seed_a` and `merged_seed_b` are byte-identical, and differ from
+`merged_fix_a` by at most 0.005 in any column.
+
+**The lesson is trap 19 applied to ourselves, and one new habit.** A before/after
+comparison across a bug fix is not a measurement of anything but the bug. And a
+caveat written in one file is not a caveat: when a number is withdrawn, grep for
+every place it is quoted, in the same commit.

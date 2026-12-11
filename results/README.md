@@ -154,3 +154,26 @@ axes with a large lead, E2F4 first for proliferating cells, TP63 third for
 basal, and NKX2-1 766th for `AT2 -> AT1`. The method can find a transcription
 factor whose regulon is large and specific. CollecTRI's YAP and TEAD regulons
 hold 6 to 25 targets, which was stated in advance as the likeliest way to fail.
+
+## `signature_speed2_habermann/` — a measured YAP signature, and why it does not transfer (11 Dec 2026)
+
+`analysis/24` against SPEED2's 16 measured pathway signatures (Rydenfelt et al.
+2020; converted by `scripts/speed2_to_matrix.py`, not redistributed). Rule
+committed before scoring (`288adf7`): the named pathway first of 16, every
+donor fold. **Neither public known answer passes.** For `AT2 -> AT1` the Hippo
+(YAP/TAZ activity) signature is not merely not first, it is **negative**. For
+`AT2 -> KRT5-/KRT17+`, TGFb is fourth.
+
+The reason is visible in the same table. SPEED2's YAP signature comes from
+YAP/TAZ knockdowns in dividing cancer cell lines, where losing YAP stops
+proliferation. It ranks first, by a wide margin, for the **proliferating
+epithelial cell** axis, and cell-cycle genes sit at the 97th percentile of its
+gene weights. AT1 differentiation is a cell leaving the cycle, so the signature
+points the wrong way. The response was measured; it was measured in the wrong
+kind of cell.
+
+Taken with the two libraries above: a signature lookup recovered TGF-β from measured
+ligand responses, and failed for YAP twice, once because the gene list was nine genes long and once because
+the measured response was mostly something else. Two signals are an anecdote.
+But the assumption every such lookup rests on -- that a response measured
+elsewhere transfers -- held for one and visibly failed for the other.

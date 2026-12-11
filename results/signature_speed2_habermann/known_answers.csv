@@ -1,0 +1,3 @@
+kind,direction,expected,best,rank_joint,rank_marginal,sign,fold_ranks,verdict
+primary axis,AT1,Hippo,Hippo,12,12,-,16 16 16 16 16,FAIL
+primary axis,KRT5-/KRT17+,TGFb,TGFb,4,4,+,4 5 4 4 5,FAIL

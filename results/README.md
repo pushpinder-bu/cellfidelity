@@ -131,3 +131,26 @@ before the run: TGF-β for the `AT2 -> KRT5-/KRT17+` axis. It ranks first of 43
 in the full fit and in all five donor folds, leading the runner-up by 0.044; in
 no other axis does the top signal lead by more than 0.009. That is a recovered
 known answer, not a finding — it says the instrument works on this atlas.
+
+## `signature_collectri_habermann/` — the same test with transcription-factor regulons (11 Dec 2026)
+
+`analysis/24 --regulons`, public data only: the Habermann axes against
+CollecTRI's signed TF -> target lists (Mueller-Dott et al. 2023, Zenodo
+10.5281/zenodo.8192729, CC BY 4.0; not redistributed here). The pass rule was
+committed before the run (`ddac5d3`): a named TF in the top ten of all TFs
+tested, in every donor fold. **Neither public known answer passes.** YAP/TEAD
+for `AT2 -> AT1`: best is YAP1 at rank 13 of 769 (folds 9 to 14). SMAD for
+`AT2 -> KRT5-/KRT17+`: best is SMAD4 at rank 13 (folds 11 to 22). Both are in
+the top 2% and neither is clear of the field; the top of each list is a small
+regulon leading by almost nothing. Restricting the genes to those shared with a
+second dataset moves SMAD4 to rank 6, so the verdict also depends on the gene
+universe. The rule is not being moved after the fact: **the regulon library is
+not a validated instrument for these two axes**, and nothing it ranks for an
+unknown direction should be read as a candidate.
+
+Not part of the test, and so not evidence for it, but recorded because a
+reader will see it in the table: FOXJ1 ranks first of 769 for both ciliated
+axes with a large lead, E2F4 first for proliferating cells, TP63 third for
+basal, and NKX2-1 766th for `AT2 -> AT1`. The method can find a transcription
+factor whose regulon is large and specific. CollecTRI's YAP and TEAD regulons
+hold 6 to 25 targets, which was stated in advance as the likeliest way to fail.

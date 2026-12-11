@@ -1,0 +1,3 @@
+kind,direction,expected,best,rank_joint,rank_marginal,sign,fold_ranks,verdict
+primary axis,AT1,TEAD1 or TEAD2 or TEAD4 or YAP1 or WWTR1,YAP1,13,71,+,13 9 13 11 14,FAIL
+primary axis,KRT5-/KRT17+,SMAD2 or SMAD3 or SMAD4,SMAD4,13,6,+,16 22 20 11 19,FAIL

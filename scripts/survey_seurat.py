@@ -36,9 +36,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import rds_walk as rw  # noqa: E402
 from extract_seurat_metadata import metadata_frame  # noqa: E402
 
-# Symbols that are unambiguously one species' casing convention.
-HUMAN = {"SFTPC", "AGER", "NKX2-1", "EPCAM", "COL1A1", "PECAM1", "PTPRC", "ACTA2", "TBX4", "WNT2"}
-MOUSE = {"Sftpc", "Ager", "Nkx2-1", "Epcam", "Col1a1", "Pecam1", "Ptprc", "Acta2", "Tbx4", "Wnt2"}
+# Human HGNC symbols are upper case (SFTPC); mouse MGI symbols are title case
+# (Sftpc). A marker list is not enough: an object whose first few thousand
+# symbols happen to miss the list reports "unclear", which is what the first
+# version did on a plainly mouse object (iLM Dataset1, 15 Dec). Counting the
+# casing of every symbol cannot miss.
 
 
 def opener(path: Path):
@@ -120,13 +122,16 @@ def integerness(obj) -> str:
 
 
 def species(genes) -> str:
-    g = set(map(str, genes[:4000]))
-    h, m = len(g & HUMAN), len(g & MOUSE)
-    if h and not m:
+    g = [str(x) for x in genes if str(x)[:1].isalpha()]
+    if not g:
+        return "unknown"
+    up = sum(1 for x in g if x.isupper())
+    title = sum(1 for x in g if x[:1].isupper() and x[1:].islower())
+    if up > 4 * title:
         return "human"
-    if m and not h:
-        return "MOUSE"
-    return f"unclear (human markers {h}, mouse markers {m})"
+    if title > 4 * up:
+        return f"MOUSE  <-- not scoreable against the human atlas ({title:,}/{len(g):,} title-case symbols)"
+    return f"unclear ({up:,} upper-case, {title:,} title-case of {len(g):,})"
 
 
 def main() -> int:
@@ -179,7 +184,9 @@ def main() -> int:
             print(f"  [walk stopped in the tail: {s['__stopped__']}]")
         if args.out and len(df):
             o = Path(args.out); o.mkdir(parents=True, exist_ok=True)
-            dst = o / f"{p.parent.name}_{p.stem}_cells.csv.gz"
+            # Two folders called Dataset2 overwrote each other on the first
+            # run; the grandparent is what tells iAT1/Dataset2 from iLM/Dataset2.
+            dst = o / f"{p.parent.parent.name}_{p.parent.name}_{p.stem}_cells.csv.gz"
             df.to_csv(dst)
             print(f"  -> {dst}")
     return 0

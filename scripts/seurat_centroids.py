@@ -96,6 +96,15 @@ def main() -> int:
     ap.add_argument("--assay", default="RNA")
     ap.add_argument("--min-cells", type=int, default=20)
     ap.add_argument("--block", type=int, default=2000, help="cells per streamed block")
+    ap.add_argument("--downsample", type=float, default=None, metavar="UMI",
+                    help="binomially thin every cell to this library size first "
+                         "(cells already below it are left alone)")
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--genes", default=None,
+                    help="comma-separated symbols; also write per-cell counts for these")
+    ap.add_argument("--extra-meta", default=None,
+                    help="CSV with a `cell` column and more per-cell columns to group on; "
+                         "the usual source is a previous run's per_cell_genes.csv.gz")
     ap.add_argument("--tmpdir", default=None)
     ap.add_argument("--keep-tmp", action="store_true")
     args = ap.parse_args()
@@ -134,6 +143,21 @@ def main() -> int:
         if cells is not None and list(md.index[:50]) != list(cells[:50]):
             print("  NOTE: metadata row names and matrix column names differ; using file order")
 
+        if args.extra_meta:
+            ex = pd.read_csv(args.extra_meta)
+            if "cell" not in ex.columns:
+                raise SystemExit("--extra-meta needs a `cell` column")
+            ex = ex.set_index("cell")
+            key = pd.Index(cells if cells is not None else md.index.astype(str))
+            miss = int((~key.isin(ex.index)).sum())
+            if miss:
+                raise SystemExit(f"--extra-meta is missing {miss:,} of {len(key):,} cells")
+            add = [c for c in ex.columns if c not in md.columns]
+            md = md.copy()
+            for c in add:
+                md[c] = ex.loc[key, c].to_numpy()
+            print(f"  --extra-meta added {len(add)} columns: {add[:6]}")
+
         specs = []
         for spec in args.groups:
             cols = spec.split("+")
@@ -153,8 +177,16 @@ def main() -> int:
         if not specs:
             raise SystemExit("no grouping survived --min-cells")
 
+        want = [g.strip() for g in args.genes.split(",")] if args.genes else []
+        grow = {g: int(np.flatnonzero(genes == g)[0]) for g in want if (genes == g).any()}
+        for g in want:
+            if g not in grow:
+                print(f"  NOTE: gene {g!r} is not in this object")
+        per_cell = {g: np.zeros(ncol) for g in grow}
+
         acc = [np.zeros((nrow, len(idx)), dtype=np.float64) for _, _, idx, _, _ in specs]
         tot = np.zeros(ncol); nnz = np.zeros(ncol, dtype=np.int64)
+        raw_tot = np.zeros(ncol)
         I, X = counts.a["i"], counts.a["x"]
         for c0 in range(0, ncol, args.block):
             c1 = min(c0 + args.block, ncol)
@@ -167,10 +199,29 @@ def main() -> int:
             col = np.repeat(np.arange(c0, c1), np.diff(ptr))
             sums = np.add.reduceat(xx, ptr[:-1]) if hi > lo else np.zeros(c1 - c0)
             sums[np.diff(ptr) == 0] = 0.0
+            raw_tot[c0:c1] = sums
+            if args.downsample:
+                # Binomial thinning, the generative model for sequencing less
+                # deeply. Seeded PER CELL so the result does not depend on
+                # --block: one shared stream would re-draw every cell when the
+                # block size changed (trap 17 is about exactly this).
+                for j in range(c1 - c0):
+                    a, b = int(ptr[j]), int(ptr[j + 1])
+                    if b == a or sums[j] <= args.downsample:
+                        continue
+                    rng = np.random.default_rng([args.seed, c0 + j])
+                    xx[a:b] = rng.binomial(xx[a:b].astype(np.int64),
+                                           args.downsample / sums[j]).astype(float)
+                sums = np.add.reduceat(xx, ptr[:-1])
+                sums[np.diff(ptr) == 0] = 0.0
             tot[c0:c1] = sums
             nnz[c0:c1] = np.diff(ptr)
             with np.errstate(divide="ignore", invalid="ignore"):
                 ln = np.log1p(xx / np.repeat(np.where(sums > 0, sums, 1.0), np.diff(ptr)) * 1e4)
+            for g, r in grow.items():
+                hit = ii == r
+                if hit.any():
+                    per_cell[g][col[hit]] = xx[hit]
             for k, (_, _, idx, assign, _) in enumerate(specs):
                 g = assign[col]
                 ok = g >= 0
@@ -178,15 +229,30 @@ def main() -> int:
                     np.add.at(acc[k], (ii[ok], g[ok]), ln[ok])
             print(f"    cells {c1:,}/{ncol:,}", flush=True)
 
-        for name, want in (("nCount_RNA", tot), ("nFeature_RNA", nnz)):
+        if args.downsample:
+            print(f"  thinned to {args.downsample:,.0f} UMI: median library "
+                  f"{np.median(raw_tot):,.0f} -> {np.median(tot):,.0f}")
+        for name, want in (("nCount_RNA", raw_tot), ("nFeature_RNA", nnz)):
             if name in md.columns:
                 have = md[name].to_numpy(float)
                 bad = int((~np.isclose(have, want)).sum())
+                if name == "nFeature_RNA" and args.downsample:
+                    print("  check nFeature_RNA: skipped (thinning drops genes)")
+                    continue
                 print(f"  check {name}: {'OK' if bad == 0 else f'{bad:,} of {ncol:,} cells DISAGREE'}")
                 if bad:
                     raise SystemExit("the matrix as read does not reproduce the object's own metadata")
 
         out = Path(args.outdir); out.mkdir(parents=True, exist_ok=True)
+        if per_cell:
+            cols = {"cell": (cells if cells is not None else md.index.astype(str)),
+                    "library_size": tot, "genes_detected": nnz}
+            for c in md.columns:
+                if md[c].dtype == object or md[c].nunique() < 30:
+                    cols[c] = md[c].to_numpy()
+            cols.update({f"count_{g}": v for g, v in per_cell.items()})
+            pd.DataFrame(cols).to_csv(out / "per_cell_genes.csv.gz", index=False)
+            print(f"  wrote {out}/per_cell_genes.csv.gz ({len(grow)} genes)")
         for k, (spec, cols, idx, _, n) in enumerate(specs):
             M = acc[k] / n[None, :]
             slug = "".join(ch if ch.isalnum() else "_" for ch in spec).strip("_")

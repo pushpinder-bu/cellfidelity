@@ -4,7 +4,10 @@ format to read a Seurat object; stops loudly on anything it does not know."""
 import sys, struct, pickle, numpy as np
 BIG = 3_000_000
 class Stub:
-    def __init__(s, off, n, dt): s.off, s.n, s.dt = off, n, dt
+    # `head` is the first few values, kept so that a caller can ask what KIND
+    # of numbers a skipped vector holds (counts or normalised) without a second
+    # pass. Costs 32 KB per stubbed vector and saves a rewind on a gzip stream.
+    def __init__(s, off, n, dt, head=None): s.off, s.n, s.dt, s.head = off, n, dt, head
     def __repr__(s): return f"<stub {s.dt} n={s.n:,} @{s.off}>"
 class Node:
     __slots__ = ("t", "v", "a")
@@ -22,7 +25,11 @@ class R:
         return n
     def vec(s, dt, size):
         n = s.length(); off = s.f.tell()
-        if n > BIG: s.f.seek(off + n * size); return Stub(off, n, dt)
+        if n > BIG:
+            k = min(n, 4096)
+            head = np.frombuffer(s.f.read(k * size), dtype=dt)
+            s.f.seek(off + n * size)
+            return Stub(off, n, dt, head)
         return np.frombuffer(s.f.read(n * size), dtype=dt)
     def attrs(s):
         it = s.item(); out = {}
@@ -82,8 +89,14 @@ class R:
                 v = start + inc * np.arange(int(n))
                 return Node(13 if cls == "compact_intseq" else 14, v, a)
             if cls.startswith("wrap_"):
-                inner = state.v[0]
-                inner.a.update(a); return inner
+                # `state` is a pairlist for some writers and a plain list for
+                # others, so its first element is either (tag, value) or the
+                # value. Taking the tuple raised AttributeError on five of the
+                # ten CReM objects (15 Dec).
+                inner = state.v[0][1] if state.t == 2 else state.v[0]
+                if isinstance(inner, Node):
+                    inner.a.update(a)
+                return inner
             if cls == "deferred_string":
                 arg = state.v[0][1]
                 return Node(16, [str(x) for x in np.asarray(arg.v)], a)

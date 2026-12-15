@@ -145,7 +145,10 @@ def main() -> int:
 
     out = Path(args.outdir)
     out.mkdir(parents=True, exist_ok=True)
-    sio.mmwrite(str(out / "counts.mtx"), M.T.tocoo())   # genes x cells
+    # CSR cells x genes, not MatrixMarket text. `load_engineered` reads either,
+    # and the merged matrix here is ~128M stored values -- about 2 GB as text,
+    # written and re-parsed on every run, against ~250 MB compressed.
+    sp.save_npz(out / "counts.npz", M.tocsr(), compressed=True)
     (out / "features.tsv").write_text("\n".join(shared) + "\n")
     (out / "barcodes.tsv").write_text("\n".join(meta["cell_id"]) + "\n")
     meta.to_csv(out / "metadata.csv", index=False)

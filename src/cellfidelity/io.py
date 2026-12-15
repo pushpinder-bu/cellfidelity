@@ -26,6 +26,14 @@ LINEAGE_PATTERNS = {
     "basal": ["basal"],
     "ciliated": ["ciliated"],
     "endothelial": ["endothelial", "ec capillary", "ec arterial", "ec venous"],
+    # For iLM against the He 2022 fetal lung atlas, whose labels are "Mid
+    # fibro", "Alveolar fibro", "Early fibro", "Adventitial fibro", "Airway
+    # fibro", "Interm fibro", "Myofibro 1..3". "fibroblast" is the target
+    # lineage; "mesenchyme" is the wider compartment, for the off-target
+    # denominator rather than the target.
+    "fibroblast": ["fibro", "myofibro"],
+    "mesenchyme": ["fibro", "myofibro", "smc", "smooth muscle", "pericyte",
+                   "chondrocyte", "mesothelial"],
 }
 
 
@@ -35,13 +43,25 @@ def load_engineered(path: Path):
     import scipy.sparse as sp
 
     path = Path(path)
-    need = ["counts.mtx", "barcodes.tsv", "features.tsv", "metadata.csv"]
+    # Two matrix formats. `counts.mtx` is MatrixMarket text, genes x cells, as
+    # seurat_export.R and merge_exports.py have always written it. `counts.npz`
+    # is the same matrix stored as cells x genes CSR; it is an order of
+    # magnitude smaller and is what seurat_to_export.py writes, because the
+    # immune compendium is 343,976 cells and its .mtx would be ~20 GB of text.
+    # Both are read here so every existing export keeps working unchanged.
+    npz, mtx = path / "counts.npz", path / "counts.mtx"
+    need = ["barcodes.tsv", "features.tsv", "metadata.csv"]
     missing = [f for f in need if not (path / f).exists()]
+    if not (npz.exists() or mtx.exists()):
+        missing.append("counts.npz or counts.mtx")
     if missing:
-        raise SystemExit(f"{path} is missing {missing}. Run scripts/seurat_export.R first.")
+        raise SystemExit(f"{path} is missing {missing}. Run scripts/seurat_to_export.py first.")
 
-    M = sio.mmread(path / "counts.mtx")          # genes x cells, as Seurat stores it
-    M = sp.csr_matrix(M).T.tocsr()               # -> cells x genes
+    if npz.exists():
+        M = sp.load_npz(npz).tocsr()             # already cells x genes
+    else:
+        M = sio.mmread(mtx)                      # genes x cells, as Seurat stores it
+        M = sp.csr_matrix(M).T.tocsr()           # -> cells x genes
     genes = [l.strip() for l in (path / "features.tsv").read_text().splitlines() if l.strip()]
     cells = [l.strip() for l in (path / "barcodes.tsv").read_text().splitlines() if l.strip()]
     meta = pd.read_csv(path / "metadata.csv")

@@ -2,6 +2,20 @@
 as (offset, length) stubs and skipped with a seek. Enough of R's serialize
 format to read a Seurat object; stops loudly on anything it does not know."""
 import sys, struct, pickle, numpy as np
+
+
+class RDSUnsupported(ValueError):
+    """A part of the stream this reader does not implement.
+
+    A ValueError, not a SystemExit, on purpose. A Seurat object keeps
+    byte-compiled closures (SEXP type 21) in `commands`/`tools`, after every
+    slot anyone here wants, so hitting one is a reason to stop reading -- not
+    a reason to throw away the gigabytes that parsed correctly and kill the
+    caller's process. The caller decides whether what it got is enough.
+    SystemExit does not inherit from Exception, so `except Exception` around
+    a walk could not catch it and survey_seurat lost every slot it had read.
+    """
+
 BIG = 3_000_000
 class Stub:
     # `head` is the first few values, kept so that a caller can ask what KIND
@@ -100,7 +114,7 @@ class R:
             if cls == "deferred_string":
                 arg = state.v[0][1]
                 return Node(16, [str(x) for x in np.asarray(arg.v)], a)
-            raise SystemExit(f"unhandled ALTREP class {cls!r} at {s.f.tell()}")
+            raise RDSUnsupported(f"unhandled ALTREP class {cls!r} at {s.f.tell()}")
         if t == 10 or t == 13: v = s.vec(">i4", 4)
         elif t == 14: v = s.vec(">f8", 8)
         elif t == 15: v = s.vec(">c16", 16)
@@ -108,7 +122,7 @@ class R:
         elif t == 16: v = [s.item() for _ in range(s.length())]
         elif t in (19, 20): v = [s.item() for _ in range(s.length())]
         elif t == 25: v = None
-        else: raise SystemExit(f"unhandled SEXP type {t} at offset {s.f.tell()}")
+        else: raise RDSUnsupported(f"unhandled SEXP type {t} at offset {s.f.tell()}")
         node = Node(t, v)
         if has_attr: node.a = s.attrs()
         return node

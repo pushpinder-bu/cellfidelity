@@ -1,0 +1,154 @@
+"""Can this .h5ad serve as a fidelity reference? Answer before scoring, not after.
+
+    python scripts/check_reference_h5ad.py --h5ad REF.h5ad \
+        [--cell-type-col auto] [--study-col auto] [--lineage fibroblast]
+
+A reference has to do three things, and an object can fail any of them while
+looking perfectly fine in a folder listing:
+
+1. **Carry raw counts.** Depth matching thins counts and is meaningless on
+   normalised or scaled values (trap 10). `X` is very often log-normalised
+   with the counts in `raw` or a layer, or absent entirely.
+2. **Name the cells.** There has to be a cell-type column with the target
+   lineage in it, spelled in a way the scorer's patterns match.
+3. **Name the donors or studies.** The whole score is a percentile against a
+   null built from HELD-OUT reference units. With no donor/study column there
+   is no null, and the number that comes out is not a calibrated anything.
+   This is the check that matters most and the one easiest to assume.
+
+It also prints cells per unit per label, because a unit with a handful of
+cells of the target type cannot supply a null either (trap 4), and the
+seven-study plateau in this project was measured on exactly this table.
+
+Nothing here loads the matrix into memory: the object is opened backed.
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+
+import numpy as np
+import pandas as pd
+
+TYPE_HINTS = ["celltype", "cell_type", "new_celltype", "ann_level_3", "annotation",
+              "cell.type", "label", "leiden", "cluster"]
+UNIT_HINTS = ["donor", "study", "batch", "sample", "dataset", "patient",
+              "subject", "orig.ident", "library"]
+LINEAGES = {
+    "fibroblast": ["fibro", "myofibro"],
+    "mesenchyme": ["fibro", "myofibro", "smc", "smooth muscle", "pericyte",
+                   "chondrocyte", "mesothelial"],
+    "AT2": ["type ii pneumocyte", "alveolar type 2", "at2"],
+    "AT1": ["type i pneumocyte", "alveolar type 1", "at1"],
+}
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--h5ad", required=True)
+    ap.add_argument("--cell-type-col", default="auto")
+    ap.add_argument("--study-col", default="auto")
+    ap.add_argument("--lineage", default="fibroblast", choices=sorted(LINEAGES))
+    ap.add_argument("--min-per-unit", type=int, default=100)
+    args = ap.parse_args()
+
+    import anndata as ad
+
+    A = ad.read_h5ad(args.h5ad, backed="r")
+    obs = A.obs
+    print(f"{args.h5ad}\n  {A.n_obs:,} cells x {A.n_vars:,} genes")
+    ok = True
+
+    # ---- 1. raw counts ------------------------------------------------------
+    import scipy.sparse as sp
+
+    def integerish(M, n=200_000):
+        if M is None:
+            return None
+        v = M.data[:n] if sp.issparse(M) else np.asarray(M[:50]).ravel()
+        if v.size == 0:
+            return None
+        return bool(np.allclose(v, np.round(v))), float(v.max())
+
+    places = [("X", A.X)]
+    if A.raw is not None:
+        places.append(("raw.X", A.raw.X))
+    for name in list(A.layers.keys()):
+        places.append((f"layers[{name!r}]", A.layers[name]))
+    found = []
+    for name, M in places:
+        try:
+            r = integerish(M[:5000] if hasattr(M, "__getitem__") else M)
+        except Exception:
+            r = None
+        if r is None:
+            print(f"  {name}: could not sample")
+            continue
+        isint, mx = r
+        print(f"  {name}: {'whole numbers' if isint else 'NOT whole numbers'}, max {mx:,.1f}")
+        if isint and mx > 50:
+            found.append(name)
+    if found:
+        print(f"  -> RAW COUNTS: use {found[0]}")
+    else:
+        print("  -> NO RAW COUNTS FOUND. This object cannot be depth-matched "
+              "(trap 10) and must not be scored against.")
+        ok = False
+
+    # ---- 2. the cell-type column -------------------------------------------
+    def pick(hints, explicit):
+        if explicit != "auto":
+            if explicit not in obs.columns:
+                raise SystemExit(f"{explicit!r} is not in obs; have {list(obs.columns)[:20]}")
+            return explicit
+        cands = [c for c in obs.columns if any(h in c.lower() for h in hints)]
+        return cands[0] if cands else None
+
+    tcol = pick(TYPE_HINTS, args.cell_type_col)
+    print(f"\n  cell-type column: {tcol!r}"
+          + ("" if tcol else f"  <- none matched; obs has {list(obs.columns)[:20]}"))
+    if tcol is None:
+        ok = False
+    else:
+        labels = obs[tcol].astype(str)
+        pats = LINEAGES[args.lineage]
+        hit = sorted({c for c in labels.unique() if any(p in c.lower() for p in pats)})
+        print(f"  labels matching lineage {args.lineage!r} ({pats}): {len(hit)}")
+        for h in hit[:20]:
+            print(f"      {h}  ({int((labels == h).sum()):,} cells)")
+        if not hit:
+            print("  -> NO LABELS MATCH. Add a pattern to LINEAGE_PATTERNS or "
+                  "pick another column.")
+            ok = False
+
+    # ---- 3. the unit that the null is built from ---------------------------
+    ucol = pick(UNIT_HINTS, args.study_col)
+    print(f"\n  donor/study column: {ucol!r}"
+          + ("" if ucol else "  <- NONE FOUND"))
+    if ucol is None:
+        print("  -> NO HELD-OUT UNIT. Without one there is no null and no "
+              "percentile; the output would be a distance, not a fidelity score.")
+        ok = False
+    elif tcol is not None:
+        units = obs[ucol].astype(str)
+        sub = units[labels.isin(hit)] if hit else units
+        per = sub.value_counts()
+        print(f"  {per.size} units carry the target lineage; "
+              f"{int((per >= args.min_per_unit).sum())} have >= {args.min_per_unit} cells")
+        print(per.head(15).to_string())
+        if int((per >= args.min_per_unit).sum()) < 3:
+            print("  -> FEWER THAN 3 USABLE UNITS. A null cannot be built from "
+                  "this; a spread over 2 units is not a spread (trap 20).")
+            ok = False
+        elif int((per >= args.min_per_unit).sum()) < 7:
+            print("  -> NOTE: below the seven-unit plateau this project measured. "
+                  "The null will be wider; say so wherever the score is quoted.")
+
+    print("\n" + ("VERDICT: usable as a reference." if ok else
+                  "VERDICT: NOT usable as it stands. See the lines marked '->'."))
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

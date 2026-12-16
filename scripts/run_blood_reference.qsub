@@ -1,0 +1,110 @@
+#!/bin/bash -l
+#$ -cwd
+#$ -V
+#$ -N blood_ref
+#$ -l h_rt=8:00:00
+#$ -l mem_per_core=24G
+#$ -pe omp 4
+#$ -j y
+#$ -o logs/
+
+# Stage 2: build the reference itself. Counts are fetched this time, so it is
+# GB and tens of minutes rather than MB and two. Run stage 1 first.
+#
+#   mkdir -p logs data && qsub scripts/run_blood_reference.qsub
+#
+# NOTHING IS WRITTEN TO $HOME. The venv, pip's cache, XDG cache and TMPDIR all
+# live under the working directory, because the home quota on this account is
+# small and a 500 MB --user install filled it.  CF_ENV overrides the location.
+#
+# PYTHON VERSION IS DELIBERATELY NOT THE NEWEST. tiledbsoma (under
+# cellxgene-census) ships binary wheels for cp310-cp312 only. Outside that
+# window pip falls back to compiling it, which needs GCC >= 11 while the
+# compute nodes carry 8.5.0, and the build dies ten minutes in. So the search
+# prefers 3.12, then 3.11, then 3.10, and installs with --only-binary=:all:
+# so a missing wheel fails in seconds with a clear message instead of in a
+# CMake log.
+
+set -uo pipefail
+echo "host      $(hostname)"
+echo "date      $(date)"
+echo "commit    $(git rev-parse --short HEAD 2>/dev/null || echo 'n/a')"
+
+# A stale ~/.local from an earlier --user attempt must not leak in.
+export PYTHONNOUSERSITE=1
+unset PYTHONPATH 2>/dev/null || true
+
+py_ok() {
+  python3 -c 'import sys; v=sys.version_info[:2]; raise SystemExit(0 if (3,10)<=v<(3,13) else 1)' 2>/dev/null
+}
+
+if [ -n "${PYMOD:-}" ]; then
+  module load "$PYMOD" >/dev/null 2>&1 && echo "PYMOD=$PYMOD -> $(python3 --version 2>&1)"
+fi
+
+if ! py_ok; then
+  echo "default python3 is $(python3 --version 2>&1); want 3.10-3.12 (binary wheels)"
+  AVAIL=$( { module avail -t python3 2>&1 || true; } \
+           | grep -oE 'python3/[0-9]+\.[0-9]+\.[0-9]+' | sort -u -V -r )
+  for want in 3.12 3.11 3.10; do
+    m=$(printf '%s\n' "$AVAIL" | grep -E "^python3/${want}\." | head -1)
+    [ -n "$m" ] || continue
+    module load "$m" >/dev/null 2>&1 || continue
+    if py_ok; then echo "loaded $m -> $(python3 --version 2>&1)"; break; fi
+    module unload "$m" >/dev/null 2>&1
+  done
+fi
+
+if ! py_ok; then
+  echo
+  echo "STOPPING: no python3 in 3.10-3.12 on this cluster. Available:"
+  printf '%s\n' "${AVAIL:-}"
+  echo "Override with: qsub -v PYMOD=python3/3.12.4 scripts/run_blood_reference.qsub"
+  exit 1
+fi
+echo "python    $(python3 --version 2>&1)  [$(command -v python3)]"
+
+# Everything the install touches goes under the working directory.
+CF_ENV="${CF_ENV:-$PWD/.venv-census}"
+export PIP_CACHE_DIR="$CF_ENV/pipcache"
+export XDG_CACHE_HOME="$CF_ENV/cache"
+export TMPDIR="$CF_ENV/tmp"
+mkdir -p "$PIP_CACHE_DIR" "$XDG_CACHE_HOME" "$TMPDIR"
+echo "env       $CF_ENV   (nothing is written to \$HOME)"
+
+if [ ! -x "$CF_ENV/bin/python" ]; then
+  python3 -m venv "$CF_ENV" || { echo "STOPPING: could not create venv at $CF_ENV"; exit 1; }
+fi
+# shellcheck disable=SC1091
+source "$CF_ENV/bin/activate"
+
+if ! python -c "import cellxgene_census" 2>/dev/null; then
+  echo "installing cellxgene-census (binary wheels only)"
+  python -m pip install --quiet --upgrade pip || echo "  (pip upgrade skipped)"
+  python -m pip install --only-binary=:all: cellxgene-census || {
+    echo
+    echo "STOPPING: no binary wheel for this python. Do NOT let it compile --"
+    echo "tiledbsoma needs GCC >= 11 and these nodes have $(cc -dumpversion 2>/dev/null || echo '?')."
+    echo "Try another interpreter, e.g."
+    echo "    qsub -v PYMOD=python3/3.12.4 scripts/run_blood_reference.qsub"
+    exit 1; }
+fi
+python -c "import cellxgene_census as c; print('  cellxgene-census', c.__version__)"
+echo "env size  $(du -sh "$CF_ENV" 2>/dev/null | cut -f1)"
+
+OUT="${OUT:-data/ref_blood}"
+CAP="${CAP:-800}"
+MIN_UNITS="${MIN_UNITS:-3}"
+ASSAY="${ASSAY:-10x}"
+CENSUS="${CENSUS:-2025-11-08}"
+echo "resolved: OUT=$OUT CAP=$CAP MIN_UNITS=$MIN_UNITS ASSAY='$ASSAY' CENSUS=$CENSUS"
+
+set -e
+python scripts/build_blood_reference.py --out "$OUT" --per-study-cap "$CAP" \
+    --min-units "$MIN_UNITS" --assay-contains "$ASSAY" --census-version "$CENSUS"
+
+echo
+echo "checking the reference the same way every other reference is checked"
+python scripts/check_reference_h5ad.py "${OUT}.h5ad" \
+    --label-col cell_type --study-col study || true
+echo "done $(date)"

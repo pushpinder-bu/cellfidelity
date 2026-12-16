@@ -114,15 +114,15 @@ def main() -> int:
           f"{obs['donor_uid'].nunique():,} donors, {obs['cell_type'].nunique()} cell types")
 
     def table(frame: pd.DataFrame) -> pd.DataFrame:
-        per = frame.groupby(["cell_type", unit]).size().rename("n").reset_index()
+        per = frame.groupby(["cell_type", unit], observed=True).size().rename("n").reset_index()
         big = per[per.n >= a.min_cells]
         t = pd.DataFrame({
-            "cells": frame.groupby("cell_type").size(),
-            "units_any": per.groupby("cell_type")[unit].nunique(),
-            f"units_ge{a.min_cells}": big.groupby("cell_type")[unit].nunique(),
-            "donors_any": frame.groupby("cell_type")["donor_uid"].nunique(),
-            "median_per_unit": big.groupby("cell_type")["n"].median(),
-            "assays": frame.groupby("cell_type")["assay"].nunique(),
+            "cells": frame.groupby("cell_type", observed=True).size(),
+            "units_any": per.groupby("cell_type", observed=True)[unit].nunique(),
+            f"units_ge{a.min_cells}": big.groupby("cell_type", observed=True)[unit].nunique(),
+            "donors_any": frame.groupby("cell_type", observed=True)["donor_uid"].nunique(),
+            "median_per_unit": big.groupby("cell_type", observed=True)["n"].median(),
+            "assays": frame.groupby("cell_type", observed=True)["assay"].nunique(),
         }).fillna(0).astype({f"units_ge{a.min_cells}": int, "units_any": int,
                              "donors_any": int, "assays": int})
         return t.sort_values(f"units_ge{a.min_cells}", ascending=False)
@@ -134,13 +134,13 @@ def main() -> int:
 
     cd4 = obs[obs.cell_type.isin(CD4_TERMS)].copy()
     cd4["target"] = cd4.cell_type.map(CD4_TERMS)
-    sub = cd4.groupby(["target", unit]).size().rename("n").reset_index()
+    sub = cd4.groupby(["target", unit], observed=True).size().rename("n").reset_index()
     big = sub[sub.n >= a.min_cells]
     cd4t = pd.DataFrame({
-        "cells": cd4.groupby("target").size(),
-        f"units_ge{a.min_cells}": big.groupby("target")[unit].nunique(),
-        "donors": cd4.groupby("target")["donor_uid"].nunique(),
-        "median_per_unit": big.groupby("target")["n"].median(),
+        "cells": cd4.groupby("target", observed=True).size(),
+        f"units_ge{a.min_cells}": big.groupby("target", observed=True)[unit].nunique(),
+        "donors": cd4.groupby("target", observed=True)["donor_uid"].nunique(),
+        "median_per_unit": big.groupby("target", observed=True)["n"].median(),
     }).fillna(0).sort_values(f"units_ge{a.min_cells}", ascending=False)
     cd4t.to_csv(out / "cd4_targets.csv")
     print("\n=== CD4 targets: can each one carry a null? ===")
@@ -151,7 +151,7 @@ def main() -> int:
 
     obs.groupby([unit, "collection_name"] if "collection_name" in obs.columns else [unit]) \
        .size().rename("cells").reset_index().to_csv(out / "units.csv", index=False)
-    obs.groupby("assay").size().rename("cells").sort_values(ascending=False) \
+    obs.groupby("assay", observed=True).size().rename("cells").sort_values(ascending=False) \
        .to_csv(out / "assays.csv")
     print(f"\nwrote {out}/celltypes_all.csv, cd4_targets.csv, units.csv, assays.csv")
 

@@ -38,6 +38,36 @@ import numpy as np
 import pandas as pd
 
 
+def require_hdf5(path) -> None:
+    """Fail with an instruction, not a traceback, when the file is not HDF5.
+
+    The He 2022 atlas ships its raw-count object gzipped
+    (`2022FetalLungIntCounts.h5ad.gz`). h5py cannot read a .gz, and what it
+    says when handed one -- `OSError: file signature not found` -- names
+    neither the cause nor the fix. A download that failed and left an HTML
+    error page produces the same error, so the two are told apart here.
+    """
+    from pathlib import Path as _P
+    p = _P(path)
+    if not p.exists():
+        raise SystemExit(f"{p} does not exist")
+    with open(p, "rb") as fh:
+        magic = fh.read(8)
+    if magic.startswith(b"\x89HDF\r\n\x1a\n"):
+        return
+    if magic.startswith(b"\x1f\x8b"):
+        out = str(p)[:-3] if str(p).endswith(".gz") else str(p) + ".h5ad"
+        raise SystemExit(
+            f"{p.name} is gzip-compressed, and h5py cannot read a .gz.\n"
+            f"Decompress it first (it needs the disk space, so do this once):\n"
+            f"    gunzip -c {p} > {out}\n"
+            f"then point --h5ad / --counts at {_P(out).name}.")
+    raise SystemExit(
+        f"{p.name} is not an HDF5 file -- it starts with {magic!r}.\n"
+        f"If the download was interrupted or refused, this is likely an HTML "
+        f"error page rather than data. Check with:\n"
+        f"    ls -lh {p} && head -c 200 {p}")
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -55,6 +85,8 @@ def main() -> int:
 
     import anndata as ad
     import scipy.sparse as sp
+    require_hdf5(args.labels)
+    require_hdf5(args.counts)
 
     L = ad.read_h5ad(args.labels, backed="r")
     missing = [c for c in args.cols if c not in L.obs.columns]

@@ -49,10 +49,19 @@ for f in 2022FetalLungIntCounts.h5ad.gz C0filtered.h5ad Assembled10DomainsFilter
   fi
 done
 
+# Decompress the raw-counts object. h5py cannot read a .gz -- it reports only
+# "file signature not found", which names neither the cause nor the fix -- so
+# the gz is unpacked here rather than left as a trap for the next step.
+if [ -s 2022FetalLungIntCounts.h5ad.gz ] && [ ! -s 2022FetalLungIntCounts.h5ad ]; then
+  echo "decompressing 2022FetalLungIntCounts.h5ad.gz ..."
+  gunzip -c 2022FetalLungIntCounts.h5ad.gz > 2022FetalLungIntCounts.h5ad.part
+  mv 2022FetalLungIntCounts.h5ad.part 2022FetalLungIntCounts.h5ad
+fi
+
 echo
 echo "downloaded into $(pwd):"
 ls -lh
 echo
 echo "NEXT, and do not skip it:"
 echo "  python scripts/check_reference_h5ad.py --h5ad $(pwd)/C0filtered.h5ad"
-echo "  python scripts/check_reference_h5ad.py --h5ad $(pwd)/2022FetalLungIntCounts.h5ad.gz"
+echo "  python scripts/check_reference_h5ad.py --h5ad $(pwd)/2022FetalLungIntCounts.h5ad"

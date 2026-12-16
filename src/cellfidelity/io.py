@@ -44,9 +44,36 @@ LINEAGE_PATTERNS = {
     #
     # "fibroblast" must not also match "Myofibro & SMC", which is a separate
     # broad label, hence the full word rather than the "fibro" stem.
-    "fibroblast": ["fibroblast"],
+    # Both spellings, so match_labels()'s exact-match rule lands on a single
+    # label in each atlas: "Fibroblast" in the He 2022 fetal atlas's
+    # `broad_celltype`, "Fibroblasts" in the HLCA's `ann_level_3`. Without the
+    # plural the HLCA falls back to substring matching and also catches
+    # "Myofibroblasts".
+    "fibroblast": ["fibroblast", "fibroblasts"],
     "myofibroblast": ["myofibro & smc"],
 }
+
+
+def match_labels(labels, patterns):
+    """Labels a lineage's patterns select, preferring an EXACT match.
+
+    Substring matching alone cannot separate a label from one that contains
+    it. In the HLCA, `ann_level_3` carries both ``Fibroblasts`` (20,384 cells,
+    10 studies) and ``Myofibroblasts`` (716, 9), and any pattern matching the
+    first as a substring matches the second too -- which `analysis/06` then
+    refuses, rightly, because the on-target vote would be split between them.
+
+    So: if any pattern equals a label outright, ignoring case and surrounding
+    space, only exact matches are returned. Otherwise the previous substring
+    behaviour applies, which is what the multi-word CL names rely on
+    ("type ii pneumocyte" against "pulmonary alveolar type 2 cell").
+    """
+    labels = list(labels)
+    pats = [p.strip().lower() for p in patterns]
+    exact = [c for c in labels if str(c).strip().lower() in pats]
+    if exact:
+        return exact
+    return [c for c in labels if any(p in str(c).lower() for p in pats)]
 
 
 def load_engineered(path: Path):
@@ -97,8 +124,7 @@ def load_reference(h5ad, cell_type_col, study_col, max_per_study, min_per_study,
 
     adata = ad.read_h5ad(h5ad, backed="r")
     obs = adata.obs
-    labels = [c for c in obs[cell_type_col].unique()
-              if any(p in str(c).lower() for p in patterns)]
+    labels = match_labels(obs[cell_type_col].unique(), patterns)
     if not labels:
         raise SystemExit(f"no labels matched {patterns} in {cell_type_col!r}")
     print(f"reference labels: {labels}")
@@ -175,8 +201,7 @@ def load_multitype_reference(h5ad, cell_type_col, study_col, target_patterns,
     types = pd.Series(obs[cell_type_col].astype(str).values)
     studies_all = pd.Series(obs[study_col].astype(str).values)
 
-    matches = [t for t in types.unique()
-               if any(p in t.lower() for p in target_patterns)]
+    matches = match_labels(types.unique(), target_patterns)
     if not matches:
         raise SystemExit(f"no label matched {target_patterns} in {cell_type_col!r}")
     if len(matches) > 1:

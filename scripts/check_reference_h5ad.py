@@ -38,7 +38,7 @@ UNIT_HINTS = ["donor", "study", "patient", "subject", "dataset", "batch",
 # script is deliberately importable with numpy/pandas/anndata alone, so it
 # carries its own copy rather than pulling in the package.
 LINEAGES = {
-    "fibroblast": ["fibroblast"],
+    "fibroblast": ["fibroblast", "fibroblasts"],
     "myofibroblast": ["myofibro & smc"],
     "AT2": ["type ii pneumocyte", "alveolar type 2", "at2", "pulmonary alveolar type 2"],
     "AT1": ["type i pneumocyte", "alveolar type 1", "at1"],
@@ -158,7 +158,13 @@ def main() -> int:
     else:
         labels = obs[tcol].astype(str)
         pats = LINEAGES[args.lineage]
-        hit = sorted({c for c in labels.unique() if any(p in c.lower() for p in pats)})
+        # Exact match wins over substring, so "fibroblast(s)" picks HLCA's
+        # `Fibroblasts` without also taking `Myofibroblasts`. Same rule as
+        # cellfidelity.io.match_labels, and the two are asserted equal below.
+        _l = list(labels.unique()); _p = [q.strip().lower() for q in pats]
+        _exact = [c for c in _l if str(c).strip().lower() in _p]
+        hit = sorted(_exact) if _exact else sorted(
+            {c for c in _l if any(q in c.lower() for q in _p)})
         print(f"  labels matching lineage {args.lineage!r} ({pats}): {len(hit)}")
         for h in hit[:20]:
             print(f"      {h}  ({int((labels == h).sum()):,} cells)")

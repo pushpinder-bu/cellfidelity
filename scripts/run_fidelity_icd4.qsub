@@ -38,6 +38,18 @@
 
 set -euo pipefail
 
+# The project env, the same one every other fidelity run uses. The compute
+# nodes default to python 3.6.8, which cannot even parse
+# `from __future__ import annotations` (3.7+), so without this the job dies in
+# check_reference_h5ad.py before reading a single cell. Submit with NO conda
+# env already active: -V copies the submitting shell and an activated env
+# shadows the activate below.
+module load miniconda
+conda activate /restricted/projectnb/crem-bioinfo/tools/condaenv/envs/cellfidelity
+python -c 'import sys; v=sys.version_info[:2]; print(f"  python {sys.version.split()[0]}  [{sys.executable}]"); raise SystemExit(0 if v>=(3,8) else 1)' || {
+  echo "STOPPING: the cellfidelity env did not activate -- python is too old."
+  exit 1; }
+
 H5AD=${H5AD:?set H5AD to the blood reference .h5ad}
 EXPORTS=${EXPORTS:?set EXPORTS to the directory holding the icd4 export}
 TAG=${TAG:-icd4}

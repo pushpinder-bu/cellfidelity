@@ -1,0 +1,98 @@
+#!/bin/bash -l
+#$ -cwd
+#$ -P crem-bioinfo
+#$ -V
+#$ -N fidelity_icd4
+#$ -l h_rt=12:00:00
+#$ -l mem_per_core=16G
+#$ -pe omp 8
+#$ -j y
+#$ -o logs/
+#
+# Null-calibrated fidelity for the iCD4 object against the blood reference.
+#
+#   mkdir -p logs
+#   EXPORTS=/path/to/exports H5AD=data/ref_blood.h5ad \
+#   qsub scripts/run_fidelity_icd4.qsub
+#
+# One export, so no merge: `orig.ident` already splits it into iCD4_Day71,
+# iCD4_Day103 and PBMC_Tcell, and those are the populations.
+#
+# DEPTH. The engineered arms were sequenced harder than the primary one --
+# 18,696 and 18,668 UMI/cell against 12,545, a 1.49x spread in the flattering
+# direction. Unthinned, iCD4 would score better partly for having more reads.
+# DOWNSAMPLE is pinned to 12,500, just under the PBMC median, rather than
+# `auto`, for the same reason the iLM run pins 5,900.
+#
+# TARGET. Default CD4_naive against `cell_type`: day-71 cells are collected
+# straight after CD4 specification, so naive / recent-emigrant is the
+# developmentally apt comparison, and the blood reference carries it with 19
+# independent studies -- against AT1's five. For the pooled run instead:
+#
+#   LINEAGE=CD4_pooled TYPE_COL=cell_type_grouped TAG=icd4_pooled qsub ...
+#
+# THE PBMC ARM IS NOT A CD4 CONTROL as deposited: Azimuth put it at 25% CD4
+# and 53% CD8, and the datainfo says CD3-sorted. Expect it to score well below
+# the held-out atlas control for reasons of composition, not quality. The
+# control that matters is `primary (held out)` from the atlas itself.
+
+set -euo pipefail
+
+H5AD=${H5AD:?set H5AD to the blood reference .h5ad}
+EXPORTS=${EXPORTS:?set EXPORTS to the directory holding the icd4 export}
+TAG=${TAG:-icd4}
+OUTDIR=${OUTDIR:-results/private/fidelity_$TAG}
+
+export OMP_NUM_THREADS=${NSLOTS:-8}
+export OPENBLAS_NUM_THREADS=$OMP_NUM_THREADS
+export MKL_NUM_THREADS=$OMP_NUM_THREADS
+mkdir -p logs "$OUTDIR"
+
+echo "--- resolved parameters ---"
+for v in H5AD EXPORTS TAG OUTDIR LINEAGE TYPE_COL STUDY_COL DOWNSAMPLE; do
+  printf '  %-12s %s\n' "$v" "${!v-<unset, using the script default>}"
+done
+echo "host   : $(hostname)"
+echo "commit : $(git rev-parse --short HEAD 2>/dev/null || echo 'not a git checkout')"
+echo
+
+# Cheap, and before the expensive part: trap 18.
+python scripts/check_reference_h5ad.py \
+  --h5ad "$H5AD" \
+  --lineage "${LINEAGE:-CD4_naive}" \
+  --cell-type-col "${TYPE_COL:-cell_type}" \
+  --study-col "${STUDY_COL:-study}"
+
+python analysis/06_composition.py \
+  --h5ad "$H5AD" \
+  --engineered "$EXPORTS/icd4" \
+  --lineage "${LINEAGE:-CD4_naive}" \
+  --cell-type-col "${TYPE_COL:-cell_type}" \
+  --study-col "${STUDY_COL:-study}" \
+  --genotype-col population \
+  --timepoint-col "${TIMEPOINT_COL-}" \
+  --max-per-study-target "${MAX_TARGET:-400}" \
+  --max-per-study-other  "${MAX_OTHER:-100}" \
+  --exclude-types ${EXCLUDE_TYPES:-Rare None} \
+  --n-eval "${N_EVAL:-800}" \
+  --n-null "${N_NULL:-800}" \
+  --embedder "${EMBEDDER:-hvgpca}" \
+  --downsample "${DOWNSAMPLE:-12500}" \
+  --cell-calls \
+  --tag "$TAG" \
+  --outdir "$OUTDIR"
+
+python analysis/09_identity_map.py \
+  --cells "$OUTDIR/composition_${TAG}_cells.csv" \
+  --containment "${CONTAINMENT:-0.95}" \
+  --tag "$TAG" --outdir "$OUTDIR"
+
+echo
+echo "READ THIS BEFORE QUOTING THE RESULT:"
+echo "  1. grep -c 'already at or below' logs/fidelity_icd4_*.log  -- must be 0,"
+echo "     or a population was not thinned and its score is not comparable."
+echo "  2. 'primary (held out)' is the control. If it does not sit near 95%,"
+echo "     the reference or the label match is wrong, not the cells."
+echo "  3. The blind readout is the point: look at the OFF-TARGET labels per"
+echo "     population before reading the on-target number. What the cells are"
+echo "     called is the finding; what fraction is CD4 is the summary."

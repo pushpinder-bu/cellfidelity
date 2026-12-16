@@ -112,13 +112,40 @@ def main() -> int:
         if counts is None:
             raise SystemExit(f"assay {args.assay!r} has no counts layer")
 
+        # Seurat v5 keeps the dimnames OUT of the matrix: `layers$counts` has
+        # Dimnames = list(NULL, NULL) and the names live in the assay's
+        # `features` and `cells` slots, each a LogMap whose ROWNAMES are the
+        # names (note the lowercase `dimnames` attribute on those, against the
+        # matrix's capitalised `Dimnames`). A v3/v4 assay carries them on the
+        # matrix as usual. Both shapes are read here; the v5 one is what the
+        # iCD4 object turned out to be, and the old code died on
+        # `dn.v[0].v` with AttributeError: 'NoneType'.
+        def _logmap_rownames(node):
+            if node is None:
+                return None
+            dn_ = node.a.get("dimnames") or node.a.get("Dimnames")
+            if dn_ is None or not dn_.v or dn_.v[0] is None:
+                return None
+            return np.asarray([str(x) for x in dn_.v[0].v])
+
         with plain.open("rb") as fh:
             nrow, ncol = (int(x) for x in np.asarray(counts.a["Dim"].v))
-            dn = counts.a["Dimnames"]
-            genes = np.asarray([str(x) for x in dn.v[0].v])
-            cells = (np.asarray([str(x) for x in dn.v[1].v])
-                     if isinstance(dn.v[1], rw.Node) else
-                     np.asarray(md.index.astype(str)))
+            dn = counts.a.get("Dimnames")
+            g0 = dn.v[0] if dn is not None and dn.v else None
+            c0 = dn.v[1] if dn is not None and len(getattr(dn, "v", [])) > 1 else None
+
+            genes = (np.asarray([str(x) for x in g0.v]) if isinstance(g0, rw.Node)
+                     else _logmap_rownames(assay.a.get("features")))
+            if genes is None:
+                raise SystemExit(
+                    f"assay {args.assay!r} has no gene names: the counts matrix has "
+                    "no Dimnames and the assay has no `features` slot to take them "
+                    "from. Not guessable -- inspect the object.")
+
+            cells = (np.asarray([str(x) for x in c0.v]) if isinstance(c0, rw.Node)
+                     else _logmap_rownames(assay.a.get("cells")))
+            if cells is None:
+                cells = np.asarray(md.index.astype(str))
             p = vector(counts.a["p"], fh, np.dtype(">i4")).astype(np.int64)
         nnz = int(p[-1])
         print(f"  {args.assay} counts: {nrow:,} genes x {ncol:,} cells, {nnz:,} stored values")

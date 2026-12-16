@@ -1,0 +1,36 @@
+#!/bin/bash -l
+#$ -cwd
+#$ -V
+#$ -N blood_survey
+#$ -l h_rt=4:00:00
+#$ -l mem_per_core=16G
+#$ -pe omp 4
+#$ -j y
+#$ -o logs/
+
+# Stage 1 of the blood reference: metadata only, nothing large downloaded.
+# Submit with NO conda env active -- qsub -V copies the submitting shell.
+#
+#   mkdir -p logs && qsub scripts/run_blood_survey.qsub
+#
+# Then send me blood_survey/cd4_targets.csv and celltypes_all.csv and we pick
+# the target before stage 2 fetches any counts.
+
+set -euo pipefail
+echo "host      $(hostname)"
+echo "date      $(date)"
+echo "commit    $(git rev-parse --short HEAD 2>/dev/null || echo 'n/a')"
+echo "python    $(python3 --version 2>&1)"
+
+OUT="${OUT:-blood_survey}"
+MIN_CELLS="${MIN_CELLS:-100}"
+UNIT="${UNIT:-collection}"
+
+python3 -c "import cellxgene_census" 2>/dev/null || {
+  echo "installing cellxgene-census into the user site"
+  pip install --user --quiet cellxgene-census
+}
+
+echo "resolved: OUT=$OUT MIN_CELLS=$MIN_CELLS UNIT=$UNIT"
+python3 scripts/survey_blood_reference.py --out "$OUT" --min-cells "$MIN_CELLS" --unit "$UNIT"
+echo "done $(date)"

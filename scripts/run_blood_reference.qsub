@@ -110,6 +110,10 @@ python scripts/build_blood_reference.py --out "$OUT" --per-study-cap "$CAP" \
 
 echo
 echo "checking the reference the same way every other reference is checked"
-python scripts/check_reference_h5ad.py "${OUT}.h5ad" \
-    --label-col cell_type --study-col study || true
+for L in CD4_naive CD4_pooled; do
+  COL=cell_type; [ "$L" = "CD4_pooled" ] && COL=cell_type_grouped
+  echo "--- $L against $COL ---"
+  python scripts/check_reference_h5ad.py --h5ad "${OUT}.h5ad" \
+      --cell-type-col "$COL" --study-col study --lineage "$L" || true
+done
 echo "done $(date)"

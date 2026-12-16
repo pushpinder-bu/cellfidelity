@@ -21,6 +21,22 @@ __all__ = ["load_engineered", "load_reference", "load_multitype_reference",
 #: ``cell_type`` and the authors' curated ``ann_level_*`` hierarchy, and the two
 #: disagree on wording, so each entry covers both.
 LINEAGE_PATTERNS = {
+    # Blood / T-cell targets, added for the iCD4 run. Census uses the full Cell
+    # Ontology term, and `match_labels` prefers an exact match, so each entry is
+    # the whole term and resolves to exactly one label -- which is what analysis/06
+    # requires. Substrings would be fatal here: "cd4-positive, alpha-beta t cell"
+    # is contained in the naive, memory, central-memory, effector-memory and
+    # cytotoxic terms all at once.
+    "CD4_naive": ["naive thymus-derived cd4-positive, alpha-beta t cell"],
+    "CD4_cm": ["central memory cd4-positive, alpha-beta t cell"],
+    "CD4_em": ["effector memory cd4-positive, alpha-beta t cell"],
+    "CD4_cytotoxic": ["cd4-positive, alpha-beta cytotoxic t cell"],
+    "CD4_memory": ["cd4-positive, alpha-beta memory t cell"],
+    "CD4_generic": ["cd4-positive, alpha-beta t cell"],
+    "Treg": ["regulatory t cell"],
+    # Against the `cell_type_grouped` column, where every CD4 term is collapsed.
+    "CD4_pooled": ["cd4 t pooled"],
+
     "AT2": ["type ii pneumocyte", "alveolar type 2", "at2", "pulmonary alveolar type 2"],
     "AT1": ["type i pneumocyte", "alveolar type 1", "at1"],
     "basal": ["basal"],

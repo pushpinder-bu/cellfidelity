@@ -38,6 +38,22 @@ UNIT_HINTS = ["donor", "study", "patient", "subject", "dataset", "batch",
 # script is deliberately importable with numpy/pandas/anndata alone, so it
 # carries its own copy rather than pulling in the package.
 LINEAGES = {
+    # Blood / T-cell targets, added for the iCD4 run. Census uses the full Cell
+    # Ontology term, and `match_labels` prefers an exact match, so each entry is
+    # the whole term and resolves to exactly one label -- which is what analysis/06
+    # requires. Substrings would be fatal here: "cd4-positive, alpha-beta t cell"
+    # is contained in the naive, memory, central-memory, effector-memory and
+    # cytotoxic terms all at once.
+    "CD4_naive": ["naive thymus-derived cd4-positive, alpha-beta t cell"],
+    "CD4_cm": ["central memory cd4-positive, alpha-beta t cell"],
+    "CD4_em": ["effector memory cd4-positive, alpha-beta t cell"],
+    "CD4_cytotoxic": ["cd4-positive, alpha-beta cytotoxic t cell"],
+    "CD4_memory": ["cd4-positive, alpha-beta memory t cell"],
+    "CD4_generic": ["cd4-positive, alpha-beta t cell"],
+    "Treg": ["regulatory t cell"],
+    # Against the `cell_type_grouped` column, where every CD4 term is collapsed.
+    "CD4_pooled": ["cd4 t pooled"],
+
     "fibroblast": ["fibroblast", "fibroblasts"],
     "myofibroblast": ["myofibro & smc"],
     "AT2": ["type ii pneumocyte", "alveolar type 2", "at2", "pulmonary alveolar type 2"],

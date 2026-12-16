@@ -84,6 +84,11 @@ def main() -> int:
     ap.add_argument("--assay-contains", default="10x",
                     help="substring an assay must contain, '' to keep every assay. "
                          "Chemistry is a batch axis and mixing it widens the null.")
+    ap.add_argument("--exclude-types", nargs="*", default=["unknown"],
+                    help="cell types to drop from the reference. 'unknown' is not a "
+                         "biological category: a cell with no good match anywhere "
+                         "would be assigned to it instead of being called OOD, and "
+                         "the no-match fraction is one of this method's readouts.")
     ap.add_argument("--seed", type=int, default=0)
     a = ap.parse_args()
 
@@ -112,6 +117,12 @@ def main() -> int:
             obs = obs[obs.assay.astype(str).str.contains(a.assay_contains, case=False)]
             print(f"  assay filter '{a.assay_contains}': {before:,} -> {len(obs):,} cells, "
                   f"{obs.assay.nunique()} assays, {obs.study.nunique()} studies")
+
+        if a.exclude_types:
+            drop = {t.strip().lower() for t in a.exclude_types}
+            before = len(obs)
+            obs = obs[~obs.cell_type.astype(str).str.lower().isin(drop)]
+            print(f"  excluded {sorted(drop)}: {before:,} -> {len(obs):,} cells")
 
         per = obs.groupby(["cell_type", "study"], observed=True).size().rename("n").reset_index()
         ok = per[per.n >= a.min_cells_per_study]

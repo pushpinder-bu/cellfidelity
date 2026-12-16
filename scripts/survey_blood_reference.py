@@ -37,8 +37,10 @@ from pathlib import Path
 if sys.version_info[:2] < (3, 10):
     raise SystemExit(
         f"needs python >= 3.10 (cellxgene-census does), found {sys.version.split()[0]} "
-        f"at {sys.executable}.\nOn a cluster: module avail python3, then load the "
-        f"newest, or submit scripts/run_blood_survey.qsub which does it for you.")
+        f"at {sys.executable}.\nUse 3.10-3.12: tiledbsoma ships binary wheels only for "
+        f"that window, and outside it pip compiles from source and needs GCC >= 11.\n"
+        f"On a cluster, submit scripts/run_blood_survey.qsub, which picks the "
+        f"interpreter and builds a venv outside $HOME.")
 
 import numpy as np
 import pandas as pd

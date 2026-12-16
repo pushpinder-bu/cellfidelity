@@ -66,3 +66,6 @@ results/presentation_2026-10-12/fig_sizes.json
 # A sweep run without --outdir writes its report to the repo root.
 study_count_calibration_*.md
 study_count_*_partial.csv
+
+# python venv for the Census survey (500 MB, never commit)
+.venv-census/

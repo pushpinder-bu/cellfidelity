@@ -8,74 +8,88 @@
 #$ -j y
 #$ -o logs/
 
-# Stage 1 of the blood reference: metadata only, nothing large downloaded.
-# Submit with NO conda env active -- qsub -V copies the submitting shell.
+# Stage 1 of the blood reference: Census METADATA only, nothing large fetched.
 #
 #   mkdir -p logs && qsub scripts/run_blood_survey.qsub
 #
-# Then send me blood_survey/cd4_targets.csv and celltypes_all.csv.
+# NOTHING IS WRITTEN TO $HOME. The venv, pip's cache, XDG cache and TMPDIR all
+# live under the working directory, because the home quota on this account is
+# small and a 500 MB --user install filled it.  CF_ENV overrides the location.
 #
-# The compute nodes' default python3 is 3.6 and has no pip on PATH, while
-# cellxgene-census needs >= 3.10. Rather than hard-code a module name that may
-# not exist on this cluster next month, this script discovers the available
-# python3 modules, takes the newest that clears 3.10, and if none does it
-# prints what IS available and stops -- before the query, not after it.
+# PYTHON VERSION IS DELIBERATELY NOT THE NEWEST. tiledbsoma (under
+# cellxgene-census) ships binary wheels for cp310-cp312 only. Outside that
+# window pip falls back to compiling it, which needs GCC >= 11 while the
+# compute nodes carry 8.5.0, and the build dies ten minutes in. So the search
+# prefers 3.12, then 3.11, then 3.10, and installs with --only-binary=:all:
+# so a missing wheel fails in seconds with a clear message instead of in a
+# CMake log.
 
 set -uo pipefail
 echo "host      $(hostname)"
 echo "date      $(date)"
 echo "commit    $(git rev-parse --short HEAD 2>/dev/null || echo 'n/a')"
 
-need_py() { python3 -c 'import sys; raise SystemExit(0 if sys.version_info[:2] >= (3,10) else 1)' 2>/dev/null; }
+# A stale ~/.local from an earlier --user attempt must not leak in.
+export PYTHONNOUSERSITE=1
+unset PYTHONPATH 2>/dev/null || true
 
-if ! need_py; then
-  echo "default python3 is $(python3 --version 2>&1) -- looking for >= 3.10"
-  CANDS=$( { module avail -t python3 2>&1 || true; } \
-           | grep -oE 'python3/[0-9]+\.[0-9]+(\.[0-9]+)?' | sort -u -V -r )
-  echo "python3 modules found: ${CANDS:-none}"
-  for m in $CANDS; do
-    module load "$m" >/dev/null 2>&1 || continue
-    if need_py; then echo "loaded $m -> $(python3 --version 2>&1)"; break; fi
-    module unload "$m" >/dev/null 2>&1
-  done
-fi
+py_ok() {
+  python3 -c 'import sys; v=sys.version_info[:2]; raise SystemExit(0 if (3,10)<=v<(3,13) else 1)' 2>/dev/null
+}
 
-if ! need_py; then
-  for m in $( { module avail -t miniconda 2>&1 || true; } \
-              | grep -oE 'miniconda(3)?/[0-9][^ ]*' | sort -u -V -r | head -3 ); do
-    module load "$m" >/dev/null 2>&1 || continue
-    echo "loaded $m -> $(python3 --version 2>&1)"
-    need_py && break
-  done
-fi
-
-if ! need_py; then
-  echo
-  echo "STOPPING: no python3 >= 3.10 found, and cellxgene-census requires it."
-  echo "Everything available:"
-  { module avail -t 2>&1 || true; } | grep -iE '^(python|miniconda|anaconda)' | sort -u
-  echo
-  echo "Fix: load one by hand, then resubmit with"
-  echo "    qsub -v PYMOD=<module/version> scripts/run_blood_survey.qsub"
-  exit 1
-fi
-
-# An explicit override always wins.
 if [ -n "${PYMOD:-}" ]; then
   module load "$PYMOD" >/dev/null 2>&1 && echo "PYMOD=$PYMOD -> $(python3 --version 2>&1)"
 fi
 
+if ! py_ok; then
+  echo "default python3 is $(python3 --version 2>&1); want 3.10-3.12 (binary wheels)"
+  AVAIL=$( { module avail -t python3 2>&1 || true; } \
+           | grep -oE 'python3/[0-9]+\.[0-9]+\.[0-9]+' | sort -u -V -r )
+  for want in 3.12 3.11 3.10; do
+    m=$(printf '%s\n' "$AVAIL" | grep -E "^python3/${want}\." | head -1)
+    [ -n "$m" ] || continue
+    module load "$m" >/dev/null 2>&1 || continue
+    if py_ok; then echo "loaded $m -> $(python3 --version 2>&1)"; break; fi
+    module unload "$m" >/dev/null 2>&1
+  done
+fi
+
+if ! py_ok; then
+  echo
+  echo "STOPPING: no python3 in 3.10-3.12 on this cluster. Available:"
+  printf '%s\n' "${AVAIL:-}"
+  echo "Override with: qsub -v PYMOD=python3/3.12.4 scripts/run_blood_survey.qsub"
+  exit 1
+fi
 echo "python    $(python3 --version 2>&1)  [$(command -v python3)]"
 
-if ! python3 -c "import cellxgene_census" 2>/dev/null; then
-  echo "installing cellxgene-census into the user site (~500 MB with tiledbsoma)"
-  python3 -m pip install --user --quiet --upgrade pip \
-    || echo "  (could not upgrade pip; continuing)"
-  python3 -m pip install --user --quiet cellxgene-census || {
-    echo "STOPPING: pip install failed. Check the home quota with 'quota -s'."
+# Everything the install touches goes under the working directory.
+CF_ENV="${CF_ENV:-$PWD/.venv-census}"
+export PIP_CACHE_DIR="$CF_ENV/pipcache"
+export XDG_CACHE_HOME="$CF_ENV/cache"
+export TMPDIR="$CF_ENV/tmp"
+mkdir -p "$PIP_CACHE_DIR" "$XDG_CACHE_HOME" "$TMPDIR"
+echo "env       $CF_ENV   (nothing is written to \$HOME)"
+
+if [ ! -x "$CF_ENV/bin/python" ]; then
+  python3 -m venv "$CF_ENV" || { echo "STOPPING: could not create venv at $CF_ENV"; exit 1; }
+fi
+# shellcheck disable=SC1091
+source "$CF_ENV/bin/activate"
+
+if ! python -c "import cellxgene_census" 2>/dev/null; then
+  echo "installing cellxgene-census (binary wheels only)"
+  python -m pip install --quiet --upgrade pip || echo "  (pip upgrade skipped)"
+  python -m pip install --only-binary=:all: cellxgene-census || {
+    echo
+    echo "STOPPING: no binary wheel for this python. Do NOT let it compile --"
+    echo "tiledbsoma needs GCC >= 11 and these nodes have $(cc -dumpversion 2>/dev/null || echo '?')."
+    echo "Try another interpreter, e.g."
+    echo "    qsub -v PYMOD=python3/3.12.4 scripts/run_blood_survey.qsub"
     exit 1; }
 fi
-python3 -c "import cellxgene_census as c; print('  cellxgene-census', c.__version__)"
+python -c "import cellxgene_census as c; print('  cellxgene-census', c.__version__)"
+echo "env size  $(du -sh "$CF_ENV" 2>/dev/null | cut -f1)"
 
 OUT="${OUT:-blood_survey}"
 MIN_CELLS="${MIN_CELLS:-100}"
@@ -83,5 +97,5 @@ UNIT="${UNIT:-collection}"
 echo "resolved: OUT=$OUT MIN_CELLS=$MIN_CELLS UNIT=$UNIT"
 
 set -e
-python3 scripts/survey_blood_reference.py --out "$OUT" --min-cells "$MIN_CELLS" --unit "$UNIT"
+python scripts/survey_blood_reference.py --out "$OUT" --min-cells "$MIN_CELLS" --unit "$UNIT"
 echo "done $(date)"

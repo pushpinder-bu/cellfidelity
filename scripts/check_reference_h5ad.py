@@ -34,11 +34,13 @@ TYPE_HINTS = ["new_celltype", "celltype", "cell_type", "ann_level_3", "annotatio
               "cell.type", "label", "leiden", "cluster"]
 UNIT_HINTS = ["donor", "study", "patient", "subject", "dataset", "batch",
               "sample", "orig.ident", "library"]
+# Kept in step with cellfidelity.io.LINEAGE_PATTERNS by the test below; this
+# script is deliberately importable with numpy/pandas/anndata alone, so it
+# carries its own copy rather than pulling in the package.
 LINEAGES = {
-    "fibroblast": ["fibro", "myofibro"],
-    "mesenchyme": ["fibro", "myofibro", "smc", "smooth muscle", "pericyte",
-                   "chondrocyte", "mesothelial"],
-    "AT2": ["type ii pneumocyte", "alveolar type 2", "at2"],
+    "fibroblast": ["fibroblast"],
+    "myofibroblast": ["myofibro & smc"],
+    "AT2": ["type ii pneumocyte", "alveolar type 2", "at2", "pulmonary alveolar type 2"],
     "AT1": ["type i pneumocyte", "alveolar type 1", "at1"],
 }
 
@@ -163,6 +165,18 @@ def main() -> int:
         if not hit:
             print("  -> NO LABELS MATCH. Add a pattern to LINEAGE_PATTERNS or "
                   "pick another column.")
+            ok = False
+        elif len(hit) > 1:
+            # analysis/06 refuses a multi-label target, so catching it here is
+            # the difference between a message and a dead queue job. This is
+            # exactly how the iLM run failed: 'fibroblast' matched nine
+            # subtypes in `new_celltype`, and the job died after the merge.
+            print(f"  -> {len(hit)} LABELS MATCH, and the target must be ONE. "
+                  "The on-target vote would be split between them and every "
+                  "population would look off-target.\n"
+                  "     Either narrow the lineage pattern, or score against a "
+                  "coarser cell-type column if the object has one "
+                  "(this atlas has `broad_celltype`).")
             ok = False
 
     # ---- 3. the unit that the null is built from ---------------------------

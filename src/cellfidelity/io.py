@@ -26,14 +26,26 @@ LINEAGE_PATTERNS = {
     "basal": ["basal"],
     "ciliated": ["ciliated"],
     "endothelial": ["endothelial", "ec capillary", "ec arterial", "ec venous"],
-    # For iLM against the He 2022 fetal lung atlas, whose labels are "Mid
-    # fibro", "Alveolar fibro", "Early fibro", "Adventitial fibro", "Airway
-    # fibro", "Interm fibro", "Myofibro 1..3". "fibroblast" is the target
-    # lineage; "mesenchyme" is the wider compartment, for the off-target
-    # denominator rather than the target.
-    "fibroblast": ["fibro", "myofibro"],
-    "mesenchyme": ["fibro", "myofibro", "smc", "smooth muscle", "pericyte",
-                   "chondrocyte", "mesothelial"],
+    # An entry must resolve to EXACTLY ONE label in the cell-type column it is
+    # used with. analysis/06 refuses a multi-label target, and rightly: the
+    # on-target vote would be split between the matches and every population
+    # would look off-target.
+    #
+    # This bit the iLM run. The He 2022 fetal atlas splits fibroblasts into
+    # nine subtypes in `new_celltype` ("Mid fibro", "Alveolar fibro", "Early
+    # fibro", ...), so a ["fibro"] pattern matched all nine. Worse, those
+    # subtypes cannot individually carry the analysis: only 2 of 12 donors have
+    # >=100 "Early fibro" cells and 5 of 12 have >=100 "Mid fibro", so none of
+    # them can supply a leave-one-donor-out null (trap 4). The atlas's
+    # `broad_celltype` column carries a single "Fibroblast" label with 31,413
+    # cells across 12 of 12 donors, which is above the seven-unit plateau this
+    # project measured. So the fibroblast target is written against
+    # `broad_celltype`, and iLM is scored with --cell-type-col broad_celltype.
+    #
+    # "fibroblast" must not also match "Myofibro & SMC", which is a separate
+    # broad label, hence the full word rather than the "fibro" stem.
+    "fibroblast": ["fibroblast"],
+    "myofibroblast": ["myofibro & smc"],
 }
 
 

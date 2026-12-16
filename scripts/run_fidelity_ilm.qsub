@@ -4,11 +4,14 @@
 #   mkdir -p logs
 #   EXPORTS=/path/to/exports \
 #   H5AD=reference_data/fetal_lung_he2022/C0filtered.h5ad \
-#   TYPE_COL=new_celltype STUDY_COL=donor \
+#   TYPE_COL=broad_celltype STUDY_COL=donor \
 #   qsub scripts/run_fidelity_ilm.qsub
 #
-# Reference: He et al. 2022 fetal lung atlas, fibroblast/smooth-muscle
-# compartment. NOT the HLCA -- the HLCA is adult and these are day-17/26
+# Reference: He et al. 2022 fetal lung atlas, scored on `broad_celltype`
+# against the single `Fibroblast` label (31,413 cells, 12 of 12 donors above
+# 100). NOT `new_celltype`: that splits fibroblasts into nine subtypes, which
+# both breaks the single-target rule and leaves no subtype with enough donors
+# to build a null -- "Early fibro" has 2 of 12. NOT the HLCA -- the HLCA is adult and these are day-17/26
 # fetal-like cells, so an adult reference asks a different question and would
 # score them low for the wrong reason.
 #
@@ -89,7 +92,7 @@ python analysis/06_composition.py \
   --h5ad "$H5AD" \
   --engineered "$MERGED" \
   --lineage "${LINEAGE:-fibroblast}" \
-  --cell-type-col "${TYPE_COL:-new_celltype}" \
+  --cell-type-col "${TYPE_COL:-broad_celltype}" \
   --study-col "${STUDY_COL:-donor}" \
   --genotype-col population \
   --timepoint-col "${TIMEPOINT_COL-}" \

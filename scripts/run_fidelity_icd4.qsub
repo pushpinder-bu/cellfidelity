@@ -18,13 +18,29 @@
 # One export, so no merge: `orig.ident` already splits it into iCD4_Day71,
 # iCD4_Day103 and PBMC_Tcell, and those are the populations.
 #
-# DEPTH. The engineered arms were sequenced harder than the primary one --
-# 18,696 and 18,668 UMI/cell against 12,545, a 1.49x spread in the flattering
-# direction. Unthinned, iCD4 would score better partly for having more reads.
-# DOWNSAMPLE is pinned to 12,500, just under the PBMC median, rather than
-# `auto`, for the same reason the iLM run pins 5,900.
+# DEPTH. `auto`, not a pinned number, and that is a correction. The engineered
+# arms were sequenced harder than the primary one -- 18,696 and 18,668 UMI/cell
+# against 12,545 -- so the first version pinned 12,500 to kill that 1.49x
+# advantage, copying the iLM run. It was chosen from the QUERY arms alone and
+# ignored the reference, which is Census blood and mostly shallow cohort data.
+# Thinning cannot raise depth, so the reference stayed as it was while the
+# queries were held at 12,500, every query cell sat systematically far from
+# every reference cell, and the run came back 100% no-match on both iCD4 arms
+# and 99.8% on real PBMC T cells. `auto` takes the common minimum across the
+# reference AND the queries, which handles both directions. Check the log for
+# "already at or below": it must be 0.
 #
-# TARGET. Default CD4_naive against `cell_type`: day-71 cells are collected
+# LABELS. Default `cell_type_coarse` from add_coarse_labels.py, NOT the raw
+# `cell_type`. Census labels come from 34 studies annotating at whatever Cell
+# Ontology depth they chose, so the reference holds a term and its own parent
+# side by side. Scored on raw `cell_type`, held-out naive CD4 cells came back
+# 54% on-target, with 69% of their off-target calls being their own ancestors
+# (`T cell` 39%, `CD4-positive, alpha-beta T cell` 30%). The HLCA never did
+# this because ann_level_3 is one fixed level of a curated hierarchy.
+#
+# OLD TARGET NOTE, kept because the reasoning still holds for a run on the
+# fine labels once the hierarchy is dealt with. Default CD4_naive against
+# `cell_type`: day-71 cells are collected
 # straight after CD4 specification, so naive / recent-emigrant is the
 # developmentally apt comparison, and the blood reference carries it with 19
 # independent studies -- against AT1's five. For the pooled run instead:
@@ -50,7 +66,7 @@ python -c 'import sys; v=sys.version_info[:2]; print(f"  python {sys.version.spl
   echo "STOPPING: the cellfidelity env did not activate -- python is too old."
   exit 1; }
 
-H5AD=${H5AD:?set H5AD to the blood reference .h5ad}
+H5AD=${H5AD:?set H5AD to data/ref_blood_coarse.h5ad}
 EXPORTS=${EXPORTS:?set EXPORTS to the directory holding the icd4 export}
 TAG=${TAG:-icd4}
 OUTDIR=${OUTDIR:-results/private/fidelity_$TAG}
@@ -71,15 +87,15 @@ echo
 # Cheap, and before the expensive part: trap 18.
 python scripts/check_reference_h5ad.py \
   --h5ad "$H5AD" \
-  --lineage "${LINEAGE:-CD4_naive}" \
-  --cell-type-col "${TYPE_COL:-cell_type}" \
+  --lineage "${LINEAGE:-CD4_pooled}" \
+  --cell-type-col "${TYPE_COL:-cell_type_coarse}" \
   --study-col "${STUDY_COL:-study}"
 
 python analysis/06_composition.py \
   --h5ad "$H5AD" \
   --engineered "$EXPORTS/icd4" \
-  --lineage "${LINEAGE:-CD4_naive}" \
-  --cell-type-col "${TYPE_COL:-cell_type}" \
+  --lineage "${LINEAGE:-CD4_pooled}" \
+  --cell-type-col "${TYPE_COL:-cell_type_coarse}" \
   --study-col "${STUDY_COL:-study}" \
   --genotype-col population \
   --timepoint-col "${TIMEPOINT_COL-}" \
@@ -89,7 +105,7 @@ python analysis/06_composition.py \
   --n-eval "${N_EVAL:-800}" \
   --n-null "${N_NULL:-800}" \
   --embedder "${EMBEDDER:-hvgpca}" \
-  --downsample "${DOWNSAMPLE:-12500}" \
+  --downsample "${DOWNSAMPLE:-auto}" \
   --cell-calls \
   --tag "$TAG" \
   --outdir "$OUTDIR"

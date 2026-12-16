@@ -62,12 +62,19 @@ echo
 # -- 1. one gene set, one scale ------------------------------------------------
 # ~128M stored values; this step is why the job asks for 4x16G. It was OOM
 # killed on a 3 GB machine, which is the reason it lives here and not on a laptop.
+# Skipped if the merge is already there, so the SAME merged export can be
+# scored against more than one lineage (AT1 for the iAT1 arms, AT2 for the
+# CK+DCI starting populations) without rebuilding it. FORCE_MERGE=1 rebuilds.
+if [ -s "$MERGED/counts.npz" ] && [ -z "${FORCE_MERGE:-}" ]; then
+  echo "merge: reusing $MERGED (set FORCE_MERGE=1 to rebuild)"
+else
 python scripts/merge_exports.py \
   --exports "$EXPORTS/iat1_d1_spc2b2" "$EXPORTS/iat1_d1_bu3ngat" \
             "$EXPORTS/iat1_d2" "$EXPORTS/iat1_d3" "$EXPORTS/iat1_d4" \
   --names D1spc2b2 D1bu3ngat D2time D3yap D4yap \
   --labels population population population population population \
   --outdir "$MERGED"
+fi
 
 # -- 2. score ------------------------------------------------------------------
 # TIMEPOINT_COL and CORRECTED_LABEL are deliberately empty: `population`

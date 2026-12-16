@@ -30,10 +30,10 @@ import sys
 import numpy as np
 import pandas as pd
 
-TYPE_HINTS = ["celltype", "cell_type", "new_celltype", "ann_level_3", "annotation",
+TYPE_HINTS = ["new_celltype", "celltype", "cell_type", "ann_level_3", "annotation",
               "cell.type", "label", "leiden", "cluster"]
-UNIT_HINTS = ["donor", "study", "batch", "sample", "dataset", "patient",
-              "subject", "orig.ident", "library"]
+UNIT_HINTS = ["donor", "study", "patient", "subject", "dataset", "batch",
+              "sample", "orig.ident", "library"]
 LINEAGES = {
     "fibroblast": ["fibro", "myofibro"],
     "mesenchyme": ["fibro", "myofibro", "smc", "smooth muscle", "pericyte",
@@ -102,8 +102,20 @@ def main() -> int:
             if explicit not in obs.columns:
                 raise SystemExit(f"{explicit!r} is not in obs; have {list(obs.columns)[:20]}")
             return explicit
-        cands = [c for c in obs.columns if any(h in c.lower() for h in hints)]
-        return cands[0] if cands else None
+        # Rank by WHICH hint matched, not by the column's position in the
+        # file. Ordering by file position picked 'leiden' over 'new_celltype'
+        # on the Rawlins atlas -- a clustering number instead of the 144
+        # curated labels, which would have scored against the wrong thing.
+        best = None
+        for c in obs.columns:
+            for rank, h in enumerate(hints):
+                if h in c.lower():
+                    # exact match beats substring, earlier hint beats later
+                    key = (rank, 0 if c.lower() == h else 1, len(c))
+                    if best is None or key < best[0]:
+                        best = (key, c)
+                    break
+        return best[1] if best else None
 
     tcol = pick(TYPE_HINTS, args.cell_type_col)
     print(f"\n  cell-type column: {tcol!r}"

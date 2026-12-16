@@ -96,6 +96,18 @@ def main() -> int:
     lab = L.obs[args.cols].copy()
     lab.index = L.obs_names.astype(str)
     print(f"labels: {L.n_obs:,} cells, columns {args.cols}")
+    # Say what is being left behind. The output is the only thing the scoring
+    # run ever sees, so a column omitted here is a column that does not exist
+    # as far as the pipeline is concerned -- and the error it eventually gives
+    # ("'X' is not in obs") arrives one queue job later. The fetal atlas run
+    # lost `broad_celltype` exactly this way.
+    left = [c for c in L.obs.columns
+            if c not in args.cols
+            and (L.obs[c].dtype == object or str(L.obs[c].dtype) == "category"
+                 or L.obs[c].nunique() < 200)]
+    if left:
+        print(f"  NOT carried over ({len(left)}): {left}")
+        print("  If the run will group or score on one of these, add it to --cols now.")
 
     C = ad.read_h5ad(args.counts)
     print(f"counts: {C.n_obs:,} cells x {C.n_vars:,} genes")

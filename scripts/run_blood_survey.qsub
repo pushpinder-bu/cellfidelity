@@ -13,24 +13,75 @@
 #
 #   mkdir -p logs && qsub scripts/run_blood_survey.qsub
 #
-# Then send me blood_survey/cd4_targets.csv and celltypes_all.csv and we pick
-# the target before stage 2 fetches any counts.
+# Then send me blood_survey/cd4_targets.csv and celltypes_all.csv.
+#
+# The compute nodes' default python3 is 3.6 and has no pip on PATH, while
+# cellxgene-census needs >= 3.10. Rather than hard-code a module name that may
+# not exist on this cluster next month, this script discovers the available
+# python3 modules, takes the newest that clears 3.10, and if none does it
+# prints what IS available and stops -- before the query, not after it.
 
-set -euo pipefail
+set -uo pipefail
 echo "host      $(hostname)"
 echo "date      $(date)"
 echo "commit    $(git rev-parse --short HEAD 2>/dev/null || echo 'n/a')"
-echo "python    $(python3 --version 2>&1)"
+
+need_py() { python3 -c 'import sys; raise SystemExit(0 if sys.version_info[:2] >= (3,10) else 1)' 2>/dev/null; }
+
+if ! need_py; then
+  echo "default python3 is $(python3 --version 2>&1) -- looking for >= 3.10"
+  CANDS=$( { module avail -t python3 2>&1 || true; } \
+           | grep -oE 'python3/[0-9]+\.[0-9]+(\.[0-9]+)?' | sort -u -V -r )
+  echo "python3 modules found: ${CANDS:-none}"
+  for m in $CANDS; do
+    module load "$m" >/dev/null 2>&1 || continue
+    if need_py; then echo "loaded $m -> $(python3 --version 2>&1)"; break; fi
+    module unload "$m" >/dev/null 2>&1
+  done
+fi
+
+if ! need_py; then
+  for m in $( { module avail -t miniconda 2>&1 || true; } \
+              | grep -oE 'miniconda(3)?/[0-9][^ ]*' | sort -u -V -r | head -3 ); do
+    module load "$m" >/dev/null 2>&1 || continue
+    echo "loaded $m -> $(python3 --version 2>&1)"
+    need_py && break
+  done
+fi
+
+if ! need_py; then
+  echo
+  echo "STOPPING: no python3 >= 3.10 found, and cellxgene-census requires it."
+  echo "Everything available:"
+  { module avail -t 2>&1 || true; } | grep -iE '^(python|miniconda|anaconda)' | sort -u
+  echo
+  echo "Fix: load one by hand, then resubmit with"
+  echo "    qsub -v PYMOD=<module/version> scripts/run_blood_survey.qsub"
+  exit 1
+fi
+
+# An explicit override always wins.
+if [ -n "${PYMOD:-}" ]; then
+  module load "$PYMOD" >/dev/null 2>&1 && echo "PYMOD=$PYMOD -> $(python3 --version 2>&1)"
+fi
+
+echo "python    $(python3 --version 2>&1)  [$(command -v python3)]"
+
+if ! python3 -c "import cellxgene_census" 2>/dev/null; then
+  echo "installing cellxgene-census into the user site (~500 MB with tiledbsoma)"
+  python3 -m pip install --user --quiet --upgrade pip \
+    || echo "  (could not upgrade pip; continuing)"
+  python3 -m pip install --user --quiet cellxgene-census || {
+    echo "STOPPING: pip install failed. Check the home quota with 'quota -s'."
+    exit 1; }
+fi
+python3 -c "import cellxgene_census as c; print('  cellxgene-census', c.__version__)"
 
 OUT="${OUT:-blood_survey}"
 MIN_CELLS="${MIN_CELLS:-100}"
 UNIT="${UNIT:-collection}"
-
-python3 -c "import cellxgene_census" 2>/dev/null || {
-  echo "installing cellxgene-census into the user site"
-  pip install --user --quiet cellxgene-census
-}
-
 echo "resolved: OUT=$OUT MIN_CELLS=$MIN_CELLS UNIT=$UNIT"
+
+set -e
 python3 scripts/survey_blood_reference.py --out "$OUT" --min-cells "$MIN_CELLS" --unit "$UNIT"
 echo "done $(date)"

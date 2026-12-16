@@ -31,7 +31,14 @@ will give a larger, more flattering number.  It is the wrong one.
 from __future__ import annotations
 
 import argparse
+import sys
 from pathlib import Path
+
+if sys.version_info[:2] < (3, 10):
+    raise SystemExit(
+        f"needs python >= 3.10 (cellxgene-census does), found {sys.version.split()[0]} "
+        f"at {sys.executable}.\nOn a cluster: module avail python3, then load the "
+        f"newest, or submit scripts/run_blood_survey.qsub which does it for you.")
 
 import numpy as np
 import pandas as pd

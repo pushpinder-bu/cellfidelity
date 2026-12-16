@@ -1,0 +1,112 @@
+#!/bin/bash -l
+# Null-calibrated fidelity for the four iAT1 datasets, scored TOGETHER.
+#
+#   mkdir -p logs
+#   EXPORTS=/path/to/exports \
+#   H5AD=/restricted/projectnb/crem-bioinfo/reference_data/HLCA/hlca_core_healthy_584944.h5ad \
+#   qsub scripts/run_fidelity_iat1.qsub
+#
+# Why one job and not four. A fidelity score is not comparable across datasets
+# unless they were scored together: `harmonise` restricts the reference to the
+# genes shared with whichever dataset is being scored, so separate runs get
+# different highly-variable genes, different components, a different null and
+# a different floor (trap 11). The company matrix measured the cost of getting
+# this wrong. So all five exports are merged onto one gene set FIRST and the
+# whole thing is scored once.
+#
+# The five exports (made by scripts/seurat_to_export.py, no R needed):
+#   iat1_d1_spc2b2   CK+DCI, L+DCI, YAP5SA          3,374 cells
+#   iat1_d1_bu3ngat  CK+DCI, L+DCI, L+DCI ALI, p1   3,761 cells
+#   iat1_d2          day 3/4/5/6/10 time course    11,103 cells
+#   iat1_d3          WT-YAP vs YAP5SA               5,984 cells
+#   iat1_d4          B2 and C11, WT-YAP vs YAP5SA   4,349 cells
+#
+# AT1 is the thin column in the HLCA: 9 studies carry it but only 5 have >=100
+# cells, below the seven-study plateau this project measured. The null is
+# therefore wider than AT2's. Say so wherever these numbers are quoted.
+
+#$ -P crem-bioinfo
+#$ -N fidelity_iat1
+#$ -cwd
+#$ -V
+#$ -l h_rt=12:00:00
+#$ -l mem_per_core=16G
+#$ -pe omp 4
+#$ -j y
+#$ -o logs/fidelity_iat1_$JOB_ID.log
+
+set -euo pipefail
+
+module load miniconda
+conda activate /restricted/projectnb/crem-bioinfo/tools/condaenv/envs/cellfidelity
+
+H5AD=${H5AD:?set H5AD to the HLCA .h5ad path}
+EXPORTS=${EXPORTS:?set EXPORTS to the directory holding the five iat1_* exports}
+TAG=${TAG:-iat1}
+MERGED=${MERGED:-data/merged_iat1}
+OUTDIR=${OUTDIR:-results/private/fidelity_$TAG}
+
+export OMP_NUM_THREADS=${NSLOTS:-4}
+export OPENBLAS_NUM_THREADS=$OMP_NUM_THREADS
+export MKL_NUM_THREADS=$OMP_NUM_THREADS
+mkdir -p logs "$OUTDIR" "$(dirname "$MERGED")"
+
+echo "--- resolved parameters ---"
+for v in H5AD EXPORTS TAG MERGED OUTDIR LINEAGE DOWNSAMPLE N_NULL N_EVAL; do
+  printf '  %-12s %s\n' "$v" "${!v-<unset, using the script default>}"
+done
+echo "host   : $(hostname)"
+echo "commit : $(git rev-parse --short HEAD 2>/dev/null || echo 'not a git checkout')"
+echo
+
+# -- 1. one gene set, one scale ------------------------------------------------
+# ~128M stored values; this step is why the job asks for 4x16G. It was OOM
+# killed on a 3 GB machine, which is the reason it lives here and not on a laptop.
+# Skipped if the merge is already there, so the SAME merged export can be
+# scored against more than one lineage (AT1 for the iAT1 arms, AT2 for the
+# CK+DCI starting populations) without rebuilding it. FORCE_MERGE=1 rebuilds.
+if [ -s "$MERGED/counts.npz" ] && [ -z "${FORCE_MERGE:-}" ]; then
+  echo "merge: reusing $MERGED (set FORCE_MERGE=1 to rebuild)"
+else
+python scripts/merge_exports.py \
+  --exports "$EXPORTS/iat1_d1_spc2b2" "$EXPORTS/iat1_d1_bu3ngat" \
+            "$EXPORTS/iat1_d2" "$EXPORTS/iat1_d3" "$EXPORTS/iat1_d4" \
+  --names D1spc2b2 D1bu3ngat D2time D3yap D4yap \
+  --labels population population population population population \
+  --outdir "$MERGED"
+fi
+
+# -- 2. score ------------------------------------------------------------------
+# TIMEPOINT_COL and CORRECTED_LABEL are deliberately empty: `population`
+# already encodes the arm, and there is no genotype contrast here. They use
+# `${VAR-default}` so an explicitly empty value STAYS empty -- `${VAR:-default}`
+# substitutes the default for it, which killed four runs in November.
+python analysis/06_composition.py \
+  --h5ad "$H5AD" \
+  --engineered "$MERGED" \
+  --lineage "${LINEAGE:-AT1}" \
+  --genotype-col population \
+  --timepoint-col "${TIMEPOINT_COL-}" \
+  --max-per-study-target "${MAX_TARGET:-800}" \
+  --max-per-study-other  "${MAX_OTHER:-100}" \
+  --exclude-types ${EXCLUDE_TYPES:-Rare None} \
+  --n-eval "${N_EVAL:-800}" \
+  --n-null "${N_NULL:-800}" \
+  --embedder "${EMBEDDER:-hvgpca}" \
+  --downsample "${DOWNSAMPLE:-auto}" \
+  --cell-calls \
+  --tag "$TAG" \
+  --outdir "$OUTDIR"
+
+python analysis/09_identity_map.py \
+  --cells "$OUTDIR/composition_${TAG}_cells.csv" \
+  --containment "${CONTAINMENT:-0.95}" \
+  --tag "$TAG" --outdir "$OUTDIR"
+
+echo
+echo "CHECK BEFORE QUOTING ANYTHING:"
+echo "  grep -c 'already at or below' logs/fidelity_iat1_$JOB_ID.log"
+echo "  (a population already below the depth target was not thinned, so that"
+echo "   population is not on the same scale as the rest -- re-run with a lower"
+echo "   DOWNSAMPLE= if any appear)"
+echo "report: $OUTDIR/composition_$TAG.md"

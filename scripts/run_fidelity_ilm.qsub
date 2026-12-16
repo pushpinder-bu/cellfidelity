@@ -1,0 +1,118 @@
+#!/bin/bash -l
+# Null-calibrated fidelity for iLM (iPSC-derived lung mesenchyme).
+#
+#   mkdir -p logs
+#   EXPORTS=/path/to/exports \
+#   H5AD=reference_data/fetal_lung_he2022/C0filtered.h5ad \
+#   TYPE_COL=new_celltype STUDY_COL=donor \
+#   qsub scripts/run_fidelity_ilm.qsub
+#
+# Reference: He et al. 2022 fetal lung atlas, fibroblast/smooth-muscle
+# compartment. NOT the HLCA -- the HLCA is adult and these are day-17/26
+# fetal-like cells, so an adult reference asks a different question and would
+# score them low for the wrong reason.
+#
+# RUN scripts/check_reference_h5ad.py FIRST and set TYPE_COL/STUDY_COL from
+# what it reports. They are not guessed here: the download page does not
+# document the obs columns, and a reference whose donor column is misnamed
+# silently produces a null built from nothing (trap 20).
+#
+# DEPTH IS CONFOUNDED WITH ARM, in the flattering direction:
+#     engineered  D17Tplus 18,548   D26Tminus 13,679   D26Tplus 19,343   D63Tplus 22,357
+#     primary     D57PLM   10,434   D76PLM     9,691   D94PLM     6,771   D122PLM  5,932
+# (median UMI/cell). The engineered arm is 2-3x deeper than the primary arm it
+# is being compared with, so WITHOUT thinning the engineered cells would score
+# better partly because they were sequenced harder. DOWNSAMPLE is therefore
+# pinned to 5900 rather than left on `auto`.
+#
+# The two exports (scripts/h5ad_to_export.py, from Primary_3_14_24.h5ad):
+#   ilm_engineered     D17Tplus, D26Tminus, D26Tplus, D63Tplus    6,772 cells
+#   ilm_primary_fetal  D57PLM, D76PLM, D94PLM, D122PLM           10,735 cells
+#
+# The primary arm is scored as a population in its own right, on purpose: it
+# is the held-out-primary control this project puts in every run, and here it
+# sits in the SAME capture as the engineered cells, so no cross-dataset batch
+# gap separates them. What it is NOT is a null -- the four samples are four
+# different gestational ages, so a leave-one-out over them measures
+# developmental stage, not donor variation (trap 20). The null comes from the
+# atlas.
+
+#$ -P crem-bioinfo
+#$ -N fidelity_ilm
+#$ -cwd
+#$ -V
+#$ -l h_rt=12:00:00
+#$ -l mem_per_core=16G
+#$ -pe omp 4
+#$ -j y
+#$ -o logs/fidelity_ilm_$JOB_ID.log
+
+set -euo pipefail
+
+module load miniconda
+conda activate /restricted/projectnb/crem-bioinfo/tools/condaenv/envs/cellfidelity
+
+H5AD=${H5AD:?set H5AD to the fetal lung reference .h5ad}
+EXPORTS=${EXPORTS:?set EXPORTS to the directory holding ilm_* exports}
+TAG=${TAG:-ilm}
+MERGED=${MERGED:-data/merged_ilm}
+OUTDIR=${OUTDIR:-results/private/fidelity_$TAG}
+
+export OMP_NUM_THREADS=${NSLOTS:-4}
+export OPENBLAS_NUM_THREADS=$OMP_NUM_THREADS
+export MKL_NUM_THREADS=$OMP_NUM_THREADS
+mkdir -p logs "$OUTDIR" "$(dirname "$MERGED")"
+
+echo "--- resolved parameters ---"
+for v in H5AD EXPORTS TAG MERGED OUTDIR LINEAGE TYPE_COL STUDY_COL DOWNSAMPLE; do
+  printf '  %-12s %s\n' "$v" "${!v-<unset, using the script default>}"
+done
+echo "host   : $(hostname)"
+echo "commit : $(git rev-parse --short HEAD 2>/dev/null || echo 'not a git checkout')"
+echo
+
+# Refuse to start if the reference cannot do the job. This is cheap and runs
+# before the expensive part, which is the whole of trap 18.
+python scripts/check_reference_h5ad.py \
+  --h5ad "$H5AD" \
+  --lineage "${LINEAGE:-fibroblast}" \
+  --cell-type-col "${TYPE_COL:-auto}" \
+  --study-col "${STUDY_COL:-auto}"
+
+python scripts/merge_exports.py \
+  --exports "$EXPORTS/ilm_engineered" "$EXPORTS/ilm_primary_fetal" \
+  --names iLM pLM \
+  --labels population population \
+  --outdir "$MERGED"
+
+python analysis/06_composition.py \
+  --h5ad "$H5AD" \
+  --engineered "$MERGED" \
+  --lineage "${LINEAGE:-fibroblast}" \
+  --cell-type-col "${TYPE_COL:-new_celltype}" \
+  --study-col "${STUDY_COL:-donor}" \
+  --genotype-col population \
+  --timepoint-col "${TIMEPOINT_COL-}" \
+  --max-per-study-target "${MAX_TARGET:-800}" \
+  --max-per-study-other  "${MAX_OTHER:-100}" \
+  --exclude-types ${EXCLUDE_TYPES:-Rare None} \
+  --n-eval "${N_EVAL:-800}" \
+  --n-null "${N_NULL:-800}" \
+  --embedder "${EMBEDDER:-hvgpca}" \
+  --downsample "${DOWNSAMPLE:-5900}" \
+  --cell-calls \
+  --tag "$TAG" \
+  --outdir "$OUTDIR"
+
+python analysis/09_identity_map.py \
+  --cells "$OUTDIR/composition_${TAG}_cells.csv" \
+  --containment "${CONTAINMENT:-0.95}" \
+  --tag "$TAG" --outdir "$OUTDIR"
+
+echo
+echo "READ THIS BEFORE QUOTING THE RESULT:"
+echo "  1. grep -c 'already at or below' logs/fidelity_ilm_$JOB_ID.log  -- must be 0"
+echo "  2. the pLM_* populations are the held-out primary control. If they do"
+echo "     not score far above the iLM_* populations, the reference or the"
+echo "     label match is wrong, not the cells."
+echo "report: $OUTDIR/composition_$TAG.md"

@@ -1,5 +1,6 @@
 #!/bin/bash -l
 #$ -cwd
+#$ -P crem-bioinfo
 #$ -V
 #$ -N blood_survey
 #$ -l h_rt=4:00:00

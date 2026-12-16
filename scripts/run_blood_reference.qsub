@@ -1,5 +1,6 @@
 #!/bin/bash -l
 #$ -cwd
+#$ -P crem-bioinfo
 #$ -V
 #$ -N blood_ref
 #$ -l h_rt=8:00:00
@@ -93,14 +94,18 @@ python -c "import cellxgene_census as c; print('  cellxgene-census', c.__version
 echo "env size  $(du -sh "$CF_ENV" 2>/dev/null | cut -f1)"
 
 OUT="${OUT:-data/ref_blood}"
-CAP="${CAP:-800}"
+CAP="${CAP:-400}"
+TYPE_CAP="${TYPE_CAP:-2500}"
+MAX_CELLS="${MAX_CELLS:-200000}"
 MIN_UNITS="${MIN_UNITS:-3}"
 ASSAY="${ASSAY:-10x}"
 CENSUS="${CENSUS:-2025-11-08}"
-echo "resolved: OUT=$OUT CAP=$CAP MIN_UNITS=$MIN_UNITS ASSAY='$ASSAY' CENSUS=$CENSUS"
+echo "resolved: OUT=$OUT CAP=$CAP TYPE_CAP=$TYPE_CAP MAX_CELLS=$MAX_CELLS"
+echo "          MIN_UNITS=$MIN_UNITS ASSAY='$ASSAY' CENSUS=$CENSUS"
 
 set -e
 python scripts/build_blood_reference.py --out "$OUT" --per-study-cap "$CAP" \
+    --per-type-cap "$TYPE_CAP" --max-cells "$MAX_CELLS" \
     --min-units "$MIN_UNITS" --assay-contains "$ASSAY" --census-version "$CENSUS"
 
 echo

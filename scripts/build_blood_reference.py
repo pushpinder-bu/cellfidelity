@@ -68,7 +68,17 @@ def main() -> int:
                     help="pinned, not 'stable': a reference that moves under the "
                          "runs scored against it makes them incomparable (trap 11)")
     ap.add_argument("--tissue", default="blood")
-    ap.add_argument("--per-study-cap", type=int, default=800)
+    ap.add_argument("--per-study-cap", type=int, default=400,
+                    help="cells per (cell_type, study). 400 x 21 studies is 8,400 "
+                         "naive CD4 cells, against the 5,600 AT2 gets from the HLCA, "
+                         "so the null is not short-changed by halving this.")
+    ap.add_argument("--per-type-cap", type=int, default=2500,
+                    help="total cells per cell type, subsampled evenly across that "
+                         "type's studies so study spread survives the cut")
+    ap.add_argument("--max-cells", type=int, default=200_000,
+                    help="refuse to fetch more than this. The lung reference is "
+                         "19,821 cells; a reference 16x larger slows every fold of "
+                         "every run scored against it.")
     ap.add_argument("--min-cells-per-study", type=int, default=100)
     ap.add_argument("--min-units", type=int, default=3)
     ap.add_argument("--assay-contains", default="10x",
@@ -115,10 +125,38 @@ def main() -> int:
         sel = obs[obs.cell_type.isin(keep_types)].merge(
             ok[["cell_type", "study"]], on=["cell_type", "study"], how="inner")
         # Cap per (type, study) so one cohort cannot set the reference's shape.
-        idx = (sel.groupby(["cell_type", "study"], observed=True)["soma_joinid"]
-                  .apply(lambda s: s.sample(min(len(s), a.per_study_cap),
-                                            random_state=a.seed).tolist()))
-        joinids = sorted(int(x) for lst in idx for x in lst)
+        # Cap per (type, study) so one cohort cannot set the reference's shape,
+        # then cap per type so the 56-type long tail cannot set its size. The
+        # second cut is taken evenly across that type's studies, because study
+        # spread is the thing the null is built from and the thing worth keeping.
+        picked = (sel.groupby(["cell_type", "study"], observed=True)["soma_joinid"]
+                     .apply(lambda s: s.sample(min(len(s), a.per_study_cap),
+                                               random_state=a.seed).tolist())
+                     .rename("ids").reset_index())
+        rows = []
+        for ct, g in picked.groupby("cell_type", observed=True):
+            total = int(sum(len(x) for x in g["ids"]))
+            if total <= a.per_type_cap:
+                rows.append(g); continue
+            share = max(1, a.per_type_cap // len(g))
+            g = g.copy()
+            g["ids"] = [list(rng.choice(x, size=min(len(x), share), replace=False))
+                        for x in g["ids"]]
+            rows.append(g)
+        picked = pd.concat(rows, ignore_index=True)
+        joinids = sorted({int(x) for lst in picked["ids"] for x in lst})
+
+        by_type = (picked.assign(n=picked["ids"].map(len))
+                         .groupby("cell_type", observed=True)["n"].sum()
+                         .sort_values(ascending=False))
+        print(f"  selection: {len(joinids):,} cells over {len(by_type)} types "
+              f"(cap {a.per_study_cap}/study, {a.per_type_cap}/type)")
+        print("  largest:", ", ".join(f"{k} {v:,}" for k, v in by_type.head(5).items()))
+        if len(joinids) > a.max_cells:
+            raise SystemExit(
+                f"\nSTOPPING before the fetch: {len(joinids):,} cells exceeds "
+                f"--max-cells {a.max_cells:,}. Lower --per-study-cap or --per-type-cap, "
+                f"or raise --max-cells deliberately. The lung reference is 19,821 cells.")
         print(f"  fetching counts for {len(joinids):,} cells ...", flush=True)
 
         adata = cellxgene_census.get_anndata(
@@ -132,11 +170,26 @@ def main() -> int:
     adata.obs["cell_type"] = adata.obs["cell_type"].astype(str)
     adata.obs["cell_type_grouped"] = np.where(
         adata.obs["cell_type"].isin(CD4_TERMS), "CD4 T pooled", adata.obs["cell_type"])
-    if adata.var_names.duplicated().any() and "feature_name" in adata.var:
-        adata.var_names = adata.var["feature_id"].astype(str)
-    elif "feature_name" in adata.var:
-        adata.var_names = adata.var["feature_name"].astype(str)
-    adata.var_names_make_unique()
+    # Index genes by symbol, because the engineered exports come out of Seurat
+    # with symbols and the pipeline intersects on them. Keep the Ensembl id as a
+    # column. The index NAME must differ from every column name or anndata
+    # refuses to write: make_index_unique suffixes the duplicates, so index and
+    # `feature_name` then disagree and h5ad write dies on exactly that. Clearing
+    # the index name is the fix, and the duplicates are reported rather than
+    # hidden -- a suffixed symbol matches nothing downstream, which is correct
+    # for an ambiguous gene but should not be a surprise.
+    if "feature_name" in adata.var.columns:
+        sym = adata.var["feature_name"].astype(str)
+        n_dup = int(sym.duplicated().sum())
+        adata.var_names = sym.to_numpy()
+        adata.var_names_make_unique()
+        if n_dup:
+            print(f"  {n_dup} duplicated gene symbols were suffixed; they will not "
+                  f"match the engineered export, which is the right outcome for an "
+                  f"ambiguous symbol")
+    adata.var.index.name = None
+    adata.obs.index = adata.obs.index.astype(str)
+    adata.obs.index.name = None
 
     X = adata.X
     frac = float(np.mean(np.abs(X.data - np.rint(X.data)) < 1e-8)) if hasattr(X, "data") else 1.0

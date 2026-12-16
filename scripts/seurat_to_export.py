@@ -43,6 +43,7 @@ for elsewhere in this project:
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from pathlib import Path
 
@@ -56,6 +57,18 @@ from survey_seurat import names_of, slots_of  # noqa: E402
 from seurat_centroids import REFUSED, decompress, slice_of, vector  # noqa: E402
 
 
+# Refused by name at export. Anchored where it matters so that, say, a gene
+# called ANNOTATION1 or a sample named "predicted" is not caught by accident.
+DERIVED = re.compile(
+    r"^predicted\.|^prediction\.score|^mapping\.score$|^ref\.|"
+    r"^Hb_|^Mouse_Adult_|^SP_Cluster|^Early_CD4SP|"
+    r"_snn_res|^seurat_clusters$|^old\.ident$|^annotation$|"
+    r"^iAEC2\.|^differ_long$|"
+    r"\.cells$|\.Cells$|^Th\d|^Treg|^Naive|^Temra$|^Tfh$|^MAIT|^NK\.|"
+    r"^Myeloid|^B\.cells$|^Progenitor|^Exhausted|^Terminal|^HLAneg|^DN\.|^gd\.",
+    re.IGNORECASE)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -65,6 +78,10 @@ def main() -> int:
     ap.add_argument("--keep-cols", nargs="*", default=None,
                     help="metadata columns to carry (default: everything that is "
                          "not a per-cell score, i.e. <200 distinct values)")
+    ap.add_argument("--allow-derived", nargs="*", default=(),
+                    help="carry these reference-derived or clustering columns anyway, "
+                         "named one by one. Nothing in the pipeline may consume them; "
+                         "this exists so a column can be kept for a figure, deliberately.")
     ap.add_argument("--population", default=None,
                     help="metadata column(s), joined with '+', copied to a "
                          "`population` column for --genotype-col population")
@@ -163,6 +180,27 @@ def main() -> int:
             keep = [c for c in md.columns
                     if md[c].dtype == object or md[c].nunique() < 200]
         keep = list(dict.fromkeys([c for c in ALWAYS if c in md.columns] + list(keep)))
+
+        # A column that already says what these cells are cannot be an input to
+        # a method whose job is to say what these cells are. Two kinds qualify:
+        # labels transferred from a reference (Azimuth `predicted.*`, Seurat
+        # `AddModuleScore` signatures, the `Hb_*` Habermann scores that ride
+        # along in every object this lab produces), and labels derived by
+        # clustering these same cells (`*_snn_res.*`, `seurat_clusters`,
+        # `annotation`). Carrying them is how a circular result gets written by
+        # accident: the first iLM attempt used `Hb_*` columns for exactly one
+        # run before anyone noticed. They are refused by name, loudly, and
+        # --allow-derived takes them back one at a time.
+        allowed = set(args.allow_derived or ())
+        refused = [c for c in keep
+                   if c not in allowed and DERIVED.search(str(c))]
+        if refused:
+            keep = [c for c in keep if c not in set(refused)]
+            print(f"  REFUSED {len(refused)} reference-derived or clustering "
+                  f"columns, which cannot be inputs:")
+            for c in refused:
+                print(f"      {c}")
+            print("    (--allow-derived NAME ... to carry one anyway)")
         meta = md[[c for c in keep if c in md.columns]].copy()
         meta.insert(0, "cell_id", cells)
         if args.population:

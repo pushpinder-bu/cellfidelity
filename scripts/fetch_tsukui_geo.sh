@@ -46,8 +46,22 @@ for g in $SERIES; do
     fi
   else
     mkdir -p "$OUT/$g"
-    wget -c -nv -r -np -nH --cut-dirs=5 -R "index.html*" -P "$OUT/$g" "$u/"
+    # NOT wget -r: NCBI's robots.txt is "Disallow: /", and recursive wget
+    # obeys it -- the first version fetched the index and robots.txt and
+    # stopped, reporting success. Read the names off the listing and fetch
+    # each file explicitly instead. Names with a slash or colon are the
+    # parent link and page chrome, not data.
+    files=$(curl -fsSL "$u/" | grep -oE 'href="[^"/?:]+"' | sed 's/href=//; s/"//g' | sort -u)
+    if [ -z "$files" ]; then
+      echo "ERROR: no files listed at $u/"; exit 1
+    fi
+    echo "files listed: $files"
+    for f in $files; do
+      wget -c -nv -P "$OUT/$g" "$u/$f"
+    done
     echo "--- landed:"; ls -la "$OUT/$g"
+    n=$(find "$OUT/$g" -maxdepth 1 -type f ! -name robots.txt ! -name 'index.html*' | wc -l)
+    [ "$n" -gt 0 ] || { echo "ERROR: nothing but index/robots landed in $OUT/$g"; exit 1; }
     for t in "$OUT/$g"/*_RAW.tar; do
       [ -f "$t" ] || continue
       echo "--- unpacking $t"; tar -xf "$t" -C "$OUT/$g"

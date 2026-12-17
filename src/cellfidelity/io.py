@@ -67,6 +67,21 @@ LINEAGE_PATTERNS = {
     # "Myofibroblasts".
     "fibroblast": ["fibroblast", "fibroblasts"],
     "myofibroblast": ["myofibro & smc"],
+    # Tsukui et al. 2020 adult human lung mesenchyme (GSE132771), `subtype`
+    # column of data/ref_tsukui.h5ad. USE ONLY WITH ref_tsukui. Against it,
+    # exact matching resolves each key to one Tsukui label. Against any other
+    # atlas there is no exact match and match_labels falls back to substring
+    # matching -- tested: "tsukui_alveolar" on HLCA-style labels resolves to
+    # "alveolar type 2", a different cell type. The key name does not protect
+    # against that; the check_reference step printing the resolved label does. Only the
+    # first five are present in all 6 donors; Fibrotic is in the 3 IPF donors
+    # only, so it can be named as an off-target destination but not calibrated.
+    "tsukui_alveolar": ["alveolar"],
+    "tsukui_adventitial": ["adventitial"],
+    "tsukui_pericyte": ["pericyte"],
+    "tsukui_vsm": ["vsm"],
+    "tsukui_ductal": ["ductal"],
+    "tsukui_fibrotic": ["fibrotic"],
 }
 
 

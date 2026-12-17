@@ -34,7 +34,8 @@ TYPE_HINTS = ["new_celltype", "celltype", "cell_type", "ann_level_3", "annotatio
               "cell.type", "label", "leiden", "cluster"]
 UNIT_HINTS = ["donor", "study", "patient", "subject", "dataset", "batch",
               "sample", "orig.ident", "library"]
-# Kept in step with cellfidelity.io.LINEAGE_PATTERNS by the test below; this
+# Kept in step with cellfidelity.io.LINEAGE_PATTERNS by tests/test_lineage_sync.py
+# (that test did not exist until Dec 2026, which is how the two drifted); this
 # script is deliberately importable with numpy/pandas/anndata alone, so it
 # carries its own copy rather than pulling in the package.
 LINEAGES = {
@@ -58,6 +59,19 @@ LINEAGES = {
     "myofibroblast": ["myofibro & smc"],
     "AT2": ["type ii pneumocyte", "alveolar type 2", "at2", "pulmonary alveolar type 2"],
     "AT1": ["type i pneumocyte", "alveolar type 1", "at1"],
+    # In io.py since the epithelial targets were added, never copied here.
+    "basal": ['basal'],
+    "ciliated": ['ciliated'],
+    "endothelial": ['endothelial', 'ec capillary', 'ec arterial', 'ec venous'],
+    # Tsukui 2020 adult lung mesenchyme, `subtype` of data/ref_tsukui.h5ad.
+    # Use only with that reference: elsewhere the substring fallback catches
+    # other cell types ("alveolar" -> "alveolar type 2").
+    "tsukui_alveolar": ["alveolar"],
+    "tsukui_adventitial": ["adventitial"],
+    "tsukui_pericyte": ["pericyte"],
+    "tsukui_vsm": ["vsm"],
+    "tsukui_ductal": ["ductal"],
+    "tsukui_fibrotic": ["fibrotic"],
 }
 
 

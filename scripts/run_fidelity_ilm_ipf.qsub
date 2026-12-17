@@ -1,0 +1,117 @@
+#!/bin/bash -l
+# iLM reviewer question: how similar are co-cultured iLM to IN VIVO human lung
+# mesenchyme, healthy and IPF? Every step, in order; each skips if its output
+# already exists, so a rerun only redoes what changed.
+#
+#   CHECK_ONLY=1 qsub scripts/run_fidelity_ilm_ipf.qsub   # build + harmonise, print depths, stop
+#   qsub scripts/run_fidelity_ilm_ipf.qsub                 # full run, LINEAGE=tsukui_alveolar
+#   LINEAGE=tsukui_adventitial qsub ...                    # another target, same inputs
+#
+# Inputs (all under the cellfidelity working directory, never $HOME):
+#   data/reference_data/tsukui/GSE132771/       GEO raw per-sample matrices
+#   data/reference_data/tsukui/GSE147066/       61-lung mesenchymal subset (triples)
+#   data/reference_data/tsukui/tsukui_labels.csv   subtype/donor/disease per cell
+#   data/reference_data/ilm/iLM_9_11_23.h5ad    CReM 23_09_11_andrea, raw counts
+#
+# REFERENCE  GSE132771 (Tsukui 2020) on RAW counts, Tsukui's 9 subtypes.
+#            Leave-one-DONOR-out null: 6 donors (3 IPF, 3 normal). Below this
+#            project's 7-donor plateau, so the null is on the optimistic side.
+#            Fibrotic/Inflammatory exist in the 3 IPF donors only: they can be
+#            named as destinations but not used as targets.
+# QUERIES    iLM and pLM, alone / +B2 / +C11 (EPCAM-neg = the mesenchyme),
+#            B2 iAT2 alone (EPCAM-pos) as a NEGATIVE control -- epithelium
+#            should not read as lung mesenchyme -- and GSE147066 IPF/Control as
+#            an independent POSITIVE control: real in vivo cells from another
+#            lab. If they do not land in range, the reference does not travel
+#            across labs and nothing engineered can be read against it.
+#
+# DEPTH      Run CHECK_ONLY=1 first and read the per-population median UMI it
+#            prints. `auto` thins to the shallowest population, and if the
+#            GSE147066 cohort is much shallower than Tsukui it would drag every
+#            population down to its depth. Pin DOWNSAMPLE if so.
+#$ -P crem-bioinfo
+#$ -N fidelity_ilm_ipf
+#$ -cwd
+#$ -V
+#$ -l h_rt=12:00:00
+#$ -l mem_per_core=16G
+#$ -pe omp 4
+#$ -j y
+#$ -o logs/fidelity_ilm_ipf_$JOB_ID.log
+set -euo pipefail
+module load miniconda
+conda activate /restricted/projectnb/crem-bioinfo/tools/condaenv/envs/cellfidelity
+export OMP_NUM_THREADS=${NSLOTS:-4}
+
+# Explicit defaults, all printed below. NOT ${VAR:?}: the last blood runs
+# showed how a value set somewhere unseen silently wins; here every value the
+# run uses is on screen before anything is computed.
+TK=${TK:-data/reference_data/tsukui}
+H5AD=${H5AD:-data/ref_tsukui.h5ad}
+ILM_H5AD=${ILM_H5AD:-data/reference_data/ilm/iLM_9_11_23.h5ad}
+EXP=${EXP:-data/exports}
+MERGED=${MERGED:-data/merged_ilm_ipf}
+LINEAGE=${LINEAGE:-tsukui_alveolar}
+TAG=${TAG:-ilm_ipf_${LINEAGE#tsukui_}}
+OUTDIR=${OUTDIR:-results/private/fidelity_$TAG}
+DOWNSAMPLE=${DOWNSAMPLE:-auto}
+KEEP="iLM_EPCAM_neg,B2andiLM_EPCAM_neg,C11andiLM_EPCAM_neg,pLM_EPCAM_neg,B2andpLM_EPCAM_neg,C11andpLM_EPCAM_neg,B2_EPCAM_pos"
+
+echo "--- resolved parameters ---"
+for v in TK H5AD ILM_H5AD EXP MERGED LINEAGE TAG OUTDIR DOWNSAMPLE CHECK_ONLY; do
+  printf '  %-11s %s\n' "$v" "${!v-<unset>}"; done
+echo "host   : $(hostname)"; echo "commit : $(git rev-parse --short HEAD)"; echo
+
+# 1. reference on raw counts
+if [ ! -s "$H5AD" ]; then
+  python scripts/build_tsukui_reference.py --geo-dir "$TK/GSE132771" \
+      --labels "$TK/tsukui_labels.csv" --out "$H5AD"
+else echo "reference: reusing $H5AD"; fi
+
+# 2. the queries
+[ -s "$EXP/ilm_coculture/counts.npz" ] || python scripts/h5ad_to_export.py \
+    --h5ad "$ILM_H5AD" --outdir "$EXP/ilm_coculture" \
+    --population sample.annot --keep "sample.annot=$KEEP"
+[ -s "$EXP/gse147066/counts.npz" ] || python scripts/triples_to_export.py \
+    --triples "$TK/GSE147066/GSE147066_RawCounts_triples.txt.gz" \
+    --meta "$TK/GSE147066/GSE147066_Cell_MetaData.txt.gz" --outdir "$EXP/gse147066"
+[ -s "$MERGED/counts.npz" ] || python scripts/merge_exports.py \
+    --exports "$EXP/ilm_coculture" "$EXP/gse147066" \
+    --names coculture invivo --labels population population --outdir "$MERGED"
+
+# 3. cheap checks before the expensive part (trap 18)
+python scripts/check_reference_h5ad.py --h5ad "$H5AD" --lineage "$LINEAGE" \
+    --cell-type-col subtype --study-col donor
+python - "$H5AD" "$MERGED" <<'PY'
+import sys, numpy as np, pandas as pd, anndata as ad, scipy.sparse as sp
+r = ad.read_h5ad(sys.argv[1], backed="r")
+print("\nmedian UMI per cell")
+print(f"   {'REFERENCE (Tsukui raw)':34s} {np.median(r.obs['nCount_raw']):8,.0f}")
+m = pd.read_csv(f"{sys.argv[2]}/metadata.csv")
+M = sp.load_npz(f"{sys.argv[2]}/counts.npz")
+m["umi"] = np.asarray(M.sum(axis=1)).ravel()
+for p, g in m.groupby("population"):
+    print(f"   {p:34s} {g.umi.median():8,.0f}   n={len(g):,}")
+PY
+if [ -n "${CHECK_ONLY:-}" ]; then echo; echo "CHECK_ONLY set -- stopping before scoring"; exit 0; fi
+
+# 4. score
+python analysis/06_composition.py \
+  --h5ad "$H5AD" --engineered "$MERGED" \
+  --lineage "$LINEAGE" --cell-type-col subtype --study-col donor \
+  --genotype-col population --timepoint-col "" \
+  --max-per-study-target 800 --max-per-study-other 100 \
+  --n-eval 800 --n-null 800 --embedder hvgpca \
+  --downsample "$DOWNSAMPLE" --cell-calls --tag "$TAG" --outdir "$OUTDIR"
+python analysis/09_identity_map.py \
+  --cells "$OUTDIR/composition_${TAG}_cells.csv" --containment 0.95 \
+  --tag "$TAG" --outdir "$OUTDIR"
+
+echo
+echo "READ THIS BEFORE QUOTING ANYTHING:"
+echo "  1. 'primary (held out)' is held-out Tsukui donors. Not near 95% -> stop."
+echo "  2. invivo_GSE147066_* are real IPF/control lungs from another lab. If"
+echo "     they score far below the held-out control, the reference does not"
+echo "     travel across labs and the engineered numbers cannot be read against it."
+echo "  3. coculture_B2_EPCAM_pos is epithelium. It should NOT score as mesenchyme."
+echo "  4. Read every iLM number beside the matching pLM number."

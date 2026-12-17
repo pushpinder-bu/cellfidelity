@@ -50,11 +50,27 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import scipy.sparse as sp
+
+
+# Sex-linked genes. The iCD4 export pairs a female PBMC donor (XIST in 81% of
+# cells) with a male iPSC line (RPS4Y1 in 96%), so these genes separate the
+# arms for a reason that has nothing to do with T-cell identity -- and being
+# highly variable, they can enter the HVG set and inflate every distance.
+# Symbols only, because the export carries no chromosome annotation: XIST /
+# TSIX on X, the expressed chrY genes, and the TTTY lncRNA family by pattern.
+SEX_GENES = {
+    "XIST", "TSIX", "JPX",
+    "RPS4Y1", "RPS4Y2", "DDX3Y", "UTY", "KDM5D", "EIF1AY", "ZFY", "USP9Y",
+    "NLGN4Y", "TXLNGY", "PRKY", "TMSB4Y", "SRY", "TBL1Y", "PCDH11Y", "AMELY",
+    "LINC00278", "GYG2P1", "TTTY14", "TTTY15", "KDM5D", "CYorf15A", "CYorf15B",
+}
+SEX_PATTERN = re.compile(r"^TTTY\d")
 
 
 # ---------------------------------------------------------------- loading --
@@ -152,12 +168,32 @@ def main() -> int:
     ap.add_argument("--n-hvg", type=int, default=2000)
     ap.add_argument("--pcs", type=int, default=30)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--exclude-sex-genes", action="store_true",
+                    help="drop XIST/TSIX and chrY genes before anything else; "
+                         "use whenever primary and engineered differ in sex")
+    ap.add_argument("--exclude-genes", default=None,
+                    help="file of gene symbols to drop, one per line")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
 
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     M, genes, meta = load_export(Path(a.export))
+
+    dropped: list[str] = []
+    if a.exclude_sex_genes or a.exclude_genes:
+        drop = set()
+        if a.exclude_sex_genes:
+            drop |= {g for g in genes if g in SEX_GENES or SEX_PATTERN.match(g)}
+        if a.exclude_genes:
+            want = {l.strip() for l in Path(a.exclude_genes).read_text().splitlines()
+                    if l.strip() and not l.startswith("#")}
+            drop |= want & set(genes)
+        keep_cols = np.array([g not in drop for g in genes])
+        dropped = sorted(drop)
+        M = M[:, keep_cols].tocsr()
+        genes = genes[keep_cols]
+        print(f"excluded {len(dropped)} genes before thinning: {', '.join(dropped)}")
     pop = meta[a.population_col].astype(str)
     print(f"export: {M.shape[0]:,} cells x {M.shape[1]:,} genes")
     for p, n in pop.value_counts().items():
@@ -273,6 +309,7 @@ def main() -> int:
 
     (out / "provenance.json").write_text(json.dumps({
         "export": str(a.export), "primary": a.primary, "cd4_vote": a.cd4_vote,
+        "excluded_genes": dropped,
         "primary_subset": note, "n_primary_cd4": int(len(prim_idx)),
         "target_depth": target, "k": a.k, "n_folds": a.n_folds,
         "n_hvg": a.n_hvg, "pcs": a.pcs, "seed": a.seed,

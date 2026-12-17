@@ -402,13 +402,23 @@ def _consensus_cells(cells: pd.DataFrame) -> pd.DataFrame:
     is the modal call and ``consensus_frac`` says how dominant it was; anything
     below about 0.75 is a cell the reference cannot place consistently, which is
     itself worth knowing before it is handed to a differential expression test.
+
+    Two aggregations have to agree or the output contradicts itself. A per-fold
+    OOD call is a threshold on ``null_percentile``, so the summary of that
+    column must cross the threshold exactly when a majority of folds do: that
+    is the **median**, not the mean. Under a mean, a cell OOD in 5 of 8 folds
+    had the three low folds drag its percentile back under the line, so it was
+    reported OOD *and* inside the gate at once -- in one lung run that was true
+    of every OOD cell (1,556 of 1,556) and of 8.3% of all cells. ``consensus``
+    likewise settles OOD by strict majority before the on/off-target plurality,
+    so the discrete call and the continuous coordinate cannot disagree.
     """
     g = cells.groupby(["population", "cell_index"], sort=False)
     out = g.agg(
         n_folds=("fold", "nunique"),
         mean_target_vote=("target_vote", "mean"),
         mean_knn_distance=("knn_distance", "mean"),
-        null_percentile=("null_percentile", "mean"),
+        null_percentile=("null_percentile", "median"),
     ).reset_index()
 
     share = (cells.groupby(["population", "cell_index", "call"]).size()
@@ -425,6 +435,18 @@ def _consensus_cells(cells: pd.DataFrame) -> pd.DataFrame:
     arr = out[[f"frac_{c}" for c in calls]].to_numpy()
     out["consensus"] = [calls[i] for i in arr.argmax(axis=1)]
     out["consensus_frac"] = arr.max(axis=1)
+
+    # OOD overrides everything, so it has to be a strict majority of folds,
+    # not a plurality against the other two calls. A cell OOD in 40% of folds,
+    # on-target in 35% and off-target in 25% is not an OOD cell; it is a cell
+    # the reference cannot place, and calling it OOD put it on the wrong side
+    # of a boundary that `null_percentile` -- now a median -- places it inside.
+    demote = (out["consensus"] == "ood") & (out["frac_ood"] <= 0.5)
+    if demote.any():
+        two = out.loc[demote, ["frac_on_target", "frac_off_target"]].to_numpy()
+        out.loc[demote, "consensus"] = np.where(
+            two.argmax(axis=1) == 0, "on_target", "off_target")
+        out.loc[demote, "consensus_frac"] = two.max(axis=1)
 
     # Modal off-target destination, for the cells that have one.
     off = cells[cells["call"] == "off_target"]

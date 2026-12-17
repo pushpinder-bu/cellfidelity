@@ -35,6 +35,9 @@ PANEL = {
     "proliferation":          "MKI67 TOP2A CENPF".split(),
     "myofibroblast / activ.": "ACTA2 TAGLN CTHRC1 POSTN TNC COL11A1".split(),
     "stress":                 "FOS JUN ATF3 HSPA1A".split(),
+    "hypoxia / HIF":          "VEGFA ADM ANGPTL4 AK4 BNIP3 PGK1 SLC2A1 NDRG1".split(),
+    "epithelial":             "EPCAM CDH1 KRT8 KRT18 KRT19 SFTPC".split(),
+    "mesothelial":            "MSLN UPK3B WT1 CALB2".split(),
 }
 
 
@@ -53,6 +56,11 @@ def main() -> int:
     ap.add_argument("--out", required=True)
     ap.add_argument("--top", type=int, default=25)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--by-population", action="store_true",
+                    help="inside vs outside WITHIN each culture condition, not pooled per "
+                         "lineage -- pooling confounds 'outside the range' with 'co-cultured' "
+                         "(pLM outside cells come mostly from the co-cultures)")
+    ap.add_argument("--min-cells", type=int, default=30)
     a = ap.parse_args()
     import anndata as ad
 
@@ -80,8 +88,16 @@ def main() -> int:
     Rx = sp.csr_matrix(R.X)[:, ri].tocsr()
     rtype = R.obs[a.type_col].astype(str).to_numpy()
 
-    groups = {f"{l}_{s}": q.loc[(q.lineage == l) & (q.state == s), "row"].to_numpy()
-              for l in ("iLM", "pLM") for s in ("inside", "outside")}
+    if a.by_population:
+        groups = {}
+        for (p, s), g in q.groupby(["pop", "state"]):
+            if len(g) >= a.min_cells:
+                groups[f"{p}|{s}"] = g["row"].to_numpy()
+            else:
+                print(f"   skipping {p}|{s}: {len(g)} cells < {a.min_cells}")
+    else:
+        groups = {f"{l}_{s}": q.loc[(q.lineage == l) & (q.state == s), "row"].to_numpy()
+                  for l in ("iLM", "pLM") for s in ("inside", "outside")}
     Mq = M.tocsr()[:, gi].tocsr()
     tots = {g: np.median(np.asarray(Mq[idx].sum(axis=1)).ravel()) for g, idx in groups.items()}
     rtot = np.median(np.asarray(Rx.sum(axis=1)).ravel())
@@ -98,6 +114,20 @@ def main() -> int:
 
     T = pd.DataFrame({f"{g}__{k}": v for g, (m, d) in S.items()
                       for k, v in (("mean", m), ("det", d))}, index=shared)
+    if a.by_population:
+        T.to_csv(Path(a.out) / "ood_drivers_by_population_all_genes.csv.gz")
+        rows = []
+        for panel, gl in PANEL.items():
+            gl = [x for x in gl if x in T.index]
+            print(f"\n=== {panel} -- detection rate, rows = condition|state")
+            print(f"   {'group':34s}" + "".join(f"{x:>8s}" for x in gl))
+            for gname in S:
+                v = [T.at[x, f"{gname}__det"] for x in gl]
+                print(f"   {gname:34s}" + "".join(f"{y:8.2f}" for y in v))
+                rows += [{"panel": panel, "group": gname, "gene": x, "det": y} for x, y in zip(gl, v)]
+        pd.DataFrame(rows).to_csv(Path(a.out) / "ood_drivers_by_population_panel.csv", index=False)
+        print(f"\nwrote ood_drivers_by_population_*.csv -> {a.out}")
+        return 0
     T.to_csv(Path(a.out) / "ood_drivers_all_genes.csv.gz")
 
     for lin in ("iLM", "pLM"):

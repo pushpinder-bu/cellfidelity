@@ -99,14 +99,18 @@ TYPE_CAP="${TYPE_CAP:-2500}"
 MAX_CELLS="${MAX_CELLS:-200000}"
 MIN_UNITS="${MIN_UNITS:-3}"
 ASSAY="${ASSAY:-10x}"
+ASSAY_EXACT="${ASSAY_EXACT:-}"
+MAX_STUDIES="${MAX_STUDIES:-0}"
 CENSUS="${CENSUS:-2025-11-08}"
 echo "resolved: OUT=$OUT CAP=$CAP TYPE_CAP=$TYPE_CAP MAX_CELLS=$MAX_CELLS"
 echo "          MIN_UNITS=$MIN_UNITS ASSAY='$ASSAY' CENSUS=$CENSUS"
+echo "          ASSAY_EXACT='$ASSAY_EXACT' MAX_STUDIES=$MAX_STUDIES"
 
 set -e
 python scripts/build_blood_reference.py --out "$OUT" --per-study-cap "$CAP" \
     --per-type-cap "$TYPE_CAP" --max-cells "$MAX_CELLS" \
-    --min-units "$MIN_UNITS" --assay-contains "$ASSAY" --census-version "$CENSUS"
+    --min-units "$MIN_UNITS" --assay-contains "$ASSAY" --census-version "$CENSUS" \
+    --assay-exact "$ASSAY_EXACT" --max-studies "$MAX_STUDIES"
 
 echo
 echo "checking the reference the same way every other reference is checked"

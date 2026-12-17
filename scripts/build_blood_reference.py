@@ -84,6 +84,19 @@ def main() -> int:
     ap.add_argument("--assay-contains", default="10x",
                     help="substring an assay must contain, '' to keep every assay. "
                          "Chemistry is a batch axis and mixing it widens the null.")
+    ap.add_argument("--assay-exact", default="",
+                    help="keep ONE chemistry, named exactly. 34 studies over 8 "
+                         "chemistries maximises batch variance, and the HVGs then "
+                         "encode study rather than biology, so anything from "
+                         "outside those studies lands far away. Prints the "
+                         "available names if the one given is not found.")
+    ap.add_argument("--max-studies", type=int, default=0,
+                    help="keep only the N studies carrying the most target cells "
+                         "(0 = all). This project's own result is that reference "
+                         "studies stop paying at about 7; past that they only add "
+                         "batch. 34 was over-building.")
+    ap.add_argument("--target-type", default="naive thymus-derived CD4-positive, alpha-beta T cell",
+                    help="which type --max-studies ranks studies by")
     ap.add_argument("--exclude-types", nargs="*", default=["unknown"],
                     help="cell types to drop from the reference. 'unknown' is not a "
                          "biological category: a cell with no good match anywhere "
@@ -123,6 +136,26 @@ def main() -> int:
             before = len(obs)
             obs = obs[~obs.cell_type.astype(str).str.lower().isin(drop)]
             print(f"  excluded {sorted(drop)}: {before:,} -> {len(obs):,} cells")
+
+        if a.assay_exact:
+            have = sorted(obs.assay.astype(str).unique())
+            if a.assay_exact not in have:
+                raise SystemExit("--assay-exact %r not present. Available:\n  %s"
+                                 % (a.assay_exact, "\n  ".join(have)))
+            before = len(obs)
+            obs = obs[obs.assay.astype(str) == a.assay_exact]
+            print(f"  one chemistry {a.assay_exact!r}: {before:,} -> {len(obs):,} "
+                  f"cells, {obs.study.nunique()} studies")
+
+        if a.max_studies > 0:
+            tgt = obs[obs.cell_type.astype(str) == a.target_type]
+            rank = tgt.groupby("study", observed=True).size().sort_values(ascending=False)
+            keep_studies = list(rank.head(a.max_studies).index)
+            print(f"  keeping the {len(keep_studies)} studies richest in "
+                  f"{a.target_type!r}: {rank.head(a.max_studies).tolist()} target cells each")
+            obs = obs[obs.study.isin(keep_studies)]
+            print(f"  -> {len(obs):,} cells, {obs.study.nunique()} studies, "
+                  f"{obs.cell_type.nunique()} types")
 
         per = obs.groupby(["cell_type", "study"], observed=True).size().rename("n").reset_index()
         ok = per[per.n >= a.min_cells_per_study]

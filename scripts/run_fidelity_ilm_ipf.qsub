@@ -101,11 +101,17 @@ PY
 if [ -n "${CHECK_ONLY:-}" ]; then echo; echo "CHECK_ONLY set -- stopping before scoring"; exit 0; fi
 
 # 4. score
+# Reference caps per donor. The default 800 target / 100 other makes the
+# target type ~half the reference, so the neighbour vote favours it ~8:1 at
+# any boundary (composition.py's own docstring: caps should be equal across
+# types). MAX_TARGET=MAX_OTHER gives an unbiased vote; use a new TAG.
+MAX_TARGET=${MAX_TARGET:-800}; MAX_OTHER=${MAX_OTHER:-100}
+echo "reference caps per donor: target $MAX_TARGET, other $MAX_OTHER -> TAG=$TAG OUTDIR=$OUTDIR"
 python analysis/06_composition.py \
   --h5ad "$H5AD" --engineered "$MERGED" \
   --lineage "$LINEAGE" --cell-type-col "$TYPE_COL" --study-col donor \
   --genotype-col population --timepoint-col "" \
-  --max-per-study-target 800 --max-per-study-other 100 \
+  --max-per-study-target "$MAX_TARGET" --max-per-study-other "$MAX_OTHER" \
   --n-eval 800 --n-null 800 --embedder hvgpca \
   --downsample "$DOWNSAMPLE" --cell-calls --tag "$TAG" --outdir "$OUTDIR"
 python analysis/09_identity_map.py \

@@ -55,15 +55,20 @@ LINEAGE=${LINEAGE:-tsukui_alveolar}
 TAG=${TAG:-ilm_ipf_${LINEAGE#tsukui_}}
 OUTDIR=${OUTDIR:-results/private/fidelity_$TAG}
 DOWNSAMPLE=${DOWNSAMPLE:-auto}
+TYPE_COL=${TYPE_COL:-subtype}
 KEEP="iLM_EPCAM_neg,B2andiLM_EPCAM_neg,C11andiLM_EPCAM_neg,pLM_EPCAM_neg,B2andpLM_EPCAM_neg,C11andpLM_EPCAM_neg,B2_EPCAM_pos"
 
 echo "--- resolved parameters ---"
-for v in TK H5AD ILM_H5AD EXP MERGED LINEAGE TAG OUTDIR DOWNSAMPLE CHECK_ONLY; do
+for v in TK H5AD ILM_H5AD EXP MERGED LINEAGE TYPE_COL TAG OUTDIR DOWNSAMPLE CHECK_ONLY; do
   printf '  %-11s %s\n' "$v" "${!v-<unset>}"; done
 echo "host   : $(hostname)"; echo "commit : $(git rev-parse --short HEAD)"; echo
 
 # 1. reference on raw counts
 if [ ! -s "$H5AD" ]; then
+  # Only the Tsukui reference is built here. Any other H5AD must already
+  # exist -- otherwise this would quietly write the Tsukui reference under the
+  # other name and score against the wrong thing.
+  [ "$H5AD" = data/ref_tsukui.h5ad ] || { echo "MISSING: $H5AD -- build it first"; exit 1; }
   python scripts/build_tsukui_reference.py --geo-dir "$TK/GSE132771" \
       --labels "$TK/tsukui_labels.csv" --out "$H5AD"
 else echo "reference: reusing $H5AD"; fi
@@ -81,12 +86,12 @@ else echo "reference: reusing $H5AD"; fi
 
 # 3. cheap checks before the expensive part (trap 18)
 python scripts/check_reference_h5ad.py --h5ad "$H5AD" --lineage "$LINEAGE" \
-    --cell-type-col subtype --study-col donor
+    --cell-type-col "$TYPE_COL" --study-col donor
 python - "$H5AD" "$MERGED" <<'PY'
 import sys, numpy as np, pandas as pd, anndata as ad, scipy.sparse as sp
 r = ad.read_h5ad(sys.argv[1], backed="r")
 print("\nmedian UMI per cell")
-print(f"   {'REFERENCE (Tsukui raw)':34s} {np.median(r.obs['nCount_raw']):8,.0f}")
+print(f"   {'REFERENCE (raw)':34s} {np.median(r.obs['nCount_raw']):8,.0f}")
 m = pd.read_csv(f"{sys.argv[2]}/metadata.csv")
 M = sp.load_npz(f"{sys.argv[2]}/counts.npz")
 m["umi"] = np.asarray(M.sum(axis=1)).ravel()
@@ -98,7 +103,7 @@ if [ -n "${CHECK_ONLY:-}" ]; then echo; echo "CHECK_ONLY set -- stopping before 
 # 4. score
 python analysis/06_composition.py \
   --h5ad "$H5AD" --engineered "$MERGED" \
-  --lineage "$LINEAGE" --cell-type-col subtype --study-col donor \
+  --lineage "$LINEAGE" --cell-type-col "$TYPE_COL" --study-col donor \
   --genotype-col population --timepoint-col "" \
   --max-per-study-target 800 --max-per-study-other 100 \
   --n-eval 800 --n-null 800 --embedder hvgpca \

@@ -72,6 +72,8 @@ LINEAGES = {
     "tsukui_vsm": ["vsm"],
     "tsukui_ductal": ["ductal"],
     "tsukui_fibrotic": ["fibrotic"],
+    # data/ref_lung_mes.h5ad (fetal + adult mesenchyme), `label` column.
+    "lungmes_adult_alveolar": ["adult alveolar"],
 }
 
 

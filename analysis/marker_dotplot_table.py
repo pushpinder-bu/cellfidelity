@@ -18,6 +18,12 @@ Markers: PSB's adult lung mesenchyme list (Adult_mesenchyme_makers_list.docx,
   python analysis/marker_dotplot_table.py --query-h5ad data/reference_data/ilm/iLM_9_11_23.h5ad \
       --out results/private/marker_dotplot_coculture.csv
   # plus Tsukui adult reference populations (depth falls to the reference's)
+  # every iLM/IPF population incl. GSE147066 and the epithelium control:
+  python analysis/marker_dotplot_table.py --query-export data/merged_ilm_ipf \
+      --groups invivo_GSE147066_Control invivo_GSE147066_IPF coculture_pLM_EPCAM_neg \
+               coculture_B2andpLM_EPCAM_neg coculture_C11andpLM_EPCAM_neg coculture_iLM_EPCAM_neg \
+               coculture_B2andiLM_EPCAM_neg coculture_C11andiLM_EPCAM_neg coculture_B2_EPCAM_pos \
+      --ref-h5ad data/ref_tsukui.h5ad --depth 2500 --out results/private/panelB_markers.csv
   python analysis/marker_dotplot_table.py --query-h5ad data/reference_data/ilm/iLM_9_11_23.h5ad \
       --ref-h5ad data/ref_tsukui.h5ad --out results/private/marker_dotplot_with_tsukui.csv
 """
@@ -78,7 +84,10 @@ def summarise(X, lib, labels, order, depth, rng):
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--query-h5ad", required=True)
+    ap.add_argument("--query-h5ad", help="query .h5ad (raw counts)")
+    ap.add_argument("--query-export",
+                    help="query as a counts.npz / features.tsv / metadata.csv export "
+                         "(e.g. data/merged_ilm_ipf) instead of an .h5ad")
     ap.add_argument("--query-col", default="sample.annot")
     ap.add_argument("--groups", nargs="*", default=QUERY_GROUPS)
     ap.add_argument("--ref-h5ad")
@@ -91,7 +100,19 @@ def main() -> int:
     import anndata as ad
     rng = np.random.default_rng(a.seed)
 
-    Q = ad.read_h5ad(a.query_h5ad, backed="r")
+    if bool(a.query_h5ad) == bool(a.query_export):
+        raise SystemExit("give exactly one of --query-h5ad / --query-export")
+    if a.query_export:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from pbmc_null_fidelity import load_export
+        M, qgenes, qmeta = load_export(Path(a.query_export))
+        Q = ad.AnnData(M.tocsr(), obs=qmeta.reset_index(drop=True))
+        Q.var_names = pd.Index(qgenes).astype(str)
+        Q.obs["nCount_RNA"] = np.asarray(M.sum(axis=1)).ravel()
+        if a.query_col == "sample.annot":
+            a.query_col = "population"
+    else:
+        Q = ad.read_h5ad(a.query_h5ad, backed="r")
     have = set(Q.var_names.astype(str))
     if a.ref_h5ad:
         R = ad.read_h5ad(a.ref_h5ad, backed="r")

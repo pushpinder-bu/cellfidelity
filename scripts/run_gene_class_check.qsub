@@ -1,0 +1,31 @@
+#!/bin/bash
+# Nearest-population calls with and without a-priori generic gene classes
+# (mito, ribosomal, histone, cell cycle, culture stress) against the combined
+# fetal + adult lung mesenchyme reference. CPU only, ~30-60 min.
+#
+#   qsub scripts/run_gene_class_check.qsub          (no conda env active)
+#
+#$ -P crem-bioinfo
+#$ -N gene_class_check
+#$ -cwd
+#$ -V
+#$ -l h_rt=04:00:00
+#$ -l mem_per_core=16G
+#$ -pe omp 4
+#$ -j y
+#$ -o logs/gene_class_check_$JOB_ID.log
+set -euo pipefail
+module load miniconda
+conda activate /restricted/projectnb/crem-bioinfo/tools/condaenv/envs/cellfidelity
+
+H5AD=${H5AD:-data/ref_lung_mes.h5ad}
+MERGED=${MERGED:-data/merged_ilm_ipf}
+OUT=${OUT:-results/private/gene_class_check}
+DEPTH=${DEPTH:-2500}
+echo "H5AD=$H5AD MERGED=$MERGED OUT=$OUT DEPTH=$DEPTH"
+for f in "$H5AD" "$MERGED/counts.npz"; do
+  [ -e "$f" ] || { echo "MISSING $f"; exit 1; }
+done
+mkdir -p logs "$OUT"
+python analysis/gene_class_check.py --h5ad "$H5AD" --merged "$MERGED" \
+    --out "$OUT" --depth "$DEPTH"

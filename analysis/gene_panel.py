@@ -43,7 +43,11 @@ PANEL = {
     # Not "fetal": absent from cultured primary fetal pLM, partly present in
     # iPSC-derived epithelium (SOX11, HMGA2).
     "Early developmental": ["DLK1", "SOX11", "HMGA2"],
-    "Adult maturation":    ["NPNT", "ITGA8", "CES1", "APOD"],
+    # Split from "Adult maturation" once the balanced run called most iLM and
+    # pLM Adventitial -- and the iAT2 epithelium too, so the call needs its
+    # own genes before it can be quoted.
+    "Alveolar fibroblast":    ["NPNT", "ITGA8", "CES1"],
+    "Adventitial fibroblast": ["PI16", "SFRP2", "MFAP5", "SCARA5"],
     "Fibrotic programme":  ["CTHRC1", "ACTA2", "TAGLN", "POSTN"],
     "Epithelial":          ["EPCAM", "KRT19", "SFTPC"],
 }
@@ -94,6 +98,7 @@ def main() -> int:
 
     groups = {
         "ref_adult_alveolar": Rx[(sub == "Alveolar") & (dis != "IPF")],
+        "ref_adult_adventitial": Rx[(sub == "Adventitial") & (dis != "IPF")],
         "ref_ipf_fibrotic": Rx[(sub == "Fibrotic") & (dis == "IPF")],
     }
     pops = meta["population"].astype(str).to_numpy()

@@ -37,11 +37,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pbmc_null_fidelity import load_export, thin_to_depth   # noqa: E402
 
 PANEL = {
-    "Lung mesenchyme":   ["COL1A2", "PDGFRA", "TCF21", "FOXF1", "TBX4", "TBX5"],
-    "Fetal programme":   ["DLK1", "SOX11", "HMGA2"],
-    "Adult maturation":  ["NPNT", "ITGA8", "CES1", "APOD"],
-    "Fibrotic switch":   ["CTHRC1", "ACTA2", "TAGLN", "POSTN"],
-    "Epithelial check":  ["EPCAM", "KRT19", "SFTPC"],
+    # PDGFRA is absent from the merged gene space; COL3A1 and PDGFRB (the gene
+    # GSE147066's mesenchyme was selected on) carry "mesenchymal" instead.
+    "Lung mesenchyme":     ["COL1A2", "COL3A1", "PDGFRB", "TCF21", "FOXF1", "TBX4", "TBX5"],
+    # Not "fetal": absent from cultured primary fetal pLM, partly present in
+    # iPSC-derived epithelium (SOX11, HMGA2).
+    "Early developmental": ["DLK1", "SOX11", "HMGA2"],
+    "Adult maturation":    ["NPNT", "ITGA8", "CES1", "APOD"],
+    "Fibrotic programme":  ["CTHRC1", "ACTA2", "TAGLN", "POSTN"],
+    "Epithelial":          ["EPCAM", "KRT19", "SFTPC"],
 }
 EPI6 = ["EPCAM", "CDH1", "KRT19", "NKX2-1", "SFTPC", "SFTPB"]
 

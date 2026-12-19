@@ -37,7 +37,12 @@ import numpy as np
 import pandas as pd
 
 MARKERS = {
-    "Alveolar fibroblasts":      "NPNT INMT FGFR4 ITGA8 TCF21 RARRES2 CES1 FIBIN AOC3 LIMCH1 WNT2",
+    # Embryonic lung mesenchyme, added 19 Dec on the first author's request:
+    # does co-culture move iLM off a developmental programme? These genes are
+    # NOT expected to be specific in an adult reference -- they are read on the
+    # query rows, so the plot leaves them unmarked.
+    "Embryonic lung mesenchyme": "TBX4 TBX5 FOXF1 WNT2 GLI1 PDGFRA",
+    "Alveolar fibroblasts":      "NPNT INMT FGFR4 ITGA8 TCF21 RARRES2 CES1 FIBIN AOC3 LIMCH1",
     "Adventitial fibroblasts":   "MFAP5 SCARA5 IGFBP6 PTGIS ADH1B PI16 SFRP2 DCN FBLN1 PDGFRL",
     "Peribronchial fibroblasts": "CLU FGF18 WIF1 ASPN TGFBI HOXB6 ALDH2 BMPER NET1 DKK3",
     "Pericytes":                 "HIGD1B COX4I2 NOTCH3 RGS5 PDGFRB FAM162B PTN ADGRF5 CHN1 TESC",

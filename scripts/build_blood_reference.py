@@ -50,6 +50,16 @@ if sys.version_info[:2] < (3, 10):
 import numpy as np
 import pandas as pd
 
+# Cell Ontology strings pooled into the "CD4 T pooled" target.
+#
+# The regulatory entries are here because of a measured failure, not a hunch.
+# Tregs ARE CD4+, but their ontology strings contain no "CD4" substring, so
+# the original list missed them and they competed with the target for the
+# control's own cells: the held-out control recovered only 81% of its label,
+# its single largest off-target destination was "naive regulatory T cell",
+# and the resulting gate was so wide it admitted populations that were 99.6%
+# out-of-distribution. Diagnosed 17 Dec 2026
+# (claude/gate-degenerates-when-control-is-loose.md), fixed here 20 Dec.
 CD4_TERMS = [
     "CD4-positive, alpha-beta T cell",
     "CD4-positive, alpha-beta memory T cell",
@@ -58,7 +68,33 @@ CD4_TERMS = [
     "naive thymus-derived CD4-positive, alpha-beta T cell",
     "CD4-positive, alpha-beta cytotoxic T cell",
     "activated CD4-positive, alpha-beta T cell",
+    "regulatory T cell",
+    "memory regulatory T cell",
+    "naive regulatory T cell",
+    "CD4-positive, CD25-positive, alpha-beta regulatory T cell",
 ]
+
+
+def report_label_match(labels, terms):
+    """Say which target terms matched nothing, and what was left behind.
+
+    The failure this guards against is silent: a term that matches no cell
+    costs nothing at build time and quietly removes a population from the
+    target. Printing the unmatched terms, and any remaining label that looks
+    like it belongs, would have caught the Treg problem on the first build.
+    """
+    import numpy as np
+    present = set(map(str, np.unique(labels)))
+    unmatched = [t for t in terms if t not in present]
+    if unmatched:
+        print(f"  WARNING: {len(unmatched)} target term(s) matched no cell "
+              f"and did nothing: {unmatched}")
+    left = sorted(l for l in present - set(terms)
+                  if ("CD4" in l) or ("regulatory T" in l))
+    if left:
+        print("  labels NOT pooled into the target that look as though they "
+              f"might belong -- check each one: {left}")
+    print(f"  pooled {len(terms) - len(unmatched)} of {len(terms)} target terms")
 
 
 def main() -> int:
@@ -212,6 +248,7 @@ def main() -> int:
     m = obs.set_index("soma_joinid")["study"]
     adata.obs["study"] = adata.obs["soma_joinid"].map(m).astype(str)
     adata.obs["cell_type"] = adata.obs["cell_type"].astype(str)
+    report_label_match(adata.obs["cell_type"].values, CD4_TERMS)
     adata.obs["cell_type_grouped"] = np.where(
         adata.obs["cell_type"].isin(CD4_TERMS), "CD4 T pooled", adata.obs["cell_type"])
     # Index genes by symbol, because the engineered exports come out of Seurat

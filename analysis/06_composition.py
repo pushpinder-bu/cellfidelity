@@ -144,6 +144,19 @@ def make_figure(df, outdir, tag):
     plt.close(fig)
 
 
+
+def _git_commit():
+    """Short HEAD, or None outside a checkout. Never raises: provenance must
+    not be the thing that kills a six-hour job."""
+    import subprocess
+    try:
+        r = subprocess.run(["git", "rev-parse", "--short", "HEAD"],
+                           capture_output=True, text=True, timeout=5)
+        return r.stdout.strip() or None
+    except Exception:
+        return None
+
+
 def write_report(outdir, tag, df, paired, meta):
     anchor = df[df["population"] == ANCHOR]
     eng = df[df["population"] != ANCHOR]
@@ -155,6 +168,13 @@ def write_report(outdir, tag, df, paired, meta):
          f"types, {meta['n_studies']} studies; target `{meta['target']}`; "
          f"{meta['n_genes']:,} shared genes; embedder `{meta['embedder']}`; "
          f"depth `{meta['downsample']}`_\n",
+         # Written on its own line so it survives being quoted out of context.
+         (f"_Built from `{meta.get('h5ad','?')}` "
+          f"(`{meta.get('cell_type_col','?')}` / `{meta.get('study_col','?')}`, "
+          f"lineage `{meta.get('lineage','?')}`, caps {meta.get('caps','?')}) "
+          f"and `{meta.get('engineered','?')}`"
+          + (f", commit `{meta['commit']}`" if meta.get("commit") else "")
+          + "_\n"),
          "## Why\n",
          "A whole-culture fidelity score answers two questions at once: are the",
          "target cells good copies, and how many of the cells are the target",
@@ -502,6 +522,19 @@ def main() -> int:
                   "n_types": len(np.unique(ref_label)), "target": target_label,
                   "n_genes": len(shared), "embedder": args.embedder,
                   "downsample": args.downsample or "as sequenced",
+                  # Provenance. A report that records only the reference's
+                  # SHAPE cannot be used to reproduce or even to identify the
+                  # run: four iCD4 runs in this project share a shape and used
+                  # different reference files and label columns, and a run was
+                  # lost on 19 Dec to a stale path in a usage comment. Record
+                  # the inputs, not just their dimensions.
+                  "h5ad": str(args.h5ad),
+                  "engineered": str(args.engineered),
+                  "cell_type_col": args.cell_type_col,
+                  "study_col": args.study_col,
+                  "lineage": args.lineage,
+                  "caps": f"{args.max_per_study_target}/{args.max_per_study_other}",
+                  "commit": _git_commit(),
                   "cells_path": (f"composition_{args.tag}_cells.csv"
                                  if cells is not None else None)})
     print(f"\nwrote {outdir}/composition_{args.tag}.md")

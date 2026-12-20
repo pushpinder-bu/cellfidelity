@@ -78,12 +78,12 @@ from cellfidelity.io import (LINEAGE_PATTERNS, check_caps,          # noqa: E402
                              load_multitype_reference)
 
 
-def basis_from(ref_M, ref_label, genes, keep, chunk):
+def basis_from(ref_dense, ref_label, genes, keep):
     """One processed pseudobulk column per reference cell type.
 
     scTOP's basis is the rank-zscore of a cell-type average, which is what
-    ``process(..., average=True)`` returns. Built type by type so the whole
-    reference is never dense in memory at once.
+    ``process(..., average=True)`` returns. Built type by type so only one
+    type's cells are transposed at a time.
     """
     from sctop.processing import process
     cols = {}
@@ -91,18 +91,16 @@ def basis_from(ref_M, ref_label, genes, keep, chunk):
         sel = keep & (ref_label == t)
         if sel.sum() == 0:
             continue
-        sub = pd.DataFrame(np.asarray(ref_M[sel].todense()).T
-                           if hasattr(ref_M, "todense") else ref_M[sel].T,
-                           index=genes)
+        sub = pd.DataFrame(ref_dense[sel].T, index=genes)
         cols[t] = process(sub, average=True)["avg"]
         del sub
     return pd.DataFrame(cols)
 
 
 def project(basis, M, genes, cell_ids, chunk):
+    """Per-cell projection onto every basis column. Returns types x cells."""
     from sctop.processing import process, score
-    df = pd.DataFrame(np.asarray(M.todense()).T if hasattr(M, "todense") else M.T,
-                      index=genes, columns=cell_ids)
+    df = pd.DataFrame(M.T, index=genes, columns=cell_ids)
     return score(basis, process(df, chunk_size=chunk), chunk_size=chunk)
 
 
@@ -121,6 +119,7 @@ def main() -> int:
     ap.add_argument("--min-studies-per-type", type=int, default=3)
     ap.add_argument("--exclude-types", nargs="*", default=["Rare", "None"])
     ap.add_argument("--downsample", type=int, default=5900)
+    ap.add_argument("--genotype-col", default="population")
     ap.add_argument("--chunk", type=int, default=2000)
     ap.add_argument("--min-overlap", type=float, default=0.30)
     ap.add_argument("--tag", default="sctop")
@@ -152,12 +151,32 @@ def main() -> int:
                                     None, args.min_overlap)
     print(f"shared gene space: {len(genes):,}")
 
-    thinned = downsample_to_common_depth({"ref": ref_M, "eng": eng_M},
-                                         target=args.downsample)
-    ref_M, eng_M = thinned["ref"], thinned["eng"]
+    # Thin exactly as analysis/06 does: densify, then split the engineered
+    # matrix into the SAME named populations before thinning. The thinning rng
+    # is seeded by matrix name (trap 11), so lumping all queries into one
+    # matrix would thin every cell with a different random stream and the
+    # comparison would no longer differ only in the scorer.
+    ref_dense = np.asarray(ref_M.todense(), dtype=np.float64)
+    del ref_M
+    geno = meta[args.genotype_col].astype(str).values
+    line_data = {}
+    for g in pd.unique(geno):
+        m = geno == g
+        if m.sum() < 50:
+            print(f"  skipping {g}: only {m.sum()} cells")
+            continue
+        line_data[f"{g}_all"] = np.asarray(eng_M[m].todense(), dtype=np.float64)
+    del eng_M
+    if not line_data:
+        raise SystemExit("no population had >= 50 cells")
 
-    pops = np.asarray(meta["population"])
-    eng_ids = [f"c{i}" for i in range(eng_M.shape[0])]
+    pack = {"reference": ref_dense, **line_data}
+    pack, used = downsample_to_common_depth(pack, target=float(args.downsample))
+    ref_dense = pack.pop("reference").astype(np.float32)
+    line_data = {k: v.astype(np.float32) for k, v in pack.items()}
+    del pack
+    print(f"  thinned to {used:,.0f} UMI/cell; populations: {list(line_data)}")
+
     donors = sorted(set(ref_study))
     is_target = ref_label == target_label
 
@@ -167,25 +186,26 @@ def main() -> int:
         if held.sum() < 50:
             print(f"  fold {d}: {held.sum()} held-out target cells, skipped")
             continue
-        basis = basis_from(ref_M, ref_label, genes, ref_study != d, args.chunk)
+        basis = basis_from(ref_dense, ref_label, genes, ref_study != d)
         if target_label not in basis.columns:
             print(f"  fold {d}: target absent from basis, skipped")
             continue
-        ctrl_ids = [f"ctrl{i}" for i in range(int(held.sum()))]
-        ctrl = project(basis, ref_M[held], genes, ctrl_ids, args.chunk)
-        qry = project(basis, eng_M, genes, eng_ids, args.chunk)
-        null = ctrl.loc[target_label].to_numpy()
-        for name, proj, lab in (("primary (held out)", ctrl.loc[target_label].to_numpy(),
-                                 np.array(["primary (held out)"] * ctrl.shape[1])),
-                                (None, qry.loc[target_label].to_numpy(), pops)):
-            for pop in (np.unique(lab)):
-                v = proj[lab == pop]
-                rows.append({"fold": d, "population": pop, "n_cells": len(v),
-                             "raw_mean": float(np.mean(v)),
-                             "calibrated_mean": float(np.mean(
-                                 [(null < x).mean() for x in v]) * 100.0)})
+        ctrl = project(basis, ref_dense[held], genes,
+                       [f"ctrl{i}" for i in range(int(held.sum()))], args.chunk)
+        null = np.sort(ctrl.loc[target_label].to_numpy())
+        todo = [("primary (held out)", ref_dense[held], ctrl)]
+        todo += [(pop, M, None) for pop, M in line_data.items()]
+        for pop, M, pre in todo:
+            proj = pre if pre is not None else project(
+                basis, M, genes, [f"{pop}_{i}" for i in range(M.shape[0])], args.chunk)
+            v = proj.loc[target_label].to_numpy()
+            rows.append({"fold": d, "population": pop, "n_cells": int(len(v)),
+                         "raw_mean": float(np.mean(v)),
+                         "calibrated_mean": float(
+                             np.searchsorted(null, v).mean() / len(null) * 100.0)})
+            del proj
         print(f"  fold {d}: {held.sum():,} control cells, basis {basis.shape[1]} types")
-        del basis, ctrl, qry
+        del basis, ctrl
 
     df = pd.DataFrame(rows)
     df.to_csv(outdir / f"sctop_folds_{args.tag}.csv", index=False)

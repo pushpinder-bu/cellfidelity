@@ -118,7 +118,11 @@ def main() -> int:
     ap.add_argument("--min-cells-per-type", type=int, default=300)
     ap.add_argument("--min-studies-per-type", type=int, default=3)
     ap.add_argument("--exclude-types", nargs="*", default=["Rare", "None"])
-    ap.add_argument("--downsample", type=int, default=5900)
+    ap.add_argument("--downsample", default="5900",
+                    help="target UMI/cell for binomial thinning, or 'auto' to use "
+                         "the smallest median across the matrices. Match whatever the "
+                         "fidelity run being compared against used, or the two differ "
+                         "in depth as well as in scorer.")
     ap.add_argument("--genotype-col", default="population")
     ap.add_argument("--chunk", type=int, default=2000)
     ap.add_argument("--min-overlap", type=float, default=0.30)
@@ -171,7 +175,8 @@ def main() -> int:
         raise SystemExit("no population had >= 50 cells")
 
     pack = {"reference": ref_dense, **line_data}
-    pack, used = downsample_to_common_depth(pack, target=float(args.downsample))
+    tgt = None if str(args.downsample).lower() == "auto" else float(args.downsample)
+    pack, used = downsample_to_common_depth(pack, target=tgt)
     ref_dense = pack.pop("reference").astype(np.float32)
     line_data = {k: v.astype(np.float32) for k, v in pack.items()}
     del pack

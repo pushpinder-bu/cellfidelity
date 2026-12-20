@@ -13,6 +13,7 @@
 #
 #   mkdir -p logs
 #   EXPORTS=/path/to/exports H5AD=data/ref_blood.h5ad \
+#     ENG=<the export folder itself> if it is not $EXPORTS/icd4 \
 #   qsub scripts/run_fidelity_icd4.qsub
 #
 # One export, so no merge: `orig.ident` already splits it into iCD4_Day71,
@@ -68,6 +69,13 @@ python -c 'import sys; v=sys.version_info[:2]; print(f"  python {sys.version.spl
 
 H5AD=${H5AD:?set H5AD to data/ref_blood_coarse.h5ad}
 EXPORTS=${EXPORTS:?set EXPORTS to the directory holding the icd4 export}
+# The export subfolder, as a parameter rather than a path baked into the
+# command below. Editing a tracked qsub to point it at a differently named
+# folder is how five jobs in this project came to run with hardcoded values
+# that silently overrode everything passed in; check_clean_tree.py now
+# refuses such a run, so anything a caller legitimately needs to vary has
+# to be a variable.
+ENG=${ENG:-$EXPORTS/icd4}
 TAG=${TAG:-icd4}
 OUTDIR=${OUTDIR:-results/private/fidelity_$TAG}
 
@@ -77,7 +85,7 @@ export MKL_NUM_THREADS=$OMP_NUM_THREADS
 mkdir -p logs "$OUTDIR"
 
 echo "--- resolved parameters ---"
-for v in H5AD EXPORTS TAG OUTDIR LINEAGE TYPE_COL STUDY_COL DOWNSAMPLE; do
+for v in H5AD EXPORTS ENG TAG OUTDIR LINEAGE TYPE_COL STUDY_COL DOWNSAMPLE; do
   printf '  %-12s %s\n' "$v" "${!v-<unset, using the script default>}"
 done
 echo "host   : $(hostname)"
@@ -96,7 +104,7 @@ python scripts/check_reference_h5ad.py \
 
 python analysis/06_composition.py \
   --h5ad "$H5AD" \
-  --engineered "$EXPORTS/icd4" \
+  --engineered "$ENG" \
   --lineage "${LINEAGE:-CD4_pooled}" \
   --cell-type-col "${TYPE_COL:-cell_type_coarse}" \
   --study-col "${STUDY_COL:-study}" \

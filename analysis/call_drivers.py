@@ -83,6 +83,30 @@ def lognorm(M, target=1e4):
     return M.tocsr()
 
 
+
+def _standardise(S: pd.DataFrame) -> pd.DataFrame:
+    """Marker scores comparable BOTH across cells and across populations.
+
+    Two scales have to come out, and the first version removed only one.
+
+    Per CELL: a cell with more counts, or with one dominant programme, shifts
+    every score together. Subtracting the cell's mean across populations
+    removes that.
+
+    Per POPULATION: marker sets differ in how highly expressed and how
+    variable they are. A small, distinctive population (airway smooth muscle:
+    ACTA2, MYH11) has a high-magnitude, high-variance marker set, so its score
+    wins the argmax for almost every cell regardless of what the cell is.
+    Measured on the Tsukui reference with per-population scaling left in, the
+    reference could recover its OWN labels for only 0.9% of adventitial and
+    1.7% of fibroblast cells, while ASM scored 98.3% -- the ranking of
+    population sizes, not of biology. Standardising each population's score
+    across cells removes it.
+    """
+    S = S.sub(S.mean(axis=1), axis=0)
+    return S.sub(S.mean(axis=0), axis=1).div(S.std(axis=0).replace(0, np.nan), axis=1)
+
+
 def group_mean(M, mask):
     if mask.sum() == 0:
         return np.full(M.shape[1], np.nan, dtype=np.float32)
@@ -198,8 +222,7 @@ def main() -> int:
     for p_ in pops:
         cols = [gpos[m] for m in markers[p_] if m in gpos]
         sc[p_] = np.asarray(Q[:, cols].mean(axis=1)).ravel() if cols else np.zeros(Q.shape[0])
-    Zc = pd.DataFrame(sc)
-    Zc = Zc.sub(Zc.mean(axis=1), axis=0).div(Zc.std(axis=1).replace(0, np.nan), axis=0)
+    Zc = _standardise(pd.DataFrame(sc))
     Zc.to_csv(outdir / f"per_cell_population_z_{args.tag}.csv.gz", index=False,
               compression="gzip")
 
@@ -213,8 +236,7 @@ def main() -> int:
     for p_ in pops:
         cols = [gpos[m] for m in markers[p_] if m in gpos]
         scr[p_] = np.asarray(R[:, cols].mean(axis=1)).ravel() if cols else np.zeros(R.shape[0])
-    Zr = pd.DataFrame(scr)
-    Zr = Zr.sub(Zr.mean(axis=1), axis=0).div(Zr.std(axis=1).replace(0, np.nan), axis=0)
+    Zr = _standardise(pd.DataFrame(scr))
     best_r = Zr.columns[np.asarray(Zr).argmax(axis=1)]
     ceiling = []
     for p_ in pops:
@@ -230,6 +252,13 @@ def main() -> int:
     print(CEIL.to_string(index=False))
     print("  Read every query number against the ceiling for that call, not "
           "against 1.0.")
+    med = float(CEIL["frac_best_is_self"].median())
+    if med < 0.50:
+        print(f"\n  *** STOP. Median ceiling is {med:.3f}. The reference cannot "
+              "recover its own\n  *** labels, so nothing below is about the "
+              "query cells -- it is about this\n  *** metric. Do not quote any "
+              "of it. Fix the metric until the ceiling is high,\n  *** then "
+              "look at the query numbers.\n")
 
     rows, support, drivers = [], [], []
     for P, g in C.groupby("population"):

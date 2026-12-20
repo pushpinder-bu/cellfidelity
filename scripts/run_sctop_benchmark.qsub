@@ -1,0 +1,80 @@
+#!/bin/bash -l
+# Does scTOP already separate engineered from primary cells, without calibration?
+#
+#   mkdir -p logs
+#   H5AD=reference_data/fetal_lung_he2022/ref_fetal.h5ad \
+#   MERGED=data/merged_ilm_eq800 \
+#   OUTDIR=results/private/sctop_ilm \
+#   qsub scripts/run_sctop_benchmark.qsub
+#
+# This is the comparison the project's central claim stands or falls against.
+# Read the pre-registered reading rules in analysis/sctop_benchmark.py BEFORE
+# looking at the output: which outcome occurs decides how the paper is framed,
+# and the rules are fixed so that decision is not made after seeing numbers.
+#
+# scTOP comes from Boston University (Yang & Mehta, Development 2023). The
+# authors' own package is used, not a reimplementation -- a reviewer would
+# reasonably refuse the latter. It is GPL-3.0 and is imported ONLY here, never
+# by the cellfidelity library.
+#
+# The merged export must be the SAME one the fidelity run used, so that the
+# comparison differs in the scorer and nothing else.
+
+#$ -P crem-bioinfo
+#$ -N sctop_bench
+#$ -cwd
+#$ -V
+#$ -l h_rt=6:00:00
+#$ -l mem_per_core=8G
+#$ -pe omp 8
+#$ -j y
+#$ -o logs/sctop_bench_$JOB_ID.log
+
+set -euo pipefail
+
+module load miniconda
+conda activate /restricted/projectnb/crem-bioinfo/tools/condaenv/envs/cellfidelity
+
+H5AD=${H5AD:?set H5AD to the joined fetal reference (ref_fetal.h5ad, NOT C0filtered.h5ad)}
+MERGED=${MERGED:-data/merged_ilm_eq800}
+TAG=${TAG:-sctop_ilm}
+OUTDIR=${OUTDIR:-results/private/sctop_$TAG}
+
+export OMP_NUM_THREADS=${NSLOTS:-8}
+export OPENBLAS_NUM_THREADS=$OMP_NUM_THREADS
+export MKL_NUM_THREADS=$OMP_NUM_THREADS
+export NUMBA_NUM_THREADS=$OMP_NUM_THREADS
+mkdir -p logs "$OUTDIR"
+
+echo "--- resolved parameters ---"
+for v in H5AD MERGED TAG OUTDIR LINEAGE TYPE_COL STUDY_COL MAX_TARGET MAX_OTHER DOWNSAMPLE; do
+  printf '  %-12s %s\n' "$v" "${!v-<unset, using the script default>}"
+done
+echo "host   : $(hostname)"
+echo "commit : $(git rev-parse --short HEAD 2>/dev/null || echo 'not a git checkout')"
+echo
+
+python scripts/check_clean_tree.py scripts/run_sctop_benchmark.qsub analysis src
+
+python -c "import sctop" 2>/dev/null || {
+  echo "installing scTOP (authors' implementation) into the project env"
+  pip install --quiet sctop || {
+    echo "STOPPING: could not install sctop. If SCC cannot reach PyPI from a"
+    echo "compute node, install it once on a login node and resubmit."
+    exit 1; }; }
+python -c "import sctop; print(f'  scTOP {getattr(sctop,\"__version__\",\"?\")}')"
+
+python analysis/sctop_benchmark.py \
+  --h5ad "$H5AD" \
+  --engineered "$MERGED" \
+  --lineage "${LINEAGE:-fibroblast}" \
+  --cell-type-col "${TYPE_COL:-broad_celltype}" \
+  --study-col "${STUDY_COL:-donor}" \
+  --max-per-study-target "${MAX_TARGET:-800}" \
+  --max-per-study-other  "${MAX_OTHER:-800}" \
+  --downsample "${DOWNSAMPLE:-5900}" \
+  --tag "$TAG" --outdir "$OUTDIR"
+
+echo
+echo "READ THE PRE-REGISTERED RULES IN analysis/sctop_benchmark.py BEFORE THE NUMBERS."
+echo "report: $OUTDIR/sctop_summary_$TAG.csv"

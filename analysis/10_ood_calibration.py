@@ -574,7 +574,8 @@ def main() -> int:
         args.h5ad, args.cell_type_col, args.study_col,
         LINEAGE_PATTERNS[args.lineage],
         args.max_per_study_target, args.max_per_study_other,
-        args.min_cells_per_type, args.min_studies_per_type, args.exclude_types)
+        args.min_cells_per_type, args.min_studies_per_type, args.exclude_types,
+        allow_unequal_caps=args.allow_unequal_caps)
     print(f"reference: {ref_M.shape[0]:,} cells x {ref_M.shape[1]:,} genes, "
           f"{len(np.unique(ref_study))} studies, {len(np.unique(ref_label))} types, "
           f"target {target_label!r}")

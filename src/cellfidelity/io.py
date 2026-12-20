@@ -227,9 +227,9 @@ def load_reference(h5ad, cell_type_col, study_col, max_per_study, min_per_study,
 
 
 def load_multitype_reference(h5ad, cell_type_col, study_col, target_patterns,
-                             max_per_study_target=800, max_per_study_other=100,
+                             max_per_study_target=800, max_per_study_other=800,
                              min_cells_per_type=300, min_studies_per_type=3,
-                             exclude_types=()):
+                             exclude_types=(), allow_unequal_caps=False):
     """A reference spanning every annotated primary cell type, for off-target calls.
 
     **Two caps, because two readouts use this reference.**
@@ -262,6 +262,7 @@ def load_multitype_reference(h5ad, cell_type_col, study_col, target_patterns,
         ``target_patterns`` -- the name to pass as ``target_label`` to
         :func:`cellfidelity.composition.composition_diagnostics`.
     """
+    check_caps(max_per_study_target, max_per_study_other, allow_unequal_caps)
     import anndata as ad
     import scipy.sparse as sp
 

@@ -92,7 +92,7 @@ def main() -> int:
         LINEAGE_PATTERNS[args.lineage],
         args.max_per_study_target, args.max_per_study_other,
         args.min_cells_per_type, args.min_studies_per_type,
-        args.exclude_types)
+        args.exclude_types, allow_unequal_caps=args.allow_unequal_caps)
 
     ref_M, eng_M, shared = harmonise(ref_M, ref_var, eng_M, eng_genes,
                                      args.ref_gene_col, args.min_overlap)

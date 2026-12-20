@@ -203,6 +203,34 @@ def main() -> int:
     Zc.to_csv(outdir / f"per_cell_population_z_{args.tag}.csv.gz", index=False,
               compression="gzip")
 
+    # CEILING. The same metric on the reference's own cells: of the cells
+    # that genuinely ARE population p, what fraction score highest on p's own
+    # markers? Without this the query numbers are uninterpretable -- nine
+    # mesenchymal populations share most of their biology, so "best of nine"
+    # is a hard test and nobody knows what good looks like until it is
+    # measured on cells whose label is true by construction.
+    scr = {}
+    for p_ in pops:
+        cols = [gpos[m] for m in markers[p_] if m in gpos]
+        scr[p_] = np.asarray(R[:, cols].mean(axis=1)).ravel() if cols else np.zeros(R.shape[0])
+    Zr = pd.DataFrame(scr)
+    Zr = Zr.sub(Zr.mean(axis=1), axis=0).div(Zr.std(axis=1).replace(0, np.nan), axis=0)
+    best_r = Zr.columns[np.asarray(Zr).argmax(axis=1)]
+    ceiling = []
+    for p_ in pops:
+        m_ = rlab == p_
+        ceiling.append({"population": p_, "n_cells": int(m_.sum()),
+                        "frac_best_is_self": round(float((best_r[m_] == p_).mean()), 3),
+                        "mean_z_for_self": round(float(Zr.loc[m_, p_].mean()), 3),
+                        "confused_with": (Zr.loc[m_].drop(columns=[p_]).mean().idxmax()
+                                          if len(pops) > 1 else "")})
+    CEIL = pd.DataFrame(ceiling)
+    CEIL.to_csv(outdir / f"reference_ceiling_{args.tag}.csv", index=False)
+    print("\n=== CEILING: the same metric on the reference's own cells ===")
+    print(CEIL.to_string(index=False))
+    print("  Read every query number against the ceiling for that call, not "
+          "against 1.0.")
+
     rows, support, drivers = [], [], []
     for P, g in C.groupby("population"):
         for T, gg in g.groupby("call"):
@@ -251,7 +279,14 @@ def main() -> int:
                                 "ref_z_for_this_call": round(float(ref_z.loc[gname, T]), 3),
                                 "ref_best_population": ref_z.loc[gname].idxmax()})
 
-    S = pd.DataFrame(support).sort_values(["population", "call"])
+    S = pd.DataFrame(support)
+    S = S.merge(CEIL[["population", "frac_best_is_self"]]
+                .rename(columns={"population": "call",
+                                 "frac_best_is_self": "ceiling_for_this_call"}),
+                on="call", how="left")
+    S["frac_of_ceiling"] = (S["frac_best_is_call"]
+                            / S["ceiling_for_this_call"].replace(0, np.nan)).round(3)
+    S = S.sort_values(["population", "call"])
     pd.DataFrame(rows).to_csv(outdir / f"call_markers_{args.tag}.csv", index=False)
     pd.DataFrame(drivers).to_csv(outdir / f"call_query_drivers_{args.tag}.csv", index=False)
     S.to_csv(outdir / f"call_support_{args.tag}.csv", index=False)

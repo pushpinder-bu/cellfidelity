@@ -3,7 +3,12 @@
 #
 #   mkdir -p logs
 #   EXPORTS=/path/to/exports \
-#   H5AD=reference_data/fetal_lung_he2022/C0filtered.h5ad \
+#   H5AD=reference_data/fetal_lung_he2022/ref_fetal.h5ad \
+#     NOT C0filtered.h5ad -- that is the raw download: X is log-normalised,
+#     obs carries `new_celltype`/`batch` and neither `broad_celltype` nor
+#     `donor`. It is one of the two inputs to scripts/build_reference_h5ad.py,
+#     not a reference. Pointing H5AD at it wasted a job on 19 Dec 2026;
+#     check_reference_h5ad.py caught it, which is why that step runs first.
 #   TYPE_COL=broad_celltype STUDY_COL=donor \
 #   qsub scripts/run_fidelity_ilm.qsub
 #
@@ -76,6 +81,9 @@ echo
 
 # Refuse to start if the reference cannot do the job. This is cheap and runs
 # before the expensive part, which is the whole of trap 18.
+# Refuse to run against a tracked script that differs from git.
+python scripts/check_clean_tree.py scripts/run_fidelity_ilm.qsub analysis src
+
 python scripts/check_reference_h5ad.py \
   --h5ad "$H5AD" \
   --lineage "${LINEAGE:-fibroblast}" \

@@ -85,6 +85,9 @@ echo "commit : $(git rev-parse --short HEAD 2>/dev/null || echo 'not a git check
 echo
 
 # Cheap, and before the expensive part: trap 18.
+# Refuse to run against a tracked script that differs from git.
+python scripts/check_clean_tree.py scripts/run_fidelity_icd4.qsub analysis src
+
 python scripts/check_reference_h5ad.py \
   --h5ad "$H5AD" \
   --lineage "${LINEAGE:-CD4_pooled}" \

@@ -63,6 +63,10 @@ for v in TK H5AD ILM_H5AD EXP MERGED LINEAGE TYPE_COL TAG OUTDIR DOWNSAMPLE CHEC
   printf '  %-11s %s\n' "$v" "${!v-<unset>}"; done
 echo "host   : $(hostname)"; echo "commit : $(git rev-parse --short HEAD)"; echo
 
+# Refuse to run against a tracked script that differs from git.
+python scripts/check_clean_tree.py scripts/run_fidelity_ilm_ipf.qsub analysis src
+
+
 # 1. reference on raw counts
 if [ ! -s "$H5AD" ]; then
   # Only the Tsukui reference is built here. Any other H5AD must already

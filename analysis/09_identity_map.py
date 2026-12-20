@@ -83,6 +83,102 @@ CALL_LABEL = {"on_target": "on-target", "off_target": "off-target",
 EPS = 2e-3
 
 
+
+#: Conditions under which ``pct_in_gate`` must not be quoted as a headline.
+#: Fixed here, in code, rather than judged per run.
+#:
+#: The gate level is the 5th percentile of the control's own density evaluated
+#: at the control cells (``build_gate``). A tight control gives a small level
+#: set; a dispersed control gives one that swallows the plane, and then every
+#: population reads 97-98% "in gate" regardless of biology. Measured controls,
+#: by ``pct_on_target``: iCD4 blood 81.0 (degenerate -- 97.6% in gate and
+#: 99.6% OOD on the same cells), iLM/IPF Tsukui 82.7-93.5 (the calibrated
+#: readout moved 80 points across reference compositions), iAT1 HLCA
+#: 89.7-94.6 (behaved), iAT2 HLCA 96.8-97.6 (behaved), iLM fetal 98.2-98.8
+#: (behaved). The band between the worst behaving control and the best
+#: degenerate one is 82.7-89.7, so the thresholds sit inside it. They are a
+#: heuristic calibrated on five observations and are exposed as arguments.
+#:
+#: ``incoherent_*`` is the principled half and needs no calibration: the gate
+#: asserts "indistinguishable from held-out primary", and OOD asserts
+#: "further from the reference than almost every real primary cell". A
+#: population that is majority both is a contradiction, whatever the control
+#: did.
+GATE_THRESHOLDS = {
+    "control_on_target_refuse": 85.0,
+    "control_on_target_caveat": 90.0,
+    "incoherent_in_gate": 50.0,
+    "incoherent_ood": 50.0,
+}
+
+
+class GateVerdict:
+    """Whether ``pct_in_gate`` may be quoted for this run."""
+
+    def __init__(self, status, control_on_target, reasons, incoherent):
+        self.status = status                      # "ok" | "caveat" | "refuse"
+        self.control_on_target = control_on_target
+        self.reasons = reasons
+        self.incoherent = incoherent
+
+    def __bool__(self):
+        return self.status != "refuse"
+
+    def __repr__(self):
+        return (f"GateVerdict(status={self.status!r}, "
+                f"control_on_target={self.control_on_target!r}, "
+                f"reasons={self.reasons!r})")
+
+
+def gate_verdict(summary, anchor=ANCHOR, thresholds=None):
+    """Refuse, caveat or allow the gate headline, from the summary table alone.
+
+    Pure: takes the per-population summary and returns a verdict. No I/O, so
+    it is testable without running a job.
+    """
+    t = dict(GATE_THRESHOLDS)
+    if thresholds:
+        t.update(thresholds)
+    reasons, incoherent = [], []
+
+    rows = summary[summary["population"] == anchor]
+    if not len(rows):
+        return GateVerdict("refuse", float("nan"),
+                           [f"no {anchor!r} row: there is no control, so the "
+                            "gate is not defined"], [])
+
+    con = rows["pct_on_target"].iloc[0] if "pct_on_target" in summary.columns         else float("nan")
+
+    if "pct_in_gate" in summary.columns and "pct_ood" in summary.columns:
+        for _, r in summary.iterrows():
+            if (r["pct_in_gate"] > t["incoherent_in_gate"]
+                    and r["pct_ood"] > t["incoherent_ood"]):
+                incoherent.append(str(r["population"]))
+        if incoherent:
+            reasons.append(
+                f"{len(incoherent)} population(s) are majority inside the gate "
+                f"AND majority out-of-distribution at once "
+                f"({', '.join(incoherent)}), which the gate cannot mean")
+    else:
+        reasons.append("summary lacks pct_ood, so the coherence check did not run")
+
+    if np.isfinite(con) and con < t["control_on_target_refuse"]:
+        reasons.append(
+            f"the control recovers only {con:.1f}% of its own label, below the "
+            f"{t['control_on_target_refuse']:.0f}% floor: its cloud is broad, "
+            "so the gate drawn from it is wide and admits everything")
+        return GateVerdict("refuse", con, reasons, incoherent)
+    if incoherent:
+        return GateVerdict("refuse", con, reasons, incoherent)
+    if np.isfinite(con) and con < t["control_on_target_caveat"]:
+        reasons.append(
+            f"the control recovers {con:.1f}% of its own label, under the "
+            f"{t['control_on_target_caveat']:.0f}% mark: the gate is usable "
+            "but wider than in runs where the control resolves cleanly")
+        return GateVerdict("caveat", con, reasons, incoherent)
+    return GateVerdict("ok", con, reasons, incoherent)
+
+
 def _logit(p: np.ndarray) -> np.ndarray:
     p = np.clip(np.asarray(p, dtype=np.float64), EPS, 1.0 - EPS)
     return np.log(p / (1.0 - p))
@@ -440,7 +536,22 @@ def write_report(outdir, tag, summary, containment, n_anchor, meta):  # noqa: C9
          f"{containment:.0%} containment plus the smoothing of the density "
          "estimate gives. Every other row is read against that, not against "
          "100%.\n"]
-    if len(eng):
+    gv = gate_verdict(summary)
+    if gv.status != "ok":
+        head = ("## This run may not quote a gate percentage\n"
+                if gv.status == "refuse" else
+                "## Read the gate percentages with this caveat\n")
+        L += [head]
+        L += ["A gate drawn on a control that does not resolve is not a "
+              "measurement: the level is the 5th percentile of the control's "
+              "own density, so a broad control gives a contour that contains "
+              "almost everything.\n"]
+        L += ["".join(f"- {r}\n" for r in gv.reasons) + "\n"]
+        if gv.status == "refuse":
+            L += ["Report the **ordering** of these populations and their "
+                  "separation from the control instead, and fix the reference "
+                  "or the label match before quoting any percentage.\n"]
+    if len(eng) and gv.status != "refuse":
         best = eng.loc[eng["pct_in_gate"].idxmax()]
         worst = eng.loc[eng["pct_in_gate"].idxmin()]
         L += [f"Best engineered population: **{best['population']}** at "
@@ -605,6 +716,15 @@ def main() -> int:
     summary.to_csv(outdir / f"identity_map_{args.tag}.csv", index=False)
     cells.to_csv(outdir / f"identity_map_{args.tag}_cells.csv", index=False)
     print(summary.to_string(index=False))
+    _gv = gate_verdict(summary)
+    if _gv.status != "ok":
+        print(f"\n  GATE GUARD [{_gv.status.upper()}]")
+        for _r in _gv.reasons:
+            print(f"    - {_r}")
+        if _gv.status == "refuse":
+            print("    pct_in_gate is NOT a headline for this run; quote the "
+                  "ordering and the separation from the control instead.")
+        print()
     write_report(outdir, args.tag, summary, args.containment, len(anchor),
                  {"source": Path(args.cells).name, "band": band,
                   "floor_thr": floor_thr,

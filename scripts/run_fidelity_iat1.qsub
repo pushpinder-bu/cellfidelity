@@ -59,6 +59,10 @@ echo "host   : $(hostname)"
 echo "commit : $(git rev-parse --short HEAD 2>/dev/null || echo 'not a git checkout')"
 echo
 
+# Refuse to run against a tracked script that differs from git.
+python scripts/check_clean_tree.py scripts/run_fidelity_iat1.qsub analysis src
+
+
 # -- 1. one gene set, one scale ------------------------------------------------
 # ~128M stored values; this step is why the job asks for 4x16G. It was OOM
 # killed on a 3 GB machine, which is the reason it lives here and not on a laptop.

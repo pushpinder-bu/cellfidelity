@@ -39,8 +39,14 @@ TAG=${TAG:-uce}
 # which is the figure. Set CELL_CALLS= (empty) to skip it.
 CELL_CALLS=${CELL_CALLS-1}
 
-H5AD=/restricted/projectnb/crem-bioinfo/reference_data/HLCA/hlca_core_healthy_584944.h5ad \
-ENG=data/sftpc_export
+# Defaults, and they must stay defaults. These two lines used to be joined
+# by a trailing backslash, which made them one assignment statement that
+# overwrote any H5AD the caller passed -- and the `${H5AD:?...}` check
+# below then passed, because H5AD was set, to the wrong thing. That is the
+# same shape as the hardcoding that invalidated five fidelity jobs in Dec
+# 2026: the job runs, the log looks normal, only the output path changes.
+H5AD=${H5AD:-/restricted/projectnb/crem-bioinfo/reference_data/HLCA/hlca_core_healthy_584944.h5ad}
+ENG=${ENG:-data/sftpc_export}
 
 export OMP_NUM_THREADS=${NSLOTS:-4}
 export OPENBLAS_NUM_THREADS=$OMP_NUM_THREADS

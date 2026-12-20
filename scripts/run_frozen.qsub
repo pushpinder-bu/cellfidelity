@@ -69,7 +69,7 @@ case "$MODE" in
       --genotype-col  "${GENOTYPE_COL:-genotype}" \
       --timepoint-col "${TIMEPOINT_COL:-timepoint}" \
       --max-per-study-target "${MAX_TARGET:-800}" \
-      --max-per-study-other  "${MAX_OTHER:-100}" \
+      --max-per-study-other  "${MAX_OTHER:-800}" \
       --outdir "$EXPORT_DIR"
     ;;
   score)

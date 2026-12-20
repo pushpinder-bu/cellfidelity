@@ -72,7 +72,7 @@ python analysis/06_composition.py \
   --timepoint-col "${TIMEPOINT_COL-timepoint}" \
   ${CORRECTED_LABEL:+--corrected-label "$CORRECTED_LABEL"} \
   --max-per-study-target "${MAX_TARGET:-800}" \
-  --max-per-study-other  "${MAX_OTHER:-100}" \
+  --max-per-study-other  "${MAX_OTHER:-800}" \
   --exclude-types ${EXCLUDE_TYPES:-Rare None} \
   --n-eval "${N_EVAL:-800}" \
   --n-null "${N_NULL:-800}" \

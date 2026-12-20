@@ -45,3 +45,46 @@ def test_stable_seed_is_stable_across_processes():
     assert stable_seed("AT2") == stable_seed("AT2")
     assert stable_seed("AT2") != stable_seed("AT1")
     assert stable_seed("GSE160801_corrected_d113") == 15830664298978242580
+
+
+class TestCheckCaps:
+    """Unequal reference caps bias the neighbour vote toward the target.
+
+    Measured: on the one comparison with primary and engineered cells in the
+    same capture, 800/100 dropped the mean primary-vs-engineered separation
+    from 26 points to 0.5. So the imbalance is refused rather than warned
+    about, and the deliberate cap-sensitivity runs opt in.
+    """
+
+    def test_equal_caps_pass(self):
+        from cellfidelity.io import check_caps
+        assert check_caps(800, 800) is None
+        assert check_caps(300, 300) is None
+
+    def test_unequal_caps_are_refused(self):
+        import pytest
+        from cellfidelity.io import check_caps
+        with pytest.raises(SystemExit) as e:
+            check_caps(800, 100)
+        msg = str(e.value)
+        assert "800" in msg and "100" in msg
+        assert "8.0:1" in msg
+        assert "--allow-unequal-caps" in msg
+
+    def test_opt_in_permits_unequal_caps(self, capsys):
+        from cellfidelity.io import check_caps
+        assert check_caps(800, 100, allow_unequal=True) is None
+        out = capsys.readouterr().out
+        assert "WARNING" in out and "8.0:1" in out
+
+    def test_other_larger_than_target_is_also_refused(self):
+        import pytest
+        from cellfidelity.io import check_caps
+        with pytest.raises(SystemExit):
+            check_caps(100, 800)
+
+    def test_zero_other_does_not_divide_by_zero(self):
+        import pytest
+        from cellfidelity.io import check_caps
+        with pytest.raises(SystemExit):
+            check_caps(800, 0)

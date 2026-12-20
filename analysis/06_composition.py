@@ -45,6 +45,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from cellfidelity.composition import ANCHOR, composition_diagnostics  # noqa: E402
+from cellfidelity.io import check_caps  # noqa: E402
 from cellfidelity.embeddings import HVGPCA, RankPCA                            # noqa: E402
 from cellfidelity.io import (LINEAGE_PATTERNS, downsample_to_common_depth,  # noqa: E402
                              harmonise, load_engineered,
@@ -266,9 +267,14 @@ def main() -> int:
                          "distance reference density -- match it to what "
                          "analysis/04 and 05 used, or n_spreads is not "
                          "comparable (DESIGN.md trap 4).")
-    ap.add_argument("--max-per-study-other", type=int, default=100,
-                    help="cells per study for every other type. Equal across "
-                         "them, so the off-target vote is unbiased.")
+    ap.add_argument("--max-per-study-other", type=int, default=800,
+                    help="cells per study for every other type. Defaults to the "
+                         "same value as the target: an unequal split biases the "
+                         "neighbour vote toward the target and flatters every "
+                         "query population.")
+    ap.add_argument("--allow-unequal-caps", action="store_true",
+                    help="permit --max-per-study-other to differ from the target "
+                         "cap. Only for a deliberate cap-sensitivity run.")
     ap.add_argument("--exclude-types", nargs="*", default=["Rare", "None"],
                     help="labels to drop outright. 'Rare' is HLCA's grab-bag of "
                          "ionocyte/tuft/neuroendocrine and acts as an attractor "
@@ -337,6 +343,9 @@ def main() -> int:
     ap.add_argument("--check-only", action="store_true",
                     help="stop after loading and harmonisation")
     args = ap.parse_args()
+    check_caps(args.max_per_study_target,
+               args.max_per_study_other,
+               args.allow_unequal_caps)
 
     eng_M, eng_genes, meta = load_engineered(Path(args.engineered))
     print(f"engineered: {eng_M.shape[0]:,} cells x {eng_M.shape[1]:,} genes")

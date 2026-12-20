@@ -109,7 +109,7 @@ if [ -n "${CHECK_ONLY:-}" ]; then echo; echo "CHECK_ONLY set -- stopping before 
 # target type ~half the reference, so the neighbour vote favours it ~8:1 at
 # any boundary (composition.py's own docstring: caps should be equal across
 # types). MAX_TARGET=MAX_OTHER gives an unbiased vote; use a new TAG.
-MAX_TARGET=${MAX_TARGET:-800}; MAX_OTHER=${MAX_OTHER:-100}
+MAX_TARGET=${MAX_TARGET:-800}; MAX_OTHER=${MAX_OTHER:-800}
 echo "reference caps per donor: target $MAX_TARGET, other $MAX_OTHER -> TAG=$TAG OUTDIR=$OUTDIR"
 python analysis/06_composition.py \
   --h5ad "$H5AD" --engineered "$MERGED" \

@@ -62,6 +62,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from cellfidelity.embeddings import HVGPCA                             # noqa: E402
+from cellfidelity.io import check_caps  # noqa: E402
 from cellfidelity.io import LINEAGE_PATTERNS, load_multitype_reference # noqa: E402
 from cellfidelity.ood_calibration import ood_type_calibration          # noqa: E402
 from cellfidelity.validation import THRESHOLDS                         # noqa: E402
@@ -518,7 +519,14 @@ def main() -> int:
     # These must match the analysis/06 run being calibrated, or this calibrates
     # a different rule. Defaults are 06's defaults.
     ap.add_argument("--max-per-study-target", type=int, default=800)
-    ap.add_argument("--max-per-study-other", type=int, default=100)
+    ap.add_argument("--max-per-study-other", type=int, default=800,
+                    help="cells per study for every other type. Defaults to the "
+                         "same value as the target: an unequal split biases the "
+                         "neighbour vote toward the target and flatters every "
+                         "query population.")
+    ap.add_argument("--allow-unequal-caps", action="store_true",
+                    help="permit --max-per-study-other to differ from the target "
+                         "cap. Only for a deliberate cap-sensitivity run.")
     ap.add_argument("--exclude-types", nargs="*", default=["Rare", "None"],
                     help="`None` is ann_level_3's unannotated bucket -- cells "
                          "whose finer identity the atlas does not assert. It "
@@ -558,6 +566,9 @@ def main() -> int:
     ap.add_argument("--tag", default="ood")
     ap.add_argument("--outdir", default=None)
     args = ap.parse_args()
+    check_caps(args.max_per_study_target,
+               args.max_per_study_other,
+               args.allow_unequal_caps)
 
     ref_M, ref_var, ref_study, ref_label, target_label = load_multitype_reference(
         args.h5ad, args.cell_type_col, args.study_col,

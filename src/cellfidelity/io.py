@@ -15,7 +15,7 @@ import pandas as pd
 
 __all__ = ["load_engineered", "load_reference", "load_multitype_reference",
            "harmonise", "downsample_to_common_depth", "stable_seed",
-           "as_table", "LINEAGE_PATTERNS"]
+           "as_table", "LINEAGE_PATTERNS", "check_caps"]
 
 #: Label patterns per lineage. HLCA carries both the CELLxGENE CL vocabulary in
 #: ``cell_type`` and the authors' curated ``ann_level_*`` hierarchy, and the two
@@ -85,6 +85,42 @@ LINEAGE_PATTERNS = {
     # data/ref_lung_mes.h5ad (fetal + adult mesenchyme), `label` column.
     "lungmes_adult_alveolar": ["adult alveolar"],
 }
+
+
+
+def check_caps(target: int, other: int, allow_unequal: bool = False) -> None:
+    """Refuse a reference whose target type is over-represented.
+
+    The per-study caps decide how much of the reference each cell type gets.
+    The long-standing default here was 800 for the target and 100 for every
+    other type, which stacks the nearest-neighbour vote about 8:1 toward the
+    target. That is not a neutral default: on the one comparison in this
+    project with primary and engineered cells in the SAME capture, it erased
+    the difference between them entirely -- the mean separation fell from 26
+    points at equal caps to 0.5 points, i.e. iPSC-derived cells scored exactly
+    as primary-like as primary cells from the same tube.
+
+    Unequal caps are still reachable, because the cap-sensitivity analysis
+    needs them, but only on purpose and never by default.
+    """
+    if target == other:
+        return
+    if allow_unequal:
+        print(f"  WARNING: unequal reference caps (target {target}, other "
+              f"{other}). The neighbour vote is biased {target/max(other,1):.1f}:1 "
+              "toward the target, which flatters every query population. This "
+              "run is only interpretable against another run at the same caps.")
+        return
+    raise SystemExit(
+        f"\nRefusing to build a reference with unequal caps: target {target}, "
+        f"other {other}.\n"
+        f"  The neighbour vote would be biased {target/max(other,1):.1f}:1 toward "
+        "the target, which flatters every query population and has been measured\n"
+        "  here to erase a real engineered-vs-primary difference.\n"
+        "  Set --max-per-study-other equal to --max-per-study-target, or pass\n"
+        "  --allow-unequal-caps if the imbalance is the point (a cap-sensitivity\n"
+        "  run). Scores from unequal caps are not comparable with scores from\n"
+        "  equal ones.\n")
 
 
 def match_labels(labels, patterns):

@@ -47,7 +47,8 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from cellfidelity.io import (LINEAGE_PATTERNS, harmonise,          # noqa: E402
+from cellfidelity.io import (LINEAGE_PATTERNS, check_caps,        # noqa: E402
+                             harmonise,
                              load_engineered, load_multitype_reference)
 
 
@@ -62,13 +63,23 @@ def main() -> int:
     ap.add_argument("--study-col", default="study")
     ap.add_argument("--ref-gene-col", default=None)
     ap.add_argument("--max-per-study-target", type=int, default=800)
-    ap.add_argument("--max-per-study-other", type=int, default=100)
+    ap.add_argument("--max-per-study-other", type=int, default=800,
+                    help="cells per study for every other type. Defaults to the "
+                         "same value as the target: an unequal split biases the "
+                         "neighbour vote toward the target and flatters every "
+                         "query population.")
+    ap.add_argument("--allow-unequal-caps", action="store_true",
+                    help="permit --max-per-study-other to differ from the target "
+                         "cap. Only for a deliberate cap-sensitivity run.")
     ap.add_argument("--exclude-types", nargs="*", default=["Rare"])
     ap.add_argument("--min-cells-per-type", type=int, default=300)
     ap.add_argument("--min-studies-per-type", type=int, default=3)
     ap.add_argument("--min-overlap", type=int, default=5000)
     ap.add_argument("--outdir", default="data/embed_input")
     args = ap.parse_args()
+    check_caps(args.max_per_study_target,
+               args.max_per_study_other,
+               args.allow_unequal_caps)
 
     import anndata as ad
     import scipy.sparse as sp

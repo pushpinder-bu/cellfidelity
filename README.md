@@ -7,6 +7,52 @@ Comparing iPSC-derived cells to primary tissue in a single-cell embedding is
 routine. Deciding whether the difference you measure is real is not. This
 repository is about the second problem.
 
+## The claim
+
+**A fidelity score means nothing without a yardstick.**
+
+The usual readout is a label-assignment score: the share of engineered cells
+whose nearest primary neighbours carry the target label. Measured against
+primary cells captured in the same experiment, that score does not separate
+them. In every reference composition tested here, the best engineered
+population scores *above* the worst primary one — so the number cannot answer
+the question it is being asked.
+
+Calibrating the same cells against held-out primary donors separates them
+with no overlap, under every composition tested.
+
+But no absolute fidelity percentage is a property of the cells. It moves with
+a reference-assembly choice that nobody reports: how many cells per donor are
+admitted for the target type versus every other type. What survives that
+choice is the **ordering**, and the **separation from a primary control
+scored in the same run**. That is why this code requires such a control
+rather than offering one.
+
+Three things follow, and they are the repository's actual opinions:
+
+1. **Equal per-population caps.** This repository's own former default —
+   800 cells per donor for the target type and 100 for every other — stacks
+   the nearest-neighbour vote about 8:1 toward the target. That flatters every
+   query population, and in the one comparison here with primary and
+   engineered cells in the same capture it erased the difference between them
+   entirely. Unequal caps are now refused unless you pass
+   `--allow-unequal-caps`, which a cap-sensitivity run legitimately does
+   (`cellfidelity.io.check_caps`).
+2. **A wrong-lineage negative control, scored in the same run.** A required
+   input, not an option.
+3. **Report where your control landed.** A gate drawn on a control that does
+   not resolve is not a measurement, and the code refuses to headline one
+   (`analysis/09_identity_map.py`, `gate_verdict`).
+
+The quantitative demonstration of the first paragraph is in preparation and
+uses data that is not yet public, so the numbers are not in this repository
+yet. What *is* here is the machinery, the failure record, and the public
+demonstrations below.
+
+> **Status.** Research code supporting a method in preparation. Not peer
+> reviewed. The scores it produces are not comparable across different
+> references, and are meaningful only beside the controls described above.
+
 ---
 
 ## 1. The problem: fidelity scores are pseudoreplicated

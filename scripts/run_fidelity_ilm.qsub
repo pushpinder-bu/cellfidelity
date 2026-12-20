@@ -105,7 +105,7 @@ python analysis/06_composition.py \
   --genotype-col population \
   --timepoint-col "${TIMEPOINT_COL-}" \
   --max-per-study-target "${MAX_TARGET:-800}" \
-  --max-per-study-other  "${MAX_OTHER:-100}" \
+  --max-per-study-other  "${MAX_OTHER:-800}" \
   --exclude-types ${EXCLUDE_TYPES:-Rare None} \
   --n-eval "${N_EVAL:-800}" \
   --n-null "${N_NULL:-800}" \

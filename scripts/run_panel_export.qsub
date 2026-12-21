@@ -1,0 +1,66 @@
+#!/bin/bash -l
+# Export a list of Seurat objects to the pipeline's export format, one folder each.
+#
+#   MANIFEST=results/private/iat2_panel/manifest.tsv \
+#   OUT=data/iat2_panel \
+#   qsub scripts/run_panel_export.qsub
+#
+# MANIFEST is whitespace-separated, one object per line:  <name> <path to .Rds>
+# Lines starting with # are skipped. It lives under results/private on purpose:
+# it names in-house projects, and this repository is public.
+#
+# Every object is exported with its sample column (POP_COL, default orig.ident)
+# as `population`. Nothing is filtered here: which arms count as baseline is
+# decided in writing before scoring, not by what gets exported.
+# An export that already exists is kept; delete its folder to rebuild it.
+
+#$ -P crem-bioinfo
+#$ -N panel_export
+#$ -cwd
+#$ -V
+#$ -l h_rt=4:00:00
+#$ -l mem_per_core=8G
+#$ -pe omp 4
+#$ -j y
+#$ -o logs/panel_export_$JOB_ID.log
+
+set -euo pipefail
+
+module load miniconda
+conda activate /restricted/projectnb/crem-bioinfo/tools/condaenv/envs/cellfidelity
+
+MANIFEST=${MANIFEST:?set MANIFEST to a file of "<name> <rds path>" lines}
+OUT=${OUT:?set OUT to the directory that will hold one export folder per name}
+POP_COL=${POP_COL:-orig.ident}
+ASSAY=${ASSAY:-RNA}
+mkdir -p logs "$OUT"
+
+echo "--- resolved parameters ---"
+for v in MANIFEST OUT POP_COL ASSAY; do printf '  %-10s %s\n' "$v" "${!v}"; done
+echo "host   : $(hostname)"
+echo "commit : $(git rev-parse --short HEAD 2>/dev/null || echo 'not a git checkout')"
+echo
+
+python scripts/check_clean_tree.py scripts/run_panel_export.qsub scripts/seurat_to_export.py src
+
+fail=0
+while read -r name rds _; do
+  [ -z "${name:-}" ] && continue
+  case "$name" in \#*) continue ;; esac
+  if [ ! -s "$rds" ]; then echo "!! $name: $rds not found"; fail=1; continue; fi
+  if [ -s "$OUT/$name/metadata.csv" ]; then echo "== $name: already exported, kept"; continue; fi
+  echo "== $name  <-  $rds"
+  rm -rf "$OUT/$name.part"
+  python scripts/seurat_to_export.py --rds "$rds" --outdir "$OUT/$name.part" \
+      --assay "$ASSAY" --population "$POP_COL" --keep-cols "$POP_COL" \
+    && mv "$OUT/$name.part" "$OUT/$name" \
+    || { echo "!! $name: export failed"; fail=1; }
+  [ -s "$OUT/$name/metadata.csv" ] && \
+    python - "$OUT/$name/metadata.csv" <<'PY'
+import sys, pandas as pd
+m = pd.read_csv(sys.argv[1])
+print("   populations:", dict(m["population"].value_counts()))
+PY
+done < "$MANIFEST"
+
+[ "$fail" -eq 0 ] && echo && echo "all exports are in $OUT" || { echo; echo "SOME EXPORTS FAILED - read above"; exit 1; }

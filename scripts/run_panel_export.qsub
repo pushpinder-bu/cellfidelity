@@ -13,6 +13,14 @@
 # as `population`. Nothing is filtered here: which arms count as baseline is
 # decided in writing before scoring, not by what gets exported.
 # An export that already exists is kept; delete its folder to rebuild it.
+#
+# Each object is decompressed into $OUT/_rds_tmp under a name built from its
+# full path, and that copy is deleted as soon as the object is exported. The
+# first version of this job cached by file name in the home directory: twelve
+# objects called sc.Rds all came out as the first one, and the thirteenth
+# filled the home quota. The last step now checks across exports that no two
+# hold the same cells, and, when SURVEY names a survey_seurat.py log, that
+# each has the cell count the survey read from the same file.
 
 #$ -P crem-bioinfo
 #$ -N panel_export
@@ -33,15 +41,17 @@ MANIFEST=${MANIFEST:?set MANIFEST to a file of "<name> <rds path>" lines}
 OUT=${OUT:?set OUT to the directory that will hold one export folder per name}
 POP_COL=${POP_COL:-orig.ident}
 ASSAY=${ASSAY:-RNA}
+SURVEY=${SURVEY:-}
 mkdir -p logs "$OUT"
 
 echo "--- resolved parameters ---"
-for v in MANIFEST OUT POP_COL ASSAY; do printf '  %-10s %s\n' "$v" "${!v}"; done
+for v in MANIFEST OUT POP_COL ASSAY SURVEY; do printf '  %-10s %s\n' "$v" "${!v}"; done
 echo "host   : $(hostname)"
 echo "commit : $(git rev-parse --short HEAD 2>/dev/null || echo 'not a git checkout')"
 echo
 
-python scripts/check_clean_tree.py scripts/run_panel_export.qsub scripts/seurat_to_export.py src
+python scripts/check_clean_tree.py scripts/run_panel_export.qsub scripts/seurat_to_export.py \
+    scripts/seurat_centroids.py scripts/check_exports_distinct.py src
 
 fail=0
 while read -r name rds _; do
@@ -53,6 +63,7 @@ while read -r name rds _; do
   rm -rf "$OUT/$name.part"
   python scripts/seurat_to_export.py --rds "$rds" --outdir "$OUT/$name.part" \
       --assay "$ASSAY" --population "$POP_COL" --keep-cols "$POP_COL" \
+      --tmpdir "$OUT/_rds_tmp" \
     && mv "$OUT/$name.part" "$OUT/$name" \
     || { echo "!! $name: export failed"; fail=1; }
   [ -s "$OUT/$name/metadata.csv" ] && \
@@ -62,5 +73,16 @@ m = pd.read_csv(sys.argv[1])
 print("   populations:", dict(m["population"].value_counts()))
 PY
 done < "$MANIFEST"
+rm -rf "$OUT/_rds_tmp"
 
-[ "$fail" -eq 0 ] && echo && echo "all exports are in $OUT" || { echo; echo "SOME EXPORTS FAILED - read above"; exit 1; }
+echo
+echo "--- are these different datasets? ---"
+exports=()
+for d in "$OUT"/*/; do [ -s "$d/barcodes.tsv" ] && exports+=("${d%/}"); done
+if [ "${#exports[@]}" -eq 0 ]; then
+  echo "!! nothing was exported"; fail=1
+else
+  python scripts/check_exports_distinct.py "${exports[@]}" ${SURVEY:+--expect "$SURVEY"} || fail=1
+fi
+
+[ "$fail" -eq 0 ] && echo && echo "all exports are in $OUT" || { echo; echo "SOME EXPORTS FAILED OR ARE NOT TRUSTWORTHY - read above"; exit 1; }

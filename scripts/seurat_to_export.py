@@ -43,8 +43,10 @@ for elsewhere in this project:
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import sys
+from datetime import datetime
 from pathlib import Path
 
 import numpy as np
@@ -54,7 +56,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import rds_walk as rw  # noqa: E402
 from extract_seurat_metadata import metadata_frame  # noqa: E402
 from survey_seurat import names_of, slots_of  # noqa: E402
-from seurat_centroids import REFUSED, decompress, slice_of, vector  # noqa: E402
+from seurat_centroids import REFUSED, decompress, default_tmpdir, slice_of, vector  # noqa: E402
 
 
 # Refused by name at export. Anchored where it matters so that, say, a gene
@@ -86,7 +88,11 @@ def main() -> int:
                     help="metadata column(s), joined with '+', copied to a "
                          "`population` column for --genotype-col population")
     ap.add_argument("--block", type=int, default=20000, help="cells per streamed block")
-    ap.add_argument("--tmpdir", default=None)
+    ap.add_argument("--tmpdir", default=None,
+                    help="where the decompressed copy goes (default: _rds_tmp beside "
+                         "--outdir; never the home directory)")
+    ap.add_argument("--keep-tmp", action="store_true",
+                    help="leave the decompressed copy in place for a second run")
     args = ap.parse_args()
 
     import scipy.sparse as sp
@@ -95,7 +101,7 @@ def main() -> int:
         raise SystemExit(f"{args.assay} holds corrected counts, not raw ones. Use --assay RNA.")
 
     src = Path(args.rds)
-    tmpdir = Path(args.tmpdir) if args.tmpdir else Path.home() / "rds_tmp"
+    tmpdir = Path(args.tmpdir) if args.tmpdir else default_tmpdir(args.outdir)
     plain, made = decompress(src, tmpdir)
     try:
         slots = slots_of(plain)
@@ -239,11 +245,20 @@ def main() -> int:
             print(f"  population: {meta['population'].nunique()} values -> "
                   f"{sorted(meta['population'].unique())[:8]}")
         meta.to_csv(out / "metadata.csv", index=False)
+        # Which file these cells came from, written beside them. An export
+        # folder is otherwise only as trustworthy as the name someone gave it.
+        st = src.stat()
+        (out / "source.json").write_text(json.dumps({
+            "rds": str(src.resolve()), "bytes": st.st_size,
+            "modified": datetime.fromtimestamp(st.st_mtime).isoformat(timespec="seconds"),
+            "assay": args.assay, "n_cells": int(M.shape[0]), "n_genes": int(M.shape[1]),
+            "total_counts": int(M.sum()),
+        }, indent=2) + "\n")
         print(f"  wrote {out}/counts.npz  ({M.shape[0]:,} cells x {M.shape[1]:,} genes), "
               f"{len(meta.columns)} metadata columns")
     finally:
-        if made and not getattr(args, "keep_tmp", False):
-            pass   # the decompressed copy is reused across objects; leave it
+        if made and not args.keep_tmp and plain.exists():
+            plain.unlink()
     return 0
 
 

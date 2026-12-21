@@ -37,6 +37,7 @@ from __future__ import annotations
 import argparse
 import bz2
 import gzip
+import hashlib
 import lzma
 import shutil
 import sys
@@ -53,6 +54,27 @@ from survey_seurat import names_of, slots_of  # noqa: E402
 REFUSED = {"SCT", "integrated", "INTEGRATED"}
 
 
+def cache_name(src: Path) -> str:
+    """File name for the decompressed copy of `src`.
+
+    Built from the full path, size and modification time -- not from the file
+    name. Nearly every object in this lab is called `sc.Rds`, and the first
+    version of this cache was keyed on the name alone: a twelve-object export
+    wrote the first object's cells twelve times under twelve names, and every
+    integrity check passed, because the counts and the metadata they were
+    checked against came out of the same wrong file.
+    """
+    st = src.stat()
+    key = f"{src.resolve()}|{st.st_size}|{st.st_mtime_ns}"
+    return f"{src.stem}.{hashlib.sha1(key.encode()).hexdigest()[:12]}.plain.rds"
+
+
+def default_tmpdir(outdir) -> Path:
+    """Beside the output, never in $HOME: a decompressed object is several
+    gigabytes and a home quota is not."""
+    return Path(outdir).resolve().parent / "_rds_tmp"
+
+
 def decompress(src: Path, tmpdir: Path) -> tuple[Path, bool]:
     head = src.open("rb").read(6)
     op = (gzip.open if head.startswith(b"\x1f\x8b") else
@@ -61,11 +83,19 @@ def decompress(src: Path, tmpdir: Path) -> tuple[Path, bool]:
     if op is None:
         return src, False
     tmpdir.mkdir(parents=True, exist_ok=True)
-    dst = tmpdir / (src.stem + ".plain.rds")
+    dst = tmpdir / cache_name(src)
     if not dst.exists():
+        # Written under another name and renamed when complete, so a copy cut
+        # short (a full disk, a killed job) is never mistaken for a whole one.
+        part = dst.with_name(dst.name + ".part")
         print(f"  decompressing to {dst} ...", flush=True)
-        with op(src, "rb") as fi, dst.open("wb") as fo:
-            shutil.copyfileobj(fi, fo, length=1 << 24)
+        try:
+            with op(src, "rb") as fi, part.open("wb") as fo:
+                shutil.copyfileobj(fi, fo, length=1 << 24)
+            part.replace(dst)
+        except BaseException:
+            part.unlink(missing_ok=True)
+            raise
     return dst, True
 
 
@@ -112,7 +142,7 @@ def main() -> int:
         raise SystemExit(f"{args.assay} holds corrected counts, not raw ones. Use --assay RNA.")
 
     src = Path(args.rds)
-    tmpdir = Path(args.tmpdir) if args.tmpdir else Path.home() / "rds_tmp"
+    tmpdir = Path(args.tmpdir) if args.tmpdir else default_tmpdir(args.outdir)
     plain, made = decompress(src, tmpdir)
     try:
         slots = slots_of(plain)

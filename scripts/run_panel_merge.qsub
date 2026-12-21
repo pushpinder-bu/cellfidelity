@@ -1,0 +1,45 @@
+#!/bin/bash -l
+# Step 1 of the panel run: merge every export in the manifest by ONE gene rule,
+# then cut the merged export into batches that fit in memory.
+#
+#   MODE=ann H5AD=<reference.h5ad> PANEL=results/private/iat2_panel/score_manifest.tsv \
+#     qsub -N pm_ann scripts/run_panel_merge.qsub
+#
+# MODE=ann        annotation-aware gene space (the primary analysis)
+# MODE=intersect  genes every object happens to carry (the sensitivity analysis)
+# Step 2 is scripts/run_fidelity_panel.qsub, submitted with -hold_jid on this job.
+
+#$ -P crem-bioinfo
+#$ -N panel_merge
+#$ -cwd
+#$ -V
+#$ -l h_rt=4:00:00
+#$ -l mem_per_core=16G
+#$ -pe omp 4
+#$ -j y
+#$ -o logs/panel_merge_$JOB_ID.log
+
+set -euo pipefail
+module load miniconda
+conda activate /restricted/projectnb/crem-bioinfo/tools/condaenv/envs/cellfidelity
+
+MODE=${MODE:?set MODE to ann or intersect}
+PANEL=${PANEL:?set PANEL to the panel manifest}
+MERGED=${MERGED:-data/merged_panel_$MODE}
+MAX_CELLS=${MAX_CELLS:-30000}
+export PANEL H5AD=${H5AD:-}
+mkdir -p logs "$(dirname "$MERGED")"
+
+echo "--- resolved parameters ---"
+for v in MODE PANEL H5AD MERGED MAX_CELLS; do printf '  %-10s %s\n' "$v" "${!v}"; done
+echo "host   : $(hostname)"
+echo "commit : $(git rev-parse --short HEAD 2>/dev/null || echo 'not a git checkout')"
+echo
+python scripts/check_clean_tree.py scripts/run_panel_merge.qsub scripts/panel_merge.sh \
+    scripts/merge_exports.py scripts/split_export.py src
+
+rm -rf "$MERGED.part"
+bash scripts/panel_merge.sh "$MODE" "$MERGED.part"
+rm -rf "$MERGED"; mv "$MERGED.part" "$MERGED"      # never leave a half-written merge in place
+python scripts/split_export.py --export "$MERGED" --max-cells "$MAX_CELLS"
+echo "merged: $MERGED"

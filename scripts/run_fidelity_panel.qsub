@@ -1,0 +1,80 @@
+#!/bin/bash -l
+# Step 2 of the panel run: score one batch of the merged panel. An array job,
+# one task per batch; a task with no batch folder exits at once.
+#
+#   MODE=ann H5AD=<reference.h5ad> \
+#     qsub -N fp_ann -hold_jid pm_ann -t 1-12 scripts/run_fidelity_panel.qsub
+#
+# Every batch has the merged export's gene list, the same pinned depth and the
+# same reference draw, so the reference side of each task is the same
+# computation. That is the condition for quoting batches together, and it is
+# checked afterwards: the held-out control rows of all batches must agree.
+# DOWNSAMPLE is therefore a number here and never `auto`, which would let each
+# batch choose its own depth.
+
+#$ -P crem-bioinfo
+#$ -N fidelity_panel
+#$ -cwd
+#$ -V
+#$ -l h_rt=12:00:00
+#$ -l mem_per_core=16G
+#$ -pe omp 8
+#$ -j y
+#$ -o logs/fidelity_panel_$JOB_ID.$TASK_ID.log
+
+set -euo pipefail
+module load miniconda
+conda activate /restricted/projectnb/crem-bioinfo/tools/condaenv/envs/cellfidelity
+
+H5AD=${H5AD:?set H5AD to the reference .h5ad path}
+MODE=${MODE:?set MODE to ann or intersect}
+MERGED=${MERGED:-data/merged_panel_$MODE}
+DOWNSAMPLE=${DOWNSAMPLE:-3230}
+LINEAGE=${LINEAGE:-AT2}
+B=$(printf 'batch_%02d' "${SGE_TASK_ID:?submit with -t 1-N}")
+TAG=${TAG:-panel_${MODE}}_$B
+OUTDIR=${OUTDIR:-results/private/fidelity_panel_$MODE}/$B
+
+if [ "$DOWNSAMPLE" = auto ]; then
+  echo "DOWNSAMPLE=auto would give every batch its own depth. Give a number."; exit 1
+fi
+if [ ! -s "$MERGED/batches/$B/counts.npz" ]; then
+  echo "no $B under $MERGED/batches - nothing to do for this task"; exit 0
+fi
+
+export OMP_NUM_THREADS=${NSLOTS:-8}
+export OPENBLAS_NUM_THREADS=$OMP_NUM_THREADS
+export MKL_NUM_THREADS=$OMP_NUM_THREADS
+mkdir -p logs "$OUTDIR"
+
+echo "--- resolved parameters ---"
+for v in H5AD MODE MERGED B TAG OUTDIR LINEAGE DOWNSAMPLE; do printf '  %-12s %s\n' "$v" "${!v}"; done
+echo "host   : $(hostname)"
+echo "commit : $(git rev-parse --short HEAD 2>/dev/null || echo 'not a git checkout')"
+echo
+python scripts/check_clean_tree.py scripts/run_fidelity_panel.qsub analysis src
+
+python analysis/06_composition.py \
+  --h5ad "$H5AD" \
+  --engineered "$MERGED/batches/$B" \
+  --lineage "$LINEAGE" \
+  --genotype-col population \
+  --timepoint-col "${TIMEPOINT_COL-}" \
+  --max-per-study-target "${MAX_TARGET:-800}" \
+  --max-per-study-other  "${MAX_OTHER:-800}" \
+  --exclude-types ${EXCLUDE_TYPES:-Rare None} \
+  --n-eval "${N_EVAL:-800}" \
+  --n-null "${N_NULL:-800}" \
+  --embedder "${EMBEDDER:-hvgpca}" \
+  --downsample "$DOWNSAMPLE" \
+  --cell-calls \
+  --tag "$TAG" \
+  --outdir "$OUTDIR"
+
+python analysis/09_identity_map.py \
+  --cells "$OUTDIR/composition_${TAG}_cells.csv" \
+  --containment "${CONTAINMENT:-0.95}" \
+  --tag "$TAG" --outdir "$OUTDIR"
+
+echo
+echo "report: $OUTDIR/composition_$TAG.md"

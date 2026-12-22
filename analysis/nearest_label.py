@@ -181,7 +181,9 @@ def main() -> int:
     # ---- query populations --------------------------------------------------
     pop = meta[args.population_col].astype(str).to_numpy()
     M = sp.csr_matrix(M)
-    packs = {}
+    packs, ids = {}, {}
+    cell_ids = (meta["cell_id"].astype(str).to_numpy() if "cell_id" in meta.columns
+                else np.asarray(meta.index).astype(str))
     for p in pd.unique(pop):
         idx = np.flatnonzero(pop == p)
         if len(idx) < 50:
@@ -190,6 +192,7 @@ def main() -> int:
         rng = np.random.default_rng([args.seed, stable_seed(p)])
         idx = np.sort(rng.choice(idx, min(args.n_eval, len(idx)), replace=False))
         packs[p] = np.asarray(M[idx][:, ei].todense(), dtype=np.float64)
+        ids[p] = cell_ids[idx]
     del M
     meds = {"reference": float(np.median(R.sum(axis=1))), **{p: float(np.median(v.sum(axis=1))) for p, v in packs.items()}}
     depth = min(args.downsample, *meds.values())
@@ -228,9 +231,19 @@ def main() -> int:
     # ---- 2. the query -------------------------------------------------------
     E = mk().fit(R)
     emb_ref = E.transform(R)
-    out = []
+    out, per_cell = [], []
     for p, Q in packs.items():
         V, dd = vote(emb_ref, ref_lab, labels, E.transform(Q), args.k)
+        # One row per scored cell, so a vote can be split afterwards by anything
+        # known about the cell. Needed at once: the fetal stage call tracked the
+        # share of cycling cells across cultures (Spearman -0.76), and only a
+        # within-culture split can say whether it reads stage or cell cycle.
+        pc = pd.DataFrame(np.round(V, 4), columns=[f"vote:{l}" for l in labels])
+        pc.insert(0, "dist_ratio", np.round(dd / d_ref, 4))
+        pc.insert(0, "called", np.asarray(labels)[V.argmax(axis=1)])
+        pc.insert(0, "population", p)
+        pc.insert(0, "cell_id", ids[p])
+        per_cell.append(pc)
         hard = pd.Series(np.asarray(labels)[V.argmax(axis=1)]).value_counts(normalize=True)
         row = {"population": p, "n_cells": len(Q), "dist_ratio": float(np.median(dd) / d_ref),
                "top_label": labels[int(V.mean(axis=0).argmax())]}
@@ -241,6 +254,8 @@ def main() -> int:
 
     outdir = Path(args.outdir); outdir.mkdir(parents=True, exist_ok=True)
     T.to_csv(outdir / f"nearest_label_{args.tag}.csv")
+    pd.concat(per_cell, ignore_index=True).to_csv(
+        outdir / f"nearest_label_{args.tag}_cells.csv.gz", index=False)
     check.to_csv(outdir / f"nearest_label_{args.tag}_reference_check.csv")
     conf.to_csv(outdir / f"nearest_label_{args.tag}_reference_confusion.csv")
     try:

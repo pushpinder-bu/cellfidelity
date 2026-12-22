@@ -1,0 +1,54 @@
+#!/bin/bash -l
+# Nearest reference labels for every population of a merged export.
+# Label transfer, NOT a fidelity score -- read analysis/nearest_label.py first.
+#
+#   H5AD=reference_data/fetal_lung_he2022/ref_fetal.h5ad qsub scripts/run_nearest_label.qsub
+#
+# Defaults are for the He 2022 fetal lung atlas against the merged iAT2 panel.
+# The merged export must carry gene_universe.tsv (merge_exports --annotations)
+# for genes to be matched by Ensembl id; otherwise they are matched by symbol.
+
+#$ -P crem-bioinfo
+#$ -N nearest_label
+#$ -cwd
+#$ -V
+#$ -l h_rt=6:00:00
+#$ -l mem_per_core=16G
+#$ -pe omp 4
+#$ -j y
+#$ -o logs/nearest_label_$JOB_ID.log
+
+set -euo pipefail
+module load miniconda
+conda activate /restricted/projectnb/crem-bioinfo/tools/condaenv/envs/cellfidelity
+
+H5AD=${H5AD:?set H5AD to the reference .h5ad}
+ENG=${ENG:-data/merged_panel_ann}
+TYPE_COL=${TYPE_COL:-new_celltype}
+BROAD_COL=${BROAD_COL-broad_celltype}
+STUDY_COL=${STUDY_COL:-donor}
+FOCUS=${FOCUS-tip|stalk|AT2|AT1}
+REF_ID_COL=${REF_ID_COL-gene_ids}
+DOWNSAMPLE=${DOWNSAMPLE:-3000}
+TAG=${TAG:-fetal}
+OUTDIR=${OUTDIR:-results/private/nearest_label_$TAG}
+
+export OMP_NUM_THREADS=${NSLOTS:-4}
+export OPENBLAS_NUM_THREADS=$OMP_NUM_THREADS
+export MKL_NUM_THREADS=$OMP_NUM_THREADS
+mkdir -p logs "$OUTDIR"
+
+echo "--- resolved parameters ---"
+for v in H5AD ENG TYPE_COL BROAD_COL STUDY_COL FOCUS REF_ID_COL DOWNSAMPLE TAG OUTDIR; do printf '  %-11s %s\n' "$v" "${!v}"; done
+echo "host   : $(hostname)"
+echo "commit : $(git rev-parse --short HEAD 2>/dev/null || echo 'not a git checkout')"
+echo
+python scripts/check_clean_tree.py scripts/run_nearest_label.qsub analysis src
+
+python analysis/nearest_label.py \
+  --h5ad "$H5AD" --engineered "$ENG" \
+  --cell-type-col "$TYPE_COL" --study-col "$STUDY_COL" \
+  ${BROAD_COL:+--broad-col "$BROAD_COL"} ${FOCUS:+--focus "$FOCUS"} ${REF_ID_COL:+--ref-id-col "$REF_ID_COL"} \
+  --per-donor "${PER_DONOR:-200}" --per-label "${PER_LABEL:-600}" \
+  --n-eval "${N_EVAL:-800}" --downsample "$DOWNSAMPLE" --k "${K:-25}" \
+  --tag "$TAG" --outdir "$OUTDIR"

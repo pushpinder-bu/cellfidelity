@@ -11,6 +11,9 @@
 # checked afterwards: the held-out control rows of all batches must agree.
 # DOWNSAMPLE is therefore a number here and never `auto`, which would let each
 # batch choose its own depth.
+#
+# Another reference (the fetal lung atlas, say): give its label and donor
+# columns as TYPE_COL and STUDY_COL, and a MERGED that was merged against it.
 
 #$ -P crem-bioinfo
 #$ -N fidelity_panel
@@ -48,7 +51,7 @@ export MKL_NUM_THREADS=$OMP_NUM_THREADS
 mkdir -p logs "$OUTDIR"
 
 echo "--- resolved parameters ---"
-for v in H5AD MODE MERGED B TAG OUTDIR LINEAGE DOWNSAMPLE; do printf '  %-12s %s\n' "$v" "${!v}"; done
+for v in H5AD MODE MERGED B TAG OUTDIR LINEAGE DOWNSAMPLE TYPE_COL STUDY_COL; do printf '  %-12s %s\n' "$v" "${!v-<unset, using the script default>}"; done
 echo "host   : $(hostname)"
 echo "commit : $(git rev-parse --short HEAD 2>/dev/null || echo 'not a git checkout')"
 echo
@@ -58,6 +61,7 @@ python analysis/06_composition.py \
   --h5ad "$H5AD" \
   --engineered "$MERGED/batches/$B" \
   --lineage "$LINEAGE" \
+  ${TYPE_COL:+--cell-type-col "$TYPE_COL"} ${STUDY_COL:+--study-col "$STUDY_COL"} \
   --genotype-col population \
   --timepoint-col "${TIMEPOINT_COL-}" \
   --max-per-study-target "${MAX_TARGET:-800}" \

@@ -55,6 +55,14 @@ def main() -> int:
     ap.add_argument("--id-col", default=None, help="var column of Ensembl ids (default: the var index)")
     ap.add_argument("--universe", help="gene_universe.tsv of the merged panel")
     ap.add_argument("--out")
+    ap.add_argument("--min-carried", type=float, default=0.90,
+                    help="refuse if the file carries less than this share of the universe's genes. "
+                         "Lower it only for a file known to be gene-filtered by its authors, and "
+                         "then check the genes it lacks with --compare-zero-fill")
+    ap.add_argument("--compare-zero-fill", default=None, metavar="BATCH_DIR",
+                    help="another batch on the same universe that DOES carry the genes this file "
+                         "lacks: report what share of that batch's counts sits on them. Small means "
+                         "the missing genes were dropped for being near zero, and zero is right")
     ap.add_argument("--max-cells", type=int, default=2000, help="per population")
     ap.add_argument("--min-cells", type=int, default=50)
     ap.add_argument("--seed", type=int, default=0)
@@ -129,9 +137,10 @@ def main() -> int:
     kept = float(W.sum()) / max(float(X.sum()), 1.0)
     print(f"\ngenes: file {len(ids):,}; panel universe {len(U):,}; carried {int(have.sum()):,}; "
           f"written as zero {int((~have).sum()):,}; {kept:.1%} of the file's counts are on universe genes")
-    if have.mean() < 0.9:
-        raise SystemExit("fewer than 90% of the universe's genes are in this file: wrong id column, "
-                         "or a different annotation. Not written.")
+    if have.mean() < args.min_carried:
+        raise SystemExit(f"only {have.mean():.1%} of the universe's genes are in this file, below "
+                         f"--min-carried {args.min_carried:.0%}: a wrong id column, a different "
+                         "annotation, or a file its authors filtered by expression. Not written.")
 
     out = Path(args.out); out.mkdir(parents=True, exist_ok=True)
     cells = np.array([f"{args.name}:{c}" for c in sub.obs_names.astype(str)])
@@ -148,6 +157,21 @@ def main() -> int:
     print(f"\n{W.shape[0]:,} cells x {W.shape[1]:,} genes -> {out}")
     print(rep.to_string())
     print(f"\nlowest population median: {rep.median_UMI.min():,.0f} UMI. The panel's depth pin must not be above it.")
+    if args.compare_zero_fill:
+        other = Path(args.compare_zero_fill)
+        ou = pd.read_csv(other / "gene_universe.tsv", sep="\t")
+        if list(ou["id"]) != list(U["id"]):
+            raise SystemExit(f"{other} is not on the same gene universe")
+        lack = ~have & ou["carried_here"].to_numpy()
+        Mo = sp.load_npz(other / "counts.npz").tocsr()
+        po = pd.read_csv(other / "metadata.csv")["population"].astype(str).to_numpy()
+        on = np.asarray(Mo[:, np.flatnonzero(lack)].sum(axis=1)).ravel(); tot = np.asarray(Mo.sum(axis=1)).ravel()
+        share = pd.Series(on, index=po).groupby(level=0).sum() / pd.Series(tot, index=po).groupby(level=0).sum()
+        print(f"\nzero-fill check against {other}: {int(lack.sum()):,} genes are zero here and carried there.")
+        print("share of THAT batch's counts on those genes, by population (%):")
+        print((100 * share).round(2).to_string())
+        print(f"overall {100 * on.sum() / max(tot.sum(), 1):.2f}%. Under 1%: the genes this file lacks are "
+              "near zero where they were measured, and writing them as zero is sound.")
     return 0
 
 

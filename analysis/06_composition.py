@@ -171,7 +171,8 @@ def write_report(outdir, tag, df, paired, meta):
          # Written on its own line so it survives being quoted out of context.
          (f"_Built from `{meta.get('h5ad','?')}` "
           f"(`{meta.get('cell_type_col','?')}` / `{meta.get('study_col','?')}`, "
-          f"lineage `{meta.get('lineage','?')}`, caps {meta.get('caps','?')}) "
+          f"lineage `{meta.get('lineage','?')}`, caps {meta.get('caps','?')}, "
+          f"seed {meta.get('seed', 0)}) "
           f"and `{meta.get('engineered','?')}`"
           + (f", commit `{meta['commit']}`" if meta.get("commit") else "")
           + "_\n"),
@@ -358,11 +359,20 @@ def main() -> int:
                     help="plurality: target is the most common neighbour label. "
                          "majority needs --vote-threshold of k neighbours, which "
                          "is far too strict with 20+ reference types.")
+    ap.add_argument("--seed", type=int, default=0,
+                    help="Seed for every random draw of the run: which cells a "
+                         "capped reference study contributes, the depth thinning, "
+                         "and the fold, null and evaluation subsamples. 0 (the "
+                         "default) reproduces runs made before this option "
+                         "existed. Runs with different seeds are seed replicates: "
+                         "their spread is the run-to-run noise of a score. Give "
+                         "every batch of one panel the same seed.")
     ap.add_argument("--tag", default="composition")
     ap.add_argument("--outdir", default=None)
     ap.add_argument("--check-only", action="store_true",
                     help="stop after loading and harmonisation")
     args = ap.parse_args()
+    print(f"seed: {args.seed}")
     check_caps(args.max_per_study_target,
                args.max_per_study_other,
                args.allow_unequal_caps)
@@ -375,7 +385,8 @@ def main() -> int:
         LINEAGE_PATTERNS[args.lineage],
         args.max_per_study_target, args.max_per_study_other,
         args.min_cells_per_type, args.min_studies_per_type,
-        args.exclude_types, allow_unequal_caps=args.allow_unequal_caps)
+        args.exclude_types, allow_unequal_caps=args.allow_unequal_caps,
+        random_state=args.seed)
     print(f"reference: {ref_M.shape[0]:,} cells x {ref_M.shape[1]:,} genes, "
           f"{len(np.unique(ref_study))} studies, "
           f"{len(np.unique(ref_label))} types")
@@ -427,7 +438,8 @@ def main() -> int:
     if args.downsample is not None:
         tgt = None if args.downsample == "auto" else float(args.downsample)
         pack = {"reference": ref_dense, **line_data}
-        pack, used = downsample_to_common_depth(pack, target=tgt)
+        pack, used = downsample_to_common_depth(pack, target=tgt,
+                                                random_state=args.seed)
         ref_dense = pack.pop("reference")
         line_data = pack
         args.downsample = f"{used:.0f}"
@@ -445,7 +457,7 @@ def main() -> int:
         vote_threshold=args.vote_threshold, vote_rule=args.vote_rule,
         n_null=args.n_null, min_on_target=args.min_on_target,
         min_target_per_study=args.min_target_per_study, return_folds=True,
-        return_cells=args.cell_calls)
+        return_cells=args.cell_calls, random_state=args.seed)
     df, folds = res[0], res[1]
     cells = res[2] if args.cell_calls else None
     print("\n" + df.to_string(index=False))
@@ -534,6 +546,7 @@ def main() -> int:
                   "study_col": args.study_col,
                   "lineage": args.lineage,
                   "caps": f"{args.max_per_study_target}/{args.max_per_study_other}",
+                  "seed": args.seed,
                   "commit": _git_commit(),
                   "cells_path": (f"composition_{args.tag}_cells.csv"
                                  if cells is not None else None)})

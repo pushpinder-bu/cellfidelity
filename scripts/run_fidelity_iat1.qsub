@@ -45,6 +45,11 @@ EXPORTS=${EXPORTS:?set EXPORTS to the directory holding the five iat1_* exports}
 TAG=${TAG:-iat1}
 MERGED=${MERGED:-data/merged_iat1}
 OUTDIR=${OUTDIR:-results/private/fidelity_$TAG}
+# Seed replicates: SEED=<n> repeats the scoring with another random draw.
+# The merged export is reused; a seed other than 0 always writes to its
+# own folder and tag, so it cannot overwrite the seed-0 results.
+SEED=${SEED:-0}
+if [ "$SEED" != 0 ]; then TAG="${TAG}_seed$SEED"; OUTDIR="${OUTDIR}_seed$SEED"; fi
 
 export OMP_NUM_THREADS=${NSLOTS:-4}
 export OPENBLAS_NUM_THREADS=$OMP_NUM_THREADS
@@ -52,7 +57,7 @@ export MKL_NUM_THREADS=$OMP_NUM_THREADS
 mkdir -p logs "$OUTDIR" "$(dirname "$MERGED")"
 
 echo "--- resolved parameters ---"
-for v in H5AD EXPORTS TAG MERGED OUTDIR LINEAGE DOWNSAMPLE N_NULL N_EVAL; do
+for v in H5AD EXPORTS TAG MERGED OUTDIR LINEAGE DOWNSAMPLE N_NULL N_EVAL SEED; do
   printf '  %-12s %s\n' "$v" "${!v-<unset, using the script default>}"
 done
 echo "host   : $(hostname)"
@@ -98,6 +103,7 @@ python analysis/06_composition.py \
   --n-null "${N_NULL:-800}" \
   --embedder "${EMBEDDER:-hvgpca}" \
   --downsample "${DOWNSAMPLE:-auto}" \
+  --seed "$SEED" \
   --cell-calls \
   --tag "$TAG" \
   --outdir "$OUTDIR"

@@ -186,7 +186,7 @@ def load_engineered(path: Path):
 
 
 def load_reference(h5ad, cell_type_col, study_col, max_per_study, min_per_study,
-                   patterns):
+                   patterns, random_state: int = 0):
     """One lineage from HLCA, capped per study, thin studies dropped."""
     import anndata as ad
     import scipy.sparse as sp
@@ -208,7 +208,10 @@ def load_reference(h5ad, cell_type_col, study_col, max_per_study, min_per_study,
         m = ~np.isin(studies, thin)
         idx, studies = idx[m], studies[m]
 
-    rng = np.random.default_rng(0)
+    # Which cells a capped study contributes is a random draw. The seed is a
+    # parameter so that draw can be repeated with another one (seed
+    # replicates); 0 reproduces every run made before the parameter existed.
+    rng = np.random.default_rng(random_state)
     keep = []
     for s in pd.unique(studies):
         rows = idx[studies == s]
@@ -229,7 +232,8 @@ def load_reference(h5ad, cell_type_col, study_col, max_per_study, min_per_study,
 def load_multitype_reference(h5ad, cell_type_col, study_col, target_patterns,
                              max_per_study_target=800, max_per_study_other=800,
                              min_cells_per_type=300, min_studies_per_type=3,
-                             exclude_types=(), allow_unequal_caps=False):
+                             exclude_types=(), allow_unequal_caps=False,
+                             random_state: int = 0):
     """A reference spanning every annotated primary cell type, for off-target calls.
 
     **Two caps, because two readouts use this reference.**
@@ -304,7 +308,10 @@ def load_multitype_reference(h5ad, cell_type_col, study_col, target_patterns,
         print(f"  dropping {len(dropped)} thin/narrow type(s): "
               f"{', '.join(dropped[:8])}{' ...' if len(dropped) > 8 else ''}")
 
-    rng = np.random.default_rng(0)
+    # Which cells a capped study contributes is a random draw. The seed is a
+    # parameter so that draw can be repeated with another one (seed
+    # replicates); 0 reproduces every run made before the parameter existed.
+    rng = np.random.default_rng(random_state)
     keep = []
     for t in keep_types:
         cap = max_per_study_target if t == target_label else max_per_study_other

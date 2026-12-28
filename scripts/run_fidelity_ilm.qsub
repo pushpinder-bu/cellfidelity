@@ -65,6 +65,11 @@ EXPORTS=${EXPORTS:?set EXPORTS to the directory holding ilm_* exports}
 TAG=${TAG:-ilm}
 MERGED=${MERGED:-data/merged_ilm}
 OUTDIR=${OUTDIR:-results/private/fidelity_$TAG}
+# Seed replicates: SEED=<n> repeats the scoring with another random draw.
+# The merged export is reused; a seed other than 0 always writes to its
+# own folder and tag, so it cannot overwrite the seed-0 results.
+SEED=${SEED:-0}
+if [ "$SEED" != 0 ]; then TAG="${TAG}_seed$SEED"; OUTDIR="${OUTDIR}_seed$SEED"; fi
 
 export OMP_NUM_THREADS=${NSLOTS:-4}
 export OPENBLAS_NUM_THREADS=$OMP_NUM_THREADS
@@ -72,7 +77,7 @@ export MKL_NUM_THREADS=$OMP_NUM_THREADS
 mkdir -p logs "$OUTDIR" "$(dirname "$MERGED")"
 
 echo "--- resolved parameters ---"
-for v in H5AD EXPORTS TAG MERGED OUTDIR LINEAGE TYPE_COL STUDY_COL DOWNSAMPLE; do
+for v in H5AD EXPORTS TAG MERGED OUTDIR LINEAGE TYPE_COL STUDY_COL DOWNSAMPLE SEED; do
   printf '  %-12s %s\n' "$v" "${!v-<unset, using the script default>}"
 done
 echo "host   : $(hostname)"
@@ -90,11 +95,18 @@ python scripts/check_reference_h5ad.py \
   --cell-type-col "${TYPE_COL:-auto}" \
   --study-col "${STUDY_COL:-auto}"
 
+# A seed replicate reuses the merged export of the seed-0 run: several seeds
+# are submitted at once, and each rebuilding the same folder would have them
+# write over one another. Seed 0 still rebuilds it, as before.
+if [ "$SEED" != 0 ] && [ -s "$MERGED/counts.npz" ] && [ -z "${FORCE_MERGE:-}" ]; then
+  echo "merge: reusing $MERGED for seed $SEED (set FORCE_MERGE=1 to rebuild)"
+else
 python scripts/merge_exports.py \
   --exports "$EXPORTS/ilm_engineered" "$EXPORTS/ilm_primary_fetal" \
   --names iLM pLM \
   --labels population population \
   --outdir "$MERGED"
+fi
 
 python analysis/06_composition.py \
   --h5ad "$H5AD" \
@@ -111,6 +123,7 @@ python analysis/06_composition.py \
   --n-null "${N_NULL:-800}" \
   --embedder "${EMBEDDER:-hvgpca}" \
   --downsample "${DOWNSAMPLE:-5900}" \
+  --seed "$SEED" \
   --cell-calls \
   --tag "$TAG" \
   --outdir "$OUTDIR"

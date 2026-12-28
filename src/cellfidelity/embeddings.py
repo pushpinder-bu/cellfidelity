@@ -244,7 +244,7 @@ class Precomputed:
 
 
 class SCTOPAdapter:
-    """Adapter slot for scTOP (Yang & Mehta, Development 2023).
+    """Adapter slot for scTOP (Yampolskaya et al., Development 2023).
 
     Not yet implemented. Recorded here because it is a first-class scorer in
     this repo's design, not an afterthought.

@@ -12,7 +12,7 @@
 # looking at the output: which outcome occurs decides how the paper is framed,
 # and the rules are fixed so that decision is not made after seeing numbers.
 #
-# scTOP comes from Boston University (Yang & Mehta, Development 2023). The
+# scTOP comes from Boston University (Yampolskaya et al., Development 2023). The
 # authors' own package is used, not a reimplementation -- a reviewer would
 # reasonably refuse the latter. It is GPL-3.0 and is imported ONLY here, never
 # by the cellfidelity library.

@@ -2,7 +2,7 @@
 """Does scTOP already separate engineered from primary cells, without calibration?
 
 This is the comparison the project's central claim stands or falls against.
-scTOP (Yang & Mehta, *Development* 2023, doi:10.1242/dev.201873) is the closest
+scTOP (Yampolskaya et al., *Development* 2023, doi:10.1242/dev.201873) is the closest
 published thing to what this repository scores: it projects a cell onto a basis
 of reference cell-type pseudobulk profiles and returns a per-type identity
 score. It is parameter-free, needs no training, and comes from Boston

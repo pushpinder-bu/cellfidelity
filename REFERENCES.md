@@ -264,7 +264,10 @@ not calibrated, with no recommended universal threshold.
   [10.1038/s41586-023-06139-9](https://doi.org/10.1038/s41586-023-06139-9) —
   rank-value encoding; in-silico deletion removes a gene from the rank encoding
   and measures cosine shift in the cell embedding.
-- Yang M, Mehta P. scTOP. *Development* 2023.
+- Yampolskaya M, Herriges MJ, Ikonomou L, Kotton DN, Mehta P. scTOP:
+  physics-inspired order parameters for cellular identification and
+  visualization. *Development* 150(21):dev201873, 2023.
+  doi:10.1242/dev.201873.
   [10.1242/dev.201873](https://doi.org/10.1242/dev.201873) — parameter-free
   projection onto a reference basis. Souza & Mehta (Boston University),
   [arXiv:2602.16696](https://arxiv.org/abs/2602.16696), report it outperforming

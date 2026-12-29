@@ -374,12 +374,27 @@ def main() -> int:
                          "existed. Runs with different seeds are seed replicates: "
                          "their spread is the run-to-run noise of a score. Give "
                          "every batch of one panel the same seed.")
+    for _opt, _what in (("--seed-reference", "which cells a capped reference study contributes"),
+                        ("--seed-thin-reference", "the depth thinning of the reference"),
+                        ("--seed-thin-query", "the depth thinning of the query populations")):
+        ap.add_argument(_opt, type=int, default=None,
+                        help=f"Seed for {_what} only; default: --seed. For finding "
+                             "out WHICH draw moves a score: change one of these and "
+                             "leave --seed, and with it the folds and the evaluation "
+                             "subsamples, where it was.")
     ap.add_argument("--tag", default="composition")
     ap.add_argument("--outdir", default=None)
     ap.add_argument("--check-only", action="store_true",
                     help="stop after loading and harmonisation")
     args = ap.parse_args()
-    print(f"seed: {args.seed}")
+    seed_ref = args.seed if args.seed_reference is None else args.seed_reference
+    seed_thin_ref = args.seed if args.seed_thin_reference is None else args.seed_thin_reference
+    seed_thin_query = args.seed if args.seed_thin_query is None else args.seed_thin_query
+    seed_note = str(args.seed)
+    if (seed_ref, seed_thin_ref, seed_thin_query) != (args.seed,) * 3:
+        seed_note += (f" [reference draw {seed_ref}, reference thinning {seed_thin_ref}, "
+                      f"query thinning {seed_thin_query}]")
+    print(f"seed: {seed_note}")
     check_caps(args.max_per_study_target,
                args.max_per_study_other,
                args.allow_unequal_caps)
@@ -393,7 +408,7 @@ def main() -> int:
         args.max_per_study_target, args.max_per_study_other,
         args.min_cells_per_type, args.min_studies_per_type,
         args.exclude_types, allow_unequal_caps=args.allow_unequal_caps,
-        random_state=args.seed)
+        random_state=seed_ref)
     print(f"reference: {ref_M.shape[0]:,} cells x {ref_M.shape[1]:,} genes, "
           f"{len(np.unique(ref_study))} studies, "
           f"{len(np.unique(ref_label))} types")
@@ -444,11 +459,25 @@ def main() -> int:
     ref_dense = np.asarray(ref_M.todense(), dtype=np.float64)
     if args.downsample is not None:
         tgt = None if args.downsample == "auto" else float(args.downsample)
-        pack = {"reference": ref_dense, **line_data}
-        pack, used = downsample_to_common_depth(pack, target=tgt,
-                                                random_state=args.seed)
-        ref_dense = pack.pop("reference")
-        line_data = pack
+        if seed_thin_ref == seed_thin_query:
+            pack = {"reference": ref_dense, **line_data}
+            pack, used = downsample_to_common_depth(pack, target=tgt,
+                                                    random_state=seed_thin_ref)
+            ref_dense = pack.pop("reference")
+            line_data = pack
+        else:
+            # Each cell is thinned on its own to the target, and each matrix has
+            # its own stream seeded by its name, so thinning the reference and
+            # the queries in two calls with one target is the same computation
+            # as one call -- except that the two seeds can now differ.
+            if tgt is None:
+                tgt = min(float(np.median(np.asarray(M).sum(axis=1)))
+                          for M in [ref_dense, *line_data.values()])
+            ref_pack, used = downsample_to_common_depth(
+                {"reference": ref_dense}, target=tgt, random_state=seed_thin_ref)
+            ref_dense = ref_pack["reference"]
+            line_data, _ = downsample_to_common_depth(
+                line_data, target=tgt, random_state=seed_thin_query)
         args.downsample = f"{used:.0f}"
     if args.embedder == "rank":
         mk = lambda: RankPCA(n_components=args.pca_components,  # noqa: E731
@@ -554,7 +583,7 @@ def main() -> int:
                   "study_col": args.study_col,
                   "lineage": args.lineage,
                   "caps": f"{args.max_per_study_target}/{args.max_per_study_other}",
-                  "seed": args.seed,
+                  "seed": seed_note,
                   "folds": args.folds,
                   "commit": _git_commit(),
                   "cells_path": (f"composition_{args.tag}_cells.csv"

@@ -28,6 +28,13 @@
 #   MODE=ann H5AD=<reference.h5ad> FOLDS=all-pairs \
 #     qsub -N fp_ann_ap -t 1-5 scripts/run_fidelity_panel.qsub
 #
+# Which draw moves a score: SEED_REF, SEED_THIN_REF or SEED_THIN_QUERY change
+# one draw only (reference cells under the cap; thinning of the reference;
+# thinning of the queries) and leave SEED, the folds and the evaluation
+# subsamples alone. Each writes to its own folder.
+#
+#   MODE=ann H5AD=<reference.h5ad> SEED_REF=1 qsub -t 1 scripts/run_fidelity_panel.qsub
+#
 # Another reference (the fetal lung atlas, say): give its label and donor
 # columns as TYPE_COL and STUDY_COL, and a MERGED that was merged against it.
 
@@ -55,6 +62,9 @@ FOLDS=${FOLDS:-random}
 SFX=""
 if [ "$FOLDS" != random ]; then SFX="_allpairs"; fi
 if [ "$SEED" != 0 ]; then SFX="${SFX}_seed$SEED"; fi
+if [ -n "${SEED_REF:-}" ]; then SFX="${SFX}_ref$SEED_REF"; fi
+if [ -n "${SEED_THIN_REF:-}" ]; then SFX="${SFX}_thinref$SEED_THIN_REF"; fi
+if [ -n "${SEED_THIN_QUERY:-}" ]; then SFX="${SFX}_thinq$SEED_THIN_QUERY"; fi
 B=$(printf 'batch_%02d' "${SGE_TASK_ID:?submit with -t 1-N}")
 TAG=${TAG:-panel_${MODE}}${SFX}_$B
 OUTDIR=${OUTDIR:-results/private/fidelity_panel_$MODE}${SFX}/$B
@@ -72,7 +82,7 @@ export MKL_NUM_THREADS=$OMP_NUM_THREADS
 mkdir -p logs "$OUTDIR"
 
 echo "--- resolved parameters ---"
-for v in H5AD MODE MERGED B TAG OUTDIR LINEAGE DOWNSAMPLE SEED FOLDS TYPE_COL STUDY_COL; do printf '  %-12s %s\n' "$v" "${!v-<unset, using the script default>}"; done
+for v in H5AD MODE MERGED B TAG OUTDIR LINEAGE DOWNSAMPLE SEED SEED_REF SEED_THIN_REF SEED_THIN_QUERY FOLDS TYPE_COL STUDY_COL; do printf '  %-12s %s\n' "$v" "${!v-<unset, using the script default>}"; done
 echo "host   : $(hostname)"
 echo "commit : $(git rev-parse --short HEAD 2>/dev/null || echo 'not a git checkout')"
 echo
@@ -93,6 +103,7 @@ python analysis/06_composition.py \
   --embedder "${EMBEDDER:-hvgpca}" \
   --downsample "$DOWNSAMPLE" \
   --seed "$SEED" \
+  ${SEED_REF:+--seed-reference "$SEED_REF"} ${SEED_THIN_REF:+--seed-thin-reference "$SEED_THIN_REF"} ${SEED_THIN_QUERY:+--seed-thin-query "$SEED_THIN_QUERY"} \
   --folds "$FOLDS" \
   --cell-calls \
   --tag "$TAG" \

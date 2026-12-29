@@ -135,3 +135,30 @@ def test_job_wrappers_pass_the_seed_and_keep_seed_0_results_safe(name):
     assert "SEED=${SEED:-0}" in text
     # a seed other than 0 must land in its own folder
     assert "_seed$SEED" in text
+
+
+def test_thinning_reference_and_queries_apart_is_the_same_computation():
+    """The split seeds thin the reference and the queries in two calls. With
+    one target and one seed that must equal the single call it replaces."""
+    rng = np.random.default_rng(1)
+    ref = rng.poisson(6.0, size=(30, 200)).astype(float)
+    q = rng.poisson(9.0, size=(25, 200)).astype(float)
+    one, used = downsample_to_common_depth({"reference": ref.copy(), "q": q.copy()}, target=700)
+    r2, _ = downsample_to_common_depth({"reference": ref.copy()}, target=700)
+    q2, _ = downsample_to_common_depth({"q": q.copy()}, target=700)
+    assert np.array_equal(one["reference"], r2["reference"]) and np.array_equal(one["q"], q2["q"])
+    # and a second seed for the reference leaves the query draw alone
+    r3, _ = downsample_to_common_depth({"reference": ref.copy()}, target=700, random_state=1)
+    assert not np.array_equal(r3["reference"], r2["reference"])
+
+
+def test_the_scoring_script_takes_one_seed_per_draw():
+    env = dict(os.environ, PYTHONPATH=str(ROOT / "src"))
+    out = subprocess.run([sys.executable, str(ROOT / "analysis" / "06_composition.py"),
+                          "--help"], capture_output=True, text=True, env=env)
+    for opt in ("--seed-reference", "--seed-thin-reference", "--seed-thin-query"):
+        assert opt in out.stdout
+    text = (ROOT / "scripts" / "run_fidelity_panel.qsub").read_text()
+    for var, sfx in (("SEED_REF", "_ref$SEED_REF"), ("SEED_THIN_REF", "_thinref$SEED_THIN_REF"),
+                     ("SEED_THIN_QUERY", "_thinq$SEED_THIN_QUERY")):
+        assert var in text and sfx in text

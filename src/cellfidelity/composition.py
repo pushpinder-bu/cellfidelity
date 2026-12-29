@@ -58,6 +58,8 @@ against 0.5.
 
 from __future__ import annotations
 
+import itertools
+
 import numpy as np
 import pandas as pd
 
@@ -80,6 +82,7 @@ def composition_diagnostics(
     embedder_factory=None,
     metric: str = "cosine",
     n_repeats: int = 8,
+    fold_scheme: str = "random",
     k: int = 15,
     n_eval: int = 800,
     n_null: int = 500,
@@ -106,6 +109,14 @@ def composition_diagnostics(
         for everything.
     target_label
         The intended type, as it appears in ``reference_label``.
+    fold_scheme
+        ``"random"`` (default, as every run before 29 Dec 2026): ``n_repeats``
+        ordered (null study, control study) pairs drawn from ``random_state``.
+        ``"all_pairs"``: every ordered pair of usable studies once, in a fixed
+        order; ``n_repeats`` is ignored. The result then does not depend on
+        which studies happened to be drawn, and the ``*_sd`` columns are the
+        spread across held-out studies. ``random_state`` still moves the
+        subsamples of large populations, and nothing else.
 
     return_cells
         Also return a per-cell table: for every engineered cell, in how many
@@ -217,11 +228,36 @@ def composition_diagnostics(
     def _skip(reason: str) -> None:
         skipped[reason] = skipped.get(reason, 0) + 1
 
-    for fold in range(n_repeats):
+    # Which (null study, control study) pairs make up the folds.
+    #
+    # "random" draws n_repeats ordered pairs. Seed replicates (28 Dec 2026)
+    # showed that this draw is the main source of run-to-run spread: with 7
+    # usable studies there are 42 ordered pairs, eight of them were used, and
+    # the share of engineered cells with no match ran from ~5% to ~90% across
+    # folds depending on which study supplied the null. A mean over eight
+    # random folds of a quantity like that is not a stable number.
+    #
+    # "all_pairs" uses every ordered pair once, in a fixed order, so the result
+    # no longer depends on a draw and the spread across folds IS the spread
+    # across held-out studies. The two orderings of a pair share a reference,
+    # so they are placed next to each other and share one fitted embedding.
+    if fold_scheme == "all_pairs":
+        fold_pairs = [p for a, b in itertools.combinations(sorted(studies), 2)
+                      for p in ((a, b), (b, a))]
+        print(f"  folds: every ordered pair of {len(studies)} studies "
+              f"= {len(fold_pairs)} (n_repeats is ignored)")
+    elif fold_scheme == "random":
         # Fold f's study pair is a function of (random_state, f) alone, so it
         # cannot shift when the set of query populations changes.
-        fold_rng = np.random.default_rng([random_state, 11, fold])
-        i, j = fold_rng.choice(studies, size=2, replace=False)
+        fold_pairs = [tuple(np.random.default_rng([random_state, 11, f])
+                            .choice(studies, size=2, replace=False))
+                      for f in range(n_repeats)]
+    else:
+        raise ValueError(f"fold_scheme must be 'random' or 'all_pairs', got {fold_scheme!r}")
+    _emb_cache: dict = {}
+
+    for fold, (i, j) in enumerate(fold_pairs):
+        print(f"  fold {fold + 1}/{len(fold_pairs)}: null {i}, control {j}", flush=True)
         ref_mask = (study != i) & (study != j)
         if ref_mask.sum() < k:
             _skip("reference too small")
@@ -233,8 +269,16 @@ def composition_diagnostics(
             continue
 
         if embedder_factory is not None:
-            emb = embedder_factory().fit(A[ref_mask])
-            X_ref = emb.transform(A[ref_mask])
+            # (i, j) and (j, i) leave the same reference, and the fit is
+            # deterministic, so the second ordering reuses the first one's
+            # embedding. Only consecutive folds can hit: one entry is kept.
+            pair_key = frozenset((i, j))
+            if fold_scheme == "all_pairs" and _emb_cache.get("key") == pair_key:
+                emb, X_ref = _emb_cache["emb"], _emb_cache["X_ref"]
+            else:
+                emb = embedder_factory().fit(A[ref_mask])
+                X_ref = emb.transform(A[ref_mask])
+                _emb_cache = {"key": pair_key, "emb": emb, "X_ref": X_ref}
             X_null = emb.transform(A[null_mask])
             X_held = emb.transform(A[held_mask])
             m, tf = emb.metric, emb.transform
@@ -320,6 +364,10 @@ def composition_diagnostics(
             d_all = knn_distance(Xq, X_ref_t, k=k, metric=m)
             row = {
                 "fold": fold,
+                # Which study set the range and which was the control. Strings,
+                # so the per-population means below leave them alone.
+                "null_study": str(i),
+                "control_study": str(j),
                 "population": name,
                 "n_cells": int(r.n_cells),
                 "frac_on_target": r.frac_on_target,
@@ -360,7 +408,7 @@ def composition_diagnostics(
         raise RuntimeError(f"no usable folds; skipped: {skipped}")
 
     folds = pd.DataFrame(rows)
-    num = folds.drop(columns=["fold", "top_off_target_label"])
+    num = folds.drop(columns=["fold", "top_off_target_label", "null_study", "control_study"])
     out = num.groupby("population", as_index=False).mean(numeric_only=True)
     sd = (folds.groupby("population")[["n_spreads_all", "n_spreads_on_target"]]
                .std(ddof=1)
@@ -372,6 +420,14 @@ def composition_diagnostics(
                  .apply(lambda v: int(v.notna().sum()))
                  .rename("n_folds_on_target").reset_index())
     out = out.merge(n_on, on="population")
+    # Spread of the headline readouts across folds, that is, across held-out
+    # studies. With fold_scheme="all_pairs" this is the error bar to report.
+    hsd = (folds.groupby("population")[["mean_target_vote", "frac_on_target", "frac_ood"]]
+                .std(ddof=1).rename(columns=lambda c: c + "_sd").reset_index())
+    out = out.merge(hsd, on="population")
+    out = out.merge(folds.groupby("population")["fold"].nunique()
+                         .rename("n_folds").reset_index(), on="population")
+    out["fold_scheme"] = fold_scheme
     out["null_scale_ratio"] = med_ratio
     # Modal off-target destination across folds, for the report's prose.
     mode = (folds[folds["top_off_target_label"] != ""]

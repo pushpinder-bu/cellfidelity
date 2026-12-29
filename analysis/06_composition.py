@@ -172,7 +172,7 @@ def write_report(outdir, tag, df, paired, meta):
          (f"_Built from `{meta.get('h5ad','?')}` "
           f"(`{meta.get('cell_type_col','?')}` / `{meta.get('study_col','?')}`, "
           f"lineage `{meta.get('lineage','?')}`, caps {meta.get('caps','?')}, "
-          f"seed {meta.get('seed', 0)}) "
+          f"seed {meta.get('seed', 0)}, folds {meta.get('folds', 'random')}) "
           f"and `{meta.get('engineered','?')}`"
           + (f", commit `{meta['commit']}`" if meta.get("commit") else "")
           + "_\n"),
@@ -359,6 +359,13 @@ def main() -> int:
                     help="plurality: target is the most common neighbour label. "
                          "majority needs --vote-threshold of k neighbours, which "
                          "is far too strict with 20+ reference types.")
+    ap.add_argument("--folds", default="random", choices=["random", "all-pairs"],
+                    help="random: --n-repeats pairs of held-out studies drawn "
+                         "from the seed (every run before 29 Dec 2026). "
+                         "all-pairs: every ordered (null study, control study) "
+                         "pair once; --n-repeats is ignored and the result no "
+                         "longer depends on which studies were drawn. About "
+                         "five times the folds with seven usable studies.")
     ap.add_argument("--seed", type=int, default=0,
                     help="Seed for every random draw of the run: which cells a "
                          "capped reference study contributes, the depth thinning, "
@@ -457,7 +464,8 @@ def main() -> int:
         vote_threshold=args.vote_threshold, vote_rule=args.vote_rule,
         n_null=args.n_null, min_on_target=args.min_on_target,
         min_target_per_study=args.min_target_per_study, return_folds=True,
-        return_cells=args.cell_calls, random_state=args.seed)
+        return_cells=args.cell_calls, random_state=args.seed,
+        fold_scheme=args.folds.replace("-", "_"))
     df, folds = res[0], res[1]
     cells = res[2] if args.cell_calls else None
     print("\n" + df.to_string(index=False))
@@ -547,6 +555,7 @@ def main() -> int:
                   "lineage": args.lineage,
                   "caps": f"{args.max_per_study_target}/{args.max_per_study_other}",
                   "seed": args.seed,
+                  "folds": args.folds,
                   "commit": _git_commit(),
                   "cells_path": (f"composition_{args.tag}_cells.csv"
                                  if cells is not None else None)})

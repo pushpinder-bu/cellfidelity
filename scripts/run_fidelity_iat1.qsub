@@ -49,6 +49,10 @@ OUTDIR=${OUTDIR:-results/private/fidelity_$TAG}
 # The merged export is reused; a seed other than 0 always writes to its
 # own folder and tag, so it cannot overwrite the seed-0 results.
 SEED=${SEED:-0}
+# FOLDS=all-pairs: every ordered pair of held-out studies instead of eight
+# random ones; also written to its own folder and tag.
+FOLDS=${FOLDS:-random}
+if [ "$FOLDS" != random ]; then TAG="${TAG}_allpairs"; OUTDIR="${OUTDIR}_allpairs"; fi
 if [ "$SEED" != 0 ]; then TAG="${TAG}_seed$SEED"; OUTDIR="${OUTDIR}_seed$SEED"; fi
 
 export OMP_NUM_THREADS=${NSLOTS:-4}
@@ -57,7 +61,7 @@ export MKL_NUM_THREADS=$OMP_NUM_THREADS
 mkdir -p logs "$OUTDIR" "$(dirname "$MERGED")"
 
 echo "--- resolved parameters ---"
-for v in H5AD EXPORTS TAG MERGED OUTDIR LINEAGE DOWNSAMPLE N_NULL N_EVAL SEED; do
+for v in H5AD EXPORTS TAG MERGED OUTDIR LINEAGE DOWNSAMPLE N_NULL N_EVAL SEED FOLDS; do
   printf '  %-12s %s\n' "$v" "${!v-<unset, using the script default>}"
 done
 echo "host   : $(hostname)"
@@ -104,6 +108,7 @@ python analysis/06_composition.py \
   --embedder "${EMBEDDER:-hvgpca}" \
   --downsample "${DOWNSAMPLE:-auto}" \
   --seed "$SEED" \
+  --folds "$FOLDS" \
   --cell-calls \
   --tag "$TAG" \
   --outdir "$OUTDIR"

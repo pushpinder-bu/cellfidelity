@@ -21,6 +21,13 @@
 #   for s in 1 2 3 4; do MODE=ann H5AD=<reference.h5ad> SEED=$s \
 #     qsub -N fp_ann_s$s -t 1-5 scripts/run_fidelity_panel.qsub; done
 #
+# Held-out studies: FOLDS=all-pairs uses every ordered pair of usable
+# studies instead of eight random ones (about five times the folds). It
+# writes to `<OUTDIR>_allpairs`, apart from the random-fold results.
+#
+#   MODE=ann H5AD=<reference.h5ad> FOLDS=all-pairs \
+#     qsub -N fp_ann_ap -t 1-5 scripts/run_fidelity_panel.qsub
+#
 # Another reference (the fetal lung atlas, say): give its label and donor
 # columns as TYPE_COL and STUDY_COL, and a MERGED that was merged against it.
 
@@ -44,7 +51,10 @@ MERGED=${MERGED:-data/merged_panel_$MODE}
 DOWNSAMPLE=${DOWNSAMPLE:-3230}
 LINEAGE=${LINEAGE:-AT2}
 SEED=${SEED:-0}
-SFX=""; if [ "$SEED" != 0 ]; then SFX="_seed$SEED"; fi
+FOLDS=${FOLDS:-random}
+SFX=""
+if [ "$FOLDS" != random ]; then SFX="_allpairs"; fi
+if [ "$SEED" != 0 ]; then SFX="${SFX}_seed$SEED"; fi
 B=$(printf 'batch_%02d' "${SGE_TASK_ID:?submit with -t 1-N}")
 TAG=${TAG:-panel_${MODE}}${SFX}_$B
 OUTDIR=${OUTDIR:-results/private/fidelity_panel_$MODE}${SFX}/$B
@@ -62,7 +72,7 @@ export MKL_NUM_THREADS=$OMP_NUM_THREADS
 mkdir -p logs "$OUTDIR"
 
 echo "--- resolved parameters ---"
-for v in H5AD MODE MERGED B TAG OUTDIR LINEAGE DOWNSAMPLE SEED TYPE_COL STUDY_COL; do printf '  %-12s %s\n' "$v" "${!v-<unset, using the script default>}"; done
+for v in H5AD MODE MERGED B TAG OUTDIR LINEAGE DOWNSAMPLE SEED FOLDS TYPE_COL STUDY_COL; do printf '  %-12s %s\n' "$v" "${!v-<unset, using the script default>}"; done
 echo "host   : $(hostname)"
 echo "commit : $(git rev-parse --short HEAD 2>/dev/null || echo 'not a git checkout')"
 echo
@@ -83,6 +93,7 @@ python analysis/06_composition.py \
   --embedder "${EMBEDDER:-hvgpca}" \
   --downsample "$DOWNSAMPLE" \
   --seed "$SEED" \
+  --folds "$FOLDS" \
   --cell-calls \
   --tag "$TAG" \
   --outdir "$OUTDIR"

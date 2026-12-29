@@ -69,6 +69,10 @@ OUTDIR=${OUTDIR:-results/private/fidelity_$TAG}
 # The merged export is reused; a seed other than 0 always writes to its
 # own folder and tag, so it cannot overwrite the seed-0 results.
 SEED=${SEED:-0}
+# FOLDS=all-pairs: every ordered pair of held-out studies instead of eight
+# random ones; also written to its own folder and tag.
+FOLDS=${FOLDS:-random}
+if [ "$FOLDS" != random ]; then TAG="${TAG}_allpairs"; OUTDIR="${OUTDIR}_allpairs"; fi
 if [ "$SEED" != 0 ]; then TAG="${TAG}_seed$SEED"; OUTDIR="${OUTDIR}_seed$SEED"; fi
 
 export OMP_NUM_THREADS=${NSLOTS:-4}
@@ -77,7 +81,7 @@ export MKL_NUM_THREADS=$OMP_NUM_THREADS
 mkdir -p logs "$OUTDIR" "$(dirname "$MERGED")"
 
 echo "--- resolved parameters ---"
-for v in H5AD EXPORTS TAG MERGED OUTDIR LINEAGE TYPE_COL STUDY_COL DOWNSAMPLE SEED; do
+for v in H5AD EXPORTS TAG MERGED OUTDIR LINEAGE TYPE_COL STUDY_COL DOWNSAMPLE SEED FOLDS; do
   printf '  %-12s %s\n' "$v" "${!v-<unset, using the script default>}"
 done
 echo "host   : $(hostname)"
@@ -98,7 +102,7 @@ python scripts/check_reference_h5ad.py \
 # A seed replicate reuses the merged export of the seed-0 run: several seeds
 # are submitted at once, and each rebuilding the same folder would have them
 # write over one another. Seed 0 still rebuilds it, as before.
-if [ "$SEED" != 0 ] && [ -s "$MERGED/counts.npz" ] && [ -z "${FORCE_MERGE:-}" ]; then
+if { [ "$SEED" != 0 ] || [ "$FOLDS" != random ]; } && [ -s "$MERGED/counts.npz" ] && [ -z "${FORCE_MERGE:-}" ]; then
   echo "merge: reusing $MERGED for seed $SEED (set FORCE_MERGE=1 to rebuild)"
 else
 python scripts/merge_exports.py \
@@ -124,6 +128,7 @@ python analysis/06_composition.py \
   --embedder "${EMBEDDER:-hvgpca}" \
   --downsample "${DOWNSAMPLE:-5900}" \
   --seed "$SEED" \
+  --folds "$FOLDS" \
   --cell-calls \
   --tag "$TAG" \
   --outdir "$OUTDIR"

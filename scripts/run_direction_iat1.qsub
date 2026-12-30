@@ -1,0 +1,109 @@
+#!/bin/bash -l
+# Direction test on single cells: do the iAT1 samples move along the atlas
+# AT2 -> AT1 arrow? Rules fixed beforehand in the project doc
+# `direction-iat1-plan.md` (29 Dec 2026).
+#
+#   mkdir -p logs
+#   H5AD=/restricted/projectnb/crem-bioinfo/reference_data/HLCA/hlca_core_healthy_584944.h5ad \
+#   qsub scripts/run_direction_iat1.qsub
+#
+# Submit with NO conda environment active.
+#
+# What it does, twice (cells thinned to a common depth, then not thinned):
+#   1. atlas centroids: one per cell type per donor      scripts/counts_centroids.py
+#   2. the primary row: each real donor against the arrow built from the
+#      others                                            analysis/25_direction_primary_row.py
+#   3. centroids per sample for three Burgess 2024 exports, and each sample's
+#      movement from its same-run start against every atlas arrow
+#                                                        analysis/13_direction_test.py
+#
+#   export            start (CK+DCI)       samples
+#   iat1_d2           day 3                +24 h, +48 h, +72 h, day 10 L+DCI, day 10 CK+DCI
+#   iat1_d1_bu3ngat   BU3NGAT CK+DCI       L+DCI 3D, ALI, ALI passage 1
+#   iat1_d1_spc2b2    SPC2B2 CK+DCI        L+DCI, YAP5SA
+#
+# Output: $OUT/{thin,nothin}/{primary_row,iat1_d2,iat1_d1_bu3ngat,iat1_d1_spc2b2}/
+#         $OUT/centroids_{thin,nothin}/...
+# Atlas centroids are reused if they already exist; delete the folder to rebuild.
+
+#$ -P crem-bioinfo
+#$ -N direction_iat1
+#$ -cwd
+#$ -V
+#$ -l h_rt=06:00:00
+#$ -l mem_per_core=16G
+#$ -pe omp 4
+#$ -j y
+#$ -o logs/direction_iat1_$JOB_ID.log
+
+set -euo pipefail
+
+if [ "${SKIP_ENV:-0}" != 1 ]; then
+  module load miniconda
+  conda activate /restricted/projectnb/crem-bioinfo/tools/condaenv/envs/cellfidelity
+fi
+
+H5AD=${H5AD:?set H5AD to the HLCA .h5ad path}
+EXPORTS=${EXPORTS:-data/crem_exports}
+OUT=${OUT:-results/private/direction_hlca}
+TYPE_COL=${TYPE_COL:-ann_level_3}
+DONOR_COL=${DONOR_COL:-donor_id}
+ATLAS_PIN=${ATLAS_PIN:-3230}          # the project's primary depth pin
+ORIGIN=${ORIGIN:-AT2}
+TARGET=${TARGET:-AT1}
+N_PERM=${N_PERM:-1000}
+PY=${PY:-python}
+
+export PYTHONPATH=src
+export OMP_NUM_THREADS=${NSLOTS:-4}
+export OPENBLAS_NUM_THREADS=$OMP_NUM_THREADS
+export MKL_NUM_THREADS=$OMP_NUM_THREADS
+
+for v in H5AD EXPORTS OUT TYPE_COL DONOR_COL ATLAS_PIN ORIGIN TARGET N_PERM; do echo "$v=${!v}"; done
+echo "commit: $(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
+
+SLUG=$(echo "${TYPE_COL}+${DONOR_COL}" | sed 's/[^A-Za-z0-9]/_/g')
+
+# export : pattern that must match exactly one population, the same-run start
+SETS=("iat1_d2:Day3" "iat1_d1_bu3ngat:CKDCI\$" "iat1_d1_spc2b2:^(?!.*YAP).*CKDCI\$")
+
+for MODE in thin nothin; do
+  echo; echo "################ $MODE ################"
+  CENT=$OUT/centroids_$MODE
+  if [ "$MODE" = thin ]; then ATLAS_DS="--downsample $ATLAS_PIN"; ENG_DS="--downsample auto"; else ATLAS_DS=""; ENG_DS=""; fi
+
+  if [ -s "$CENT/hlca/centroids_$SLUG.csv.gz" ]; then
+    echo "atlas centroids exist, reusing: $CENT/hlca"
+  else
+    $PY scripts/counts_centroids.py --h5ad "$H5AD" --groups "${TYPE_COL}+${DONOR_COL}" \
+        $ATLAS_DS --outdir "$CENT/hlca"
+  fi
+
+  $PY analysis/25_direction_primary_row.py --primary "$CENT/hlca" --primary-slug "$SLUG" \
+      --type-col "$TYPE_COL" --donor-col "$DONOR_COL" --origin "$ORIGIN" --target "$TARGET" \
+      --wrong "^Basal" "ciliated" --outdir "$OUT/$MODE/primary_row"
+
+  for spec in "${SETS[@]}"; do
+    name=${spec%%:*}; pat=${spec#*:}
+    echo; echo "======== $name ($MODE) ========"
+    $PY scripts/counts_centroids.py --export "$EXPORTS/$name" --group-col population \
+        $ENG_DS --outdir "$CENT/$name"
+    start=$($PY - "$CENT/$name/groups_population.csv" "$pat" <<'PYEOF'
+import re, sys
+import pandas as pd
+groups = pd.read_csv(sys.argv[1])["group"].astype(str).tolist()
+hit = [g for g in groups if re.search(sys.argv[2], g)]
+if len(hit) != 1:
+    sys.exit(f"start pattern {sys.argv[2]!r} matched {hit} among {groups}; it must match exactly one")
+print(hit[0])
+PYEOF
+)
+    echo "start population: $start"
+    $PY analysis/13_direction_test.py --primary "$CENT/hlca" --engineered "$CENT/$name" \
+        --primary-slug "$SLUG" --engineered-slug population \
+        --origin-primary "$ORIGIN" --origin-engineered "$start" \
+        --donor-col "$DONOR_COL" --type-col "$TYPE_COL" --n-perm "$N_PERM" \
+        --outdir "$OUT/$MODE/$name"
+  done
+done
+echo; echo "done: $OUT"

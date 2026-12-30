@@ -130,3 +130,16 @@ def test_engineered_movement_along_the_planted_programme_scores_on_that_arrow():
     tab = d13.axis_table(axes, moves, d13.gene_spaces(axes))
     t = tab[tab.gene_space == "all_shared"].pivot(index="movement", columns="axis", values="cosine_specific")
     assert t.loc["right"].idxmax() == "AT1" and t.loc["wrong"].idxmax() == "Basal"
+
+
+def test_profile_scores_one_real_destination_on_every_arrow_and_keeps_excluded_donors_out():
+    P, Pg, _, _ = _atlas()
+    pf = d25.profile(P, Pg, "AT2", "AT1", "donor", "celltype", arrow_exclude=("d0", "d1"))
+    a = pf[pf.gene_space == "all_shared"]
+    assert set(a.arrow) == {"AT1", "Basal", "Other"} and a.donor.nunique() == 8
+    own = a[a.is_own].set_index("donor")
+    assert (own.cosine_specific > 0.7).all()                                   # real AT1 lines up with the AT1 arrow
+    assert (own.cosine_specific > a[a.arrow == "Basal"].set_index("donor").cosine_specific + 0.5).all()   # and far less with an unrelated one
+    assert not own.loc["d0", "in_arrows"] and own.loc["d5", "in_arrows"]
+    assert own.loc["d0", "n_donors_in_arrow"] == 6                             # d0, d1 excluded: all six others build the arrow
+    assert own.loc["d5", "n_donors_in_arrow"] == 5                             # d5 held out of its own arrow

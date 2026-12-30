@@ -28,6 +28,16 @@ destination in at least the second share of the donors that have it.
 The held-out donor never contributes to the arrow it is scored against. One
 donor's difference is noisier than a mean over donors, so this is a floor on
 how well real cells line up, not a ceiling.
+
+`--profile-of AT1` asks the question the other way round: what does one real
+destination score on EVERY arrow? Each donor's own origin -> AT1 difference
+is scored against each arrow built without that donor. Arrows overlap (a
+cell that becomes AT1 also scores on the arrows of neighbouring states), and
+this is how large that overlap is for real cells; it is the scale for a
+radar of an engineered sample. `--arrow-exclude-prefixes` leaves named donors
+out of every arrow (for example the control donors of a disease atlas) while
+still scoring their cells. Writes `direction_primary_profile.csv` and
+`direction_primary_profile_summary.csv`.
 """
 from __future__ import annotations
 
@@ -78,6 +88,45 @@ def primary_row(P: pd.DataFrame, Pg: pd.DataFrame, origin: str, target: str,
     return pd.DataFrame(rows)
 
 
+def profile(P: pd.DataFrame, Pg: pd.DataFrame, origin: str, dest: str,
+            donor_col: str, type_col: str, arrow_exclude=()) -> pd.DataFrame:
+    """One real destination against every arrow.
+
+    For each donor with `origin` and `dest`: its own origin -> dest
+    difference, scored against each arrow built from the other donors.
+    Donors whose id starts with one of `arrow_exclude` never enter an arrow;
+    their own cells are still scored (against arrows they had no part in).
+    An arrow that falls below three donors once the scored donor is removed
+    is absent for that donor rather than imputed.
+    """
+    g = Pg.set_index("group")
+    g = g.loc[[c for c in P.columns if c in g.index]]
+    don = g[donor_col].astype(str)
+    excl = tuple(arrow_exclude)
+    in_arrows = [c for c in g.index if not (excl and don[c].startswith(excl))]
+    rows = []
+    for d in sorted(don.unique()):
+        mine = g[don == d]
+        types = dict(zip(mine[type_col].astype(str), mine.index))
+        if origin not in types or dest not in types:
+            continue
+        rest = P[[c for c in in_arrows if don[c] != d]]
+        axes, support, _ = _d13.build_axes(rest, Pg, origin, donor_col, type_col)
+        if len(axes) < 2:
+            continue
+        v = (P[types[dest]] - P[types[origin]]).to_numpy(dtype=np.float64)
+        for sname, mask in _d13.gene_spaces(axes).items():
+            u, _ = _d13.shared_direction(axes, mask)
+            vs = _d13.strip(v[mask], u)
+            for a, ax in axes.items():
+                rows.append(dict(
+                    donor=d, in_arrows=not (excl and d.startswith(excl)), gene_space=sname,
+                    arrow=a, is_own=(a == dest), cosine=_d13.cosine(v[mask], ax[mask]),
+                    cosine_specific=_d13.cosine(vs, _d13.strip(ax[mask], u)),
+                    n_donors_in_arrow=support[a]))
+    return pd.DataFrame(rows)
+
+
 def summarise(df: pd.DataFrame, col: str) -> pd.DataFrame:
     """Per gene space and destination: median and range, and how often the
     donor's own target difference scores higher than this destination."""
@@ -107,10 +156,30 @@ def main() -> int:
     ap.add_argument("--gene-space", default="all_shared")
     ap.add_argument("--min-median", type=float, default=0.5)
     ap.add_argument("--min-share", type=float, default=0.9)
+    ap.add_argument("--profile-of", default=None, metavar="TYPE",
+                    help="instead of the primary row: score real origin -> TYPE on every arrow")
+    ap.add_argument("--arrow-exclude-prefixes", nargs="*", default=[],
+                    help="with --profile-of: donors (by id prefix) kept out of every arrow")
     ap.add_argument("--outdir", required=True)
     args = ap.parse_args()
 
     P, Pg = _d13.load_centroids(Path(args.primary), args.primary_slug)
+    if args.profile_of:
+        pf = profile(P, Pg, args.origin, args.profile_of, args.donor_col, args.type_col,
+                     args.arrow_exclude_prefixes)
+        if pf.empty:
+            raise SystemExit(f"no donor has both {args.origin!r} and {args.profile_of!r}")
+        out = Path(args.outdir); out.mkdir(parents=True, exist_ok=True)
+        pf.to_csv(out / "direction_primary_profile.csv", index=False)
+        s = (pf.groupby(["gene_space", "in_arrows", "arrow"])[args.rank_on]
+               .agg(n_donors="count", median="median", min="min", max="max").reset_index())
+        s.to_csv(out / "direction_primary_profile_summary.csv", index=False)
+        print(f"\n=== real {args.origin} -> {args.profile_of}, scored on every arrow "
+              f"({args.gene_space}, {args.rank_on}); in_arrows = the donor's own cells could have "
+              f"been in the arrows and were held out ===")
+        print(s[s.gene_space == args.gene_space].drop(columns="gene_space")
+               .sort_values(["in_arrows", "median"], ascending=[False, False]).round(3).to_string(index=False))
+        return 0
     df = primary_row(P, Pg, args.origin, args.target, args.donor_col, args.type_col)
     if df.empty:
         raise SystemExit(f"no donor has both {args.origin!r} and {args.target!r} with an "

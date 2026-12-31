@@ -73,6 +73,10 @@ SEED=${SEED:-0}
 # random ones; also written to its own folder and tag.
 FOLDS=${FOLDS:-random}
 if [ "$FOLDS" != random ]; then TAG="${TAG}_allpairs"; OUTDIR="${OUTDIR}_allpairs"; fi
+# Cap-sensitivity runs only: ALLOW_UNEQUAL_CAPS=1 passes --allow-unequal-caps, which
+# 06_composition.py otherwise refuses (MAX_TARGET != MAX_OTHER). Scores from unequal
+# caps are not comparable with scores from equal ones; give such a run its own TAG.
+ALLOW_UNEQUAL_CAPS=${ALLOW_UNEQUAL_CAPS:-}
 if [ "$SEED" != 0 ]; then TAG="${TAG}_seed$SEED"; OUTDIR="${OUTDIR}_seed$SEED"; fi
 
 export OMP_NUM_THREADS=${NSLOTS:-4}
@@ -81,8 +85,8 @@ export MKL_NUM_THREADS=$OMP_NUM_THREADS
 mkdir -p logs "$OUTDIR" "$(dirname "$MERGED")"
 
 echo "--- resolved parameters ---"
-for v in H5AD EXPORTS TAG MERGED OUTDIR LINEAGE TYPE_COL STUDY_COL DOWNSAMPLE SEED FOLDS; do
-  printf '  %-12s %s\n' "$v" "${!v-<unset, using the script default>}"
+for v in H5AD EXPORTS TAG MERGED OUTDIR LINEAGE TYPE_COL STUDY_COL DOWNSAMPLE SEED FOLDS MAX_TARGET MAX_OTHER ALLOW_UNEQUAL_CAPS; do
+  printf '  %-18s %s\n' "$v" "${!v-<unset, using the script default>}"
 done
 echo "host   : $(hostname)"
 echo "commit : $(git rev-parse --short HEAD 2>/dev/null || echo 'not a git checkout')"
@@ -129,6 +133,7 @@ python analysis/06_composition.py \
   --downsample "${DOWNSAMPLE:-5900}" \
   --seed "$SEED" \
   --folds "$FOLDS" \
+  ${ALLOW_UNEQUAL_CAPS:+--allow-unequal-caps} \
   --cell-calls \
   --tag "$TAG" \
   --outdir "$OUTDIR"
